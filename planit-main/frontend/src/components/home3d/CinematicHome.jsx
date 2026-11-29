@@ -4,14 +4,20 @@
  *   - Unnamed agent cursors drag a selection frame over each element and reveal it. The cursor, the frame
  *     and the reveal all run off ONE progress value read from the element's live rect every frame, so they
  *     always match the asset exactly (even while the page is scrolling).
- *   - Tilt-back scroll: stages start tipped back in 3D and settle flat as they reach the middle of the screen.
- *   - Liquid reveal canvas, spotlight cards, a pinned-free feature bento (no horizontal hijacking).
+ *   - Spatial world: a pinned WebGL fly-through of the four products, scroll drives the camera.
+ *   - Scroll motion everywhere: tilt-back stages, parallax layers, scroll-driven marquees, words that light up,
+ *     count-ups, zoom-in sections and focus-on-scroll steps. All inside one rAF loop using individual transform
+ *     properties (translate / scale) so effects never fight each other.
+ *   - Liquid reveal canvas, spotlight cards, feature bento.
  * All product logic (create wizard, finder, saved events...) is passed in from pages/Home.jsx.
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Menu, X, AlertCircle, MousePointer2 } from 'lucide-react';
 import { SmoothScroll } from '../liquid/LiquidKit';
 import './home3d.css';
+
+const SpatialWorld = lazy(() => import('./SpatialWorld'));
+const hasWebGL = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
 
 /* ── helpers ───────────────────────────────────────────────────────────── */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -206,6 +212,9 @@ function LiquidReveal({ reduced }) {
 }
 
 /* ── Main ──────────────────────────────────────────────────────────────── */
+const STATEMENT = 'PlanIt replaces the group chat, the spreadsheet, the clipboard and the seating napkin. One calm workspace, from the first invite to the last guest out the door.'.split(' ');
+const NUMBERS = [[60, 'sec', 'to go live'], [0, '$', 'per-seat fees, ever'], [4, '', 'event types, one workspace'], [7, 'days', 'then event data tidies itself']];
+
 export default function CinematicHome(props) {
   const {
     brand, Logo, DeviceFrame, MODES, PATHS, FEATURES, USES, STEPS, FAQ, mode, m, created, createdView, formData,
@@ -214,12 +223,26 @@ export default function CinematicHome(props) {
   } = props;
 
   const root = useRef(null);
+  const worldWrap = useRef(null);
+  const worldP = useRef(0);
+  const hudTxt = useRef(null), railFill = useRef(null), introEl = useRef(null), capEl = useRef(null);
+  const mouse = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const [reduced] = useState(prefersReduced);
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 820);
   const [building, setBuilding] = useState(() => !prefersReduced() && typeof window !== 'undefined' && window.scrollY < 48);
+  const [gl, setGl] = useState(false);
+  const [worldOn, setWorldOn] = useState(false);
+  const [active, setActive] = useState(0);
   const armed = useRef(false);
   const started = useRef(false);
   const [brandIdx, setBrandIdx] = useState(0);
   const BRANDS = [['#6d7dff', 'Midnight'], ['#ff7ac6', 'Rosé'], ['#12a36b', 'Evergreen'], ['#ff7a2f', 'Ember']];
+
+  useEffect(() => { setGl(hasWebGL()); }, []);
+  useEffect(() => {
+    const on = () => setMobile(window.innerWidth < 820);
+    window.addEventListener('resize', on); return () => window.removeEventListener('resize', on);
+  }, []);
 
   /* A. Opening build: cursors draw each hero element into place (scroll is held without touching layout). */
   useEffect(() => {
@@ -228,8 +251,7 @@ export default function CinematicHome(props) {
     const el = root.current;
     if (!el || reduced) { armed.current = true; setBuilding(false); return undefined; }
     const vw = window.innerWidth, vh = window.innerHeight;
-    const lite = vw < 820;
-    Cur.max = lite ? 2 : 4;
+    Cur.max = vw < 820 ? 2 : 4;
     const all = [...el.querySelectorAll('[data-b]')];
     const fresh = window.scrollY < 48;
     if (!fresh) { // reloaded mid-page: no theatre, just show what is on screen
@@ -280,18 +302,38 @@ export default function CinematicHome(props) {
     return undefined;
   }, [reduced]);
 
-  /* B. One scroll loop: progress bar, tilt-back stages, reveal-on-scroll, section builds. Reads first, writes second. */
+  /* B. One scroll loop: every scroll-linked effect lives here. Reads first, writes second. */
   useEffect(() => {
     const el = root.current; if (!el) return undefined;
+    const q = (s) => [...el.querySelectorAll(s)];
     const prog = el.querySelector('.h3d-progress i');
     const nav = el.querySelector('.h3d-nav');
     const rail = el.querySelector('.how-list .rail i');
     const howList = el.querySelector('.how-list');
-    const tbs = [...el.querySelectorAll('[data-tb]')].map((w) => ({ w, inner: w.querySelector('.tb-in'), last: '' }));
-    const rvs = [...el.querySelectorAll('.rv')];
-    const builds = [...el.querySelectorAll('[data-b]')];
-    let raf = 0, navSc = false;
+    const tbs = q('[data-tb]').map((w) => ({ w, inner: w.querySelector('.tb-in'), last: '' }));
+    const rvs = q('.rv');
+    const builds = q('[data-b]');
+    const pars = q('[data-par]').map((n) => ({ n, k: parseFloat(n.dataset.par) || 0, ref: n.parentElement }));
+    const scrubs = q('[data-scrub]').map((n) => ({ n, words: [...n.querySelectorAll('span')] }));
+    const counts = q('[data-count]');
+    const grows = q('[data-grow]');
+    const scales = q('[data-scale]');
+    const belts = q('[data-belt]').map((n) => ({ n, dir: Number(n.dataset.belt) || -1, inner: n.firstElementChild }));
+    const hows = q('.how-list li').map((li) => ({ li, h: li.querySelector('h3'), p: li.querySelector('p'), num: li.querySelector(':scope > i') }));
+    const heroSlab = el.querySelector('[data-heroslab] .tb-in');
+    const heroCopy = el.querySelector('.hero-copy');
+    const heroStage = el.querySelector('.hero-stage');
+    const orbs = q('.orb');
+    const pins = q('.pin');
+    let raf = 0, navSc = false, lastActive = -1, lastWorldOn = null, lastY = window.scrollY, vel = 0;
 
+    const startCount = (n) => {
+      n.__cnt = 1;
+      const to = Number(n.dataset.count) || 0;
+      const t0 = performance.now();
+      const step = (now) => { const k = clamp((now - t0) / 1600); n.textContent = String(Math.round(to * easeOut(k))); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    };
     const startBuild = async (n) => {
       n.__st = 1;
       let i = -1;
@@ -308,30 +350,93 @@ export default function CinematicHome(props) {
       raf = 0;
       const vh = window.innerHeight, vw = window.innerWidth, y = window.scrollY;
       const max = document.documentElement.scrollHeight - vh;
+      vel = vel * 0.8 + (y - lastY) * 0.2; lastY = y;
       if (prog) prog.style.transform = `scaleX(${clamp(y / Math.max(1, max)).toFixed(4)})`;
       const sc = y > 24;
       if (nav && sc !== navSc) { navSc = sc; nav.classList.toggle('sc', sc); }
       if (reduced) return;
 
-      // reads
+      /* reads */
       const tbR = tbs.map((t) => t.w.getBoundingClientRect());
       const rvR = rvs.map((n) => (n.classList.contains('in') ? null : n.getBoundingClientRect()));
       const bdR = builds.map((n) => (n.__st ? null : n.getBoundingClientRect()));
+      const parR = pars.map((p) => p.ref.getBoundingClientRect());
+      const scrR = scrubs.map((s) => s.n.getBoundingClientRect());
+      const cntR = counts.map((n) => (n.__cnt ? null : n.getBoundingClientRect()));
+      const grR = grows.map((n) => n.getBoundingClientRect());
+      const scaR = scales.map((n) => n.getBoundingClientRect());
       const howR = howList ? howList.getBoundingClientRect() : null;
+      const hoR = hows.map((h) => h.li.getBoundingClientRect());
+      const wwR = worldWrap.current ? worldWrap.current.getBoundingClientRect() : null;
+      const beltW = belts.map((b) => (b.inner ? b.inner.scrollWidth / 4 : 0));
 
-      // writes
-      const tiltMax = vw < 820 ? 11 : 26;
+      /* writes */
+      // hero: slab tips back + drifts as you leave, mouse adds parallax; copy lifts and fades
+      const ms = mouse.current;
+      ms.x += (ms.tx - ms.x) * 0.1; ms.y += (ms.ty - ms.y) * 0.1;
+      const hs = clamp(y / (vh * 0.95));
+      if (heroSlab) {
+        const wide = vw >= 1020;
+        heroSlab.style.transform = `rotateY(${((wide ? -15 : -6) + ms.x * 7).toFixed(2)}deg) rotateX(${(5 - ms.y * 5 + hs * 24).toFixed(2)}deg) translate3d(0,${(hs * 70).toFixed(1)}px,0) scale(${(1 - hs * 0.12).toFixed(4)})`;
+      }
+      if (heroCopy) { heroCopy.style.translate = `0 ${(y * 0.2).toFixed(1)}px`; heroCopy.style.opacity = String((1 - hs * 1.1).toFixed(3)); }
+      if (heroStage) heroStage.style.translate = `0 ${(y * 0.07).toFixed(1)}px`;
+      orbs.forEach((o, k) => { o.style.translate = `0 ${(y * (0.08 + k * 0.05)).toFixed(1)}px`; });
+      pins.forEach((p, k) => { const d = 10 + k * 9; p.style.translate = `${(-ms.x * d).toFixed(1)}px ${(-ms.y * d * 0.7).toFixed(1)}px`; });
+      if (Math.abs(ms.tx - ms.x) > 0.004 || Math.abs(ms.ty - ms.y) > 0.004) req(); // eslint-disable-line no-use-before-define
+
+      // tilt-back stages
+      const tiltMax = vw < 820 ? 11 : 28;
       tbs.forEach((t, k) => {
         if (!t.inner) return;
         const r = tbR[k];
         const c = r.top + r.height * 0.5;
         const te = smooth(clamp((c - vh * 0.5) / (vh * 0.55 + r.height * 0.15)));
         const ue = smooth(clamp((vh * 0.5 - c) / (vh * 0.7)));
-        const str = te < 0.003 && ue < 0.003 ? '' : `rotateX(${(tiltMax * te).toFixed(2)}deg) translate3d(0,${(-ue * 22).toFixed(1)}px,0) scale(${(1 - 0.06 * te - 0.05 * ue).toFixed(4)})`;
+        const str = te < 0.003 && ue < 0.003 ? '' : `rotateX(${(tiltMax * te).toFixed(2)}deg) translate3d(0,${(-ue * 22).toFixed(1)}px,0) scale(${(1 - 0.07 * te - 0.05 * ue).toFixed(4)})`;
         if (str !== t.last) { t.last = str; t.inner.style.transform = str; }
+      });
+      // parallax layers (individual `translate` property, never fights transform)
+      pars.forEach((p, k) => { const r = parR[k]; p.n.style.translate = `0 ${((r.top + r.height * 0.5 - vh * 0.5) * p.k).toFixed(1)}px`; });
+      // words that light up
+      scrubs.forEach((s, k) => {
+        const r = scrR[k];
+        const p = clamp((vh * 0.82 - r.top) / (vh * 0.5 + r.height * 0.55));
+        const n = s.words.length;
+        s.words.forEach((w, i) => { const t = clamp(p * (n + 6) - i); w.style.opacity = (0.14 + 0.86 * t).toFixed(3); });
+      });
+      // zoom-in containers and big type
+      grows.forEach((n, k) => { const r = grR[k]; const e = smooth(clamp((r.top + r.height * 0.5 - vh * 0.5) / (vh * 0.7))); n.style.scale = String((1 - 0.14 * e).toFixed(4)); });
+      scales.forEach((n, k) => { const r = scaR[k]; const s = smooth(clamp((vh * 0.98 - r.top) / (vh * 0.62))); n.style.scale = String((0.74 + 0.26 * s).toFixed(4)); n.style.opacity = String((0.15 + 0.85 * s).toFixed(3)); });
+      // scroll-driven marquees (+ a touch of velocity skew)
+      belts.forEach((b, k) => {
+        const w = beltW[k] || 1;
+        const off = (y * 0.45) % w;
+        b.n.style.translate = `${(b.dir < 0 ? -off : off - w).toFixed(1)}px 0`;
+        b.n.style.transform = `skewX(${clamp(-b.dir * vel * 0.12, -9, 9).toFixed(2)}deg)`;
+      });
+      // count-ups
+      counts.forEach((n, k) => { const r = cntR[k]; if (r && r.top < vh * 0.88) startCount(n); });
+      // how-it-works: the step nearest the middle of the screen is in focus
+      hows.forEach((h, k) => {
+        const r = hoR[k]; const d = Math.abs(r.top + r.height * 0.4 - vh * 0.5) / (vh * 0.5);
+        const f = 1 - clamp(d * 1.15);
+        if (h.h) h.h.style.opacity = (0.28 + 0.72 * f).toFixed(3);
+        if (h.p) h.p.style.opacity = (0.2 + 0.8 * f).toFixed(3);
+        if (h.num) { h.num.style.scale = (0.9 + 0.2 * f).toFixed(3); h.num.style.borderColor = f > 0.7 ? 'rgba(109,125,255,.9)' : ''; }
       });
       rvs.forEach((n, k) => { const r = rvR[k]; if (r && r.top < vh * 0.92) n.classList.add('in'); });
       if (howR && rail) rail.style.transform = `scaleY(${clamp((vh * 0.72 - howR.top) / howR.height).toFixed(4)})`;
+      // spatial world progress
+      if (wwR) {
+        const p = clamp(-wwR.top / Math.max(1, wwR.height - vh));
+        worldP.current = p;
+        const on = wwR.top < vh * 1.2 && wwR.bottom > -vh * 0.2;
+        if (on !== lastWorldOn) { lastWorldOn = on; setWorldOn(on); }
+        const idx = clamp(Math.round(p * 5) - 1, 0, 3);
+        if (idx !== lastActive) { lastActive = idx; setActive(idx); }
+      }
+      // section builds
       if (armed.current) {
         builds.forEach((n, k) => {
           const r = bdR[k];
@@ -348,11 +453,12 @@ export default function CinematicHome(props) {
     window.addEventListener('scroll', req, { passive: true });
     window.addEventListener('resize', req);
     window.addEventListener('load', req);
+    el.__req = req;
     return () => {
       clearTimeout(t1); clearInterval(t2); cancelAnimationFrame(raf);
       window.removeEventListener('scroll', req); window.removeEventListener('resize', req); window.removeEventListener('load', req);
     };
-  }, [reduced]);
+  }, [reduced, gl]);
 
   /* C. Spotlight cards follow the pointer */
   useEffect(() => {
@@ -366,7 +472,31 @@ export default function CinematicHome(props) {
     return () => el.removeEventListener('pointermove', onMove);
   }, []);
 
+  const onHeroMove = (e) => {
+    if (reduced) return;
+    mouse.current.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+    mouse.current.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+    root.current?.__req?.();
+  };
+
+  // The world flies the camera; DOM readouts are written directly so scrolling never re-renders the page.
+  const onDepth = useCallback((d) => {
+    if (hudTxt.current) hudTxt.current.textContent = `DEPTH ${String(Math.round(d * 118)).padStart(3, '0')}m`;
+    if (railFill.current) railFill.current.style.transform = `scaleY(${d.toFixed(4)})`;
+    introEl.current?.classList.toggle('on', d < 0.08);
+    capEl.current?.classList.toggle('on', d >= 0.08);
+  }, []);
+  const jumpWorld = (i) => {
+    const ww = worldWrap.current; if (!ww) return;
+    const top = ww.getBoundingClientRect().top + window.scrollY;
+    const y = top + ((i + 1) / 5) * (ww.offsetHeight - window.innerHeight) + 2;
+    if (window.lenis) window.lenis.scrollTo(y, { duration: 1.6 }); else window.scrollTo({ top: y, behavior: 'smooth' });
+  };
+
   const nav = [['Explore', '#modes'], ['Events', '#events'], ['Venue', '#venue'], ['Features', '#features'], ['Claude', '#claude'], ['Discover', '/discover'], ['Blog', '/blog'], ['Help', '/help']];
+  const worldOK = gl && !reduced;
+  const cur = PATHS[active] || PATHS[0];
+  const beltSet = (rev) => [0, 1, 2, 3].map((k) => (rev ? [...USES].reverse() : USES).map(([id, l]) => <span key={`${k}-${id}`}>{l}</span>));
 
   const startPanel = (
     <div className="panel" id="start">
@@ -399,7 +529,7 @@ export default function CinematicHome(props) {
     <div ref={root} className={`h3d${reduced ? ' h3d-reduced' : ' h3d-hide'}${building ? ' h3d-building' : ''}`}>
       <SmoothScroll enabled={!building} />
       <AgentLayer />
-      <div className="h3d-bg" aria-hidden="true"><i /><i /></div>
+      <div className="h3d-bg" aria-hidden="true"><i /><i /><b className="orb o1" /><b className="orb o2" /><b className="orb o3" /></div>
       <div className="h3d-progress" aria-hidden="true"><i /></div>
 
       {building && (
@@ -429,7 +559,7 @@ export default function CinematicHome(props) {
 
       <main id="top">
         {/* HERO */}
-        <section className="h3d-hero">
+        <section className="h3d-hero" onPointerMove={onHeroMove}>
           <div className="hero-copy">
             <span className="kick" data-b><i /> For event teams &amp; venues</span>
             <h1 data-b>Plan the night.<br /><em>Run the door.</em></h1>
@@ -437,45 +567,92 @@ export default function CinematicHome(props) {
             <div className="hero-find" data-b>{slugFinder}{savedEvents}</div>
             <div className="hero-app-w" data-b><InstallApp className="btn inst" wrapperClassName="hero-app" hint="iPhone, iPad, Android and Mac" appName={brand}>Install the app</InstallApp></div>
           </div>
-          <div className="hero-panel" data-b>{startPanel}</div>
-        </section>
-
-        {/* TILT-BACK STAGE */}
-        <section className="h3d-stage" aria-label="PlanIt in use">
-          <div className="tbw" data-tb data-b>
-            <div className="tb-in slab">
-              <div className="slab-bar"><i /><i /><i /><span>planitapp.live/e/summer-rooftop</span></div>
-              <div className="slab-img"><img src="/media/home-hero.webp" alt="A PlanIt event room being set up" /></div>
+          <div className="hero-stage">
+            <div className="tbw hero-slabw" data-heroslab data-b>
+              <span className="halo" aria-hidden="true" />
+              <div className="tb-in slab">
+                <div className="slab-bar"><i /><i /><i /><span>planitapp.live/e/summer-rooftop</span></div>
+                <div className="slab-img"><img src="/media/home-hero.webp" alt="A PlanIt event room being set up" /><span className="scan" aria-hidden="true" /></div>
+                <span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" />
+              </div>
               <span className="pin p1"><i />RSVP 128 / 140</span>
               <span className="pin p2"><i />Table 12 · seated</span>
               <span className="pin p3"><i />Door · 3 scanned/min</span>
             </div>
+            <div className="hero-panel" data-b>{startPanel}</div>
           </div>
         </section>
+
         <ul className="h3d-facts" data-b>{[['Free forever', 'No credit card, no per-seat pricing'], ['No guest accounts', 'Guests join by name with a personal QR'], ['Unlimited team', 'Organizers, vendors and volunteers'], ['Tidy by default', 'Event data auto-deleted 7 days after']].map(([t, d]) => <li key={t}><b>{t}</b>{d}</li>)}</ul>
 
-        <div className="h3d-belt" aria-hidden="true"><div>{[0, 1].map((k) => USES.map(([id, l]) => <span key={`${k}-${id}`}>{l}</span>))}</div></div>
+        {/* SCROLL-DRIVEN MARQUEES */}
+        <div className="h3d-belts" aria-hidden="true">
+          <div className="belt-row" data-belt="-1"><div>{beltSet(false)}</div></div>
+          <div className="belt-row alt" data-belt="1"><div>{beltSet(true)}</div></div>
+        </div>
 
-        {/* FOUR PATHS */}
-        <section id="modes" className="paths-s">
-          <div className="sec-head">
-            <span className="eye rv">Pick your path</span>
-            <h2 className="rv" style={{ '--i': 1 }}>Four ways to start.</h2>
-            <p className="rv" style={{ '--i': 2 }}>Each one has its own page with a live demo. Pick the one that sounds like you, or start with Events and grow from there.</p>
+        {/* STATEMENT: words light up as you scroll */}
+        <section className="statement">
+          <div className="scrub" data-scrub>{STATEMENT.map((w, i) => <span key={`${w}-${i}`}>{w} </span>)}</div>
+        </section>
+
+        {/* NUMBERS */}
+        <section className="numbers">
+          <div className="num-grid">
+            {NUMBERS.map(([n, u, l], i) => (
+              <div key={l} className="num rv" data-v="scale" style={{ '--i': i }}>
+                <b><span data-count={n}>{reduced ? n : 0}</span>{u && <small>{u}</small>}</b>
+                <span>{l}</span>
+              </div>))}
           </div>
-          <div className="paths-grid" data-b>
-            {PATHS.map((p, i) => (
-              <article key={p.id} className={`pcard spot tone-${p.tone}`}>
-                <div className="pc-top"><span className="pc-ic"><p.icon size={18} strokeWidth={1.9} /></span><span className="pc-tag">{p.tag}</span><span className="pc-n">0{i + 1}</span></div>
-                <h3>{p.h[0]}<br />{p.h[1]}</h3>
-                <p>{p.p}</p>
-                <ul className="chips">{p.who.map((c) => <li key={c}>{c}</li>)}</ul>
+        </section>
+
+        {/* SPATIAL WORLD */}
+        <section id="modes" className="world" ref={worldWrap} style={{ height: worldOK ? (mobile ? '420vh' : '520vh') : 'auto' }}>
+          {worldOK ? (
+            <div className="world-pin">
+              <div className="world-canvas">
+                <Suspense fallback={<div className="world-loading">Loading the world…</div>}>
+                  <SpatialWorld paths={PATHS} progressRef={worldP} onPick={(p) => pickMode(p.id, 'create')} active={worldOn} mobile={mobile} onDepth={onDepth} />
+                </Suspense>
+              </div>
+              <div className="world-vig" aria-hidden="true" />
+              <div className="world-intro on" ref={introEl}>
+                <span className="eye">Spatial canvas</span>
+                <h2>Step into PlanIt.</h2>
+                <p>Four ways to start, placed in space. Keep scrolling to travel, move your mouse to look around, click any card to launch it.</p>
+              </div>
+              <aside className="world-cap" ref={capEl} aria-live="polite">
+                <span className={`tag tone-${cur.tone}`}><cur.icon size={14} />{cur.tag}</span>
+                <h3>{cur.h[0]} {cur.h[1]}</h3>
+                <p>{cur.p}</p>
                 <div className="row">
-                  <button className="btn pri sm" onClick={() => pickMode(p.id, 'create')}>{p.cta} <ArrowRight size={14} /></button>
-                  <button className="btn sm ghost" onClick={() => selectBranch(p.id)}>See everything</button>
+                  <button className="btn pri sm" onClick={() => pickMode(cur.id, 'create')}>{cur.cta} <ArrowRight size={14} /></button>
+                  <button className="btn sm ghost" onClick={() => selectBranch(cur.id)}>See everything</button>
                 </div>
-              </article>))}
-          </div>
+              </aside>
+              <div className="world-hud" aria-hidden="true">
+                <span ref={hudTxt}>DEPTH 000m</span>
+                <div className="rail"><i ref={railFill} />{PATHS.map((p, i) => <button key={p.id} tabIndex={-1} className={active === i ? 'on' : ''} style={{ top: `${((i + 1) / 5) * 100}%` }} onClick={() => jumpWorld(i)}><b>{p.name}</b></button>)}</div>
+              </div>
+              <div className="world-keys" role="group" aria-label="Jump to a product">
+                {PATHS.map((p, i) => <button key={p.id} className="sr-only focusable" onClick={() => jumpWorld(i)}>Travel to {p.name}</button>)}
+              </div>
+            </div>
+          ) : (
+            <div className="paths-s">
+              <div className="sec-head"><span className="eye rv">Pick your path</span><h2 className="rv" style={{ '--i': 1 }}>Four ways to start.</h2></div>
+              <div className="paths-grid">
+                {PATHS.map((p) => (
+                  <article key={p.id} className={`pcard spot tone-${p.tone}`}>
+                    <div className="pc-top"><span className="pc-ic"><p.icon size={18} strokeWidth={1.9} /></span><span className="pc-tag">{p.tag}</span></div>
+                    <h3>{p.h[0]}<br />{p.h[1]}</h3><p>{p.p}</p>
+                    <ul className="chips">{p.who.map((c) => <li key={c}>{c}</li>)}</ul>
+                    <div className="row"><button className="btn pri sm" onClick={() => pickMode(p.id, 'create')}>{p.cta}</button><button className="btn sm ghost" onClick={() => selectBranch(p.id)}>See everything</button></div>
+                  </article>))}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* LIQUID REVEAL */}
@@ -485,19 +662,19 @@ export default function CinematicHome(props) {
             <h2 className="rv" style={{ '--i': 1 }}>The part nobody sees <em>is the part we build.</em></h2>
             <p className="rv" style={{ '--i': 2 }}>Guests see a beautiful night. You see the seating plan, the guest list, the door count and the kitchen pass. Wipe the surface away.</p>
           </div>
-          <div data-b><LiquidReveal reduced={reduced} /></div>
+          <div data-b><div data-grow><LiquidReveal reduced={reduced} /></div></div>
         </section>
 
         {/* EVENTS */}
         <section id="events" className="chap ch-events">
           <div id="showcase" />
           <div className="chap-copy">
-            <span className="eye rv">Events management</span>
-            <h2 className="rv" style={{ '--i': 1 }}>One workspace for the whole team.</h2>
+            <span className="eye rv" data-v="left">Events management</span>
+            <h2 className="rv" data-v="blur" style={{ '--i': 1 }}>One workspace for the whole team.</h2>
             <p className="rv" style={{ '--i': 2 }}>Chat, shared tasks, polls, budgets and RSVPs in a live space instead of five different apps. Tick a task off in the demo, it is the real thing.</p>
             <ul className="bul">
               {[['Guests RSVP in seconds', 'A shareable page on any phone. No app, no account.'], ['Your team plans together', 'Unlimited organizers, vendors and volunteers. Free.'], ['Tasks, polls, budget', 'Assign, vote, split expenses, all in one place.']].map(([t, d], i) => (
-                <li key={t} className="rv" style={{ '--i': i + 3 }}><i><Check size={13} /></i><span><b>{t}</b>{d}</span></li>))}
+                <li key={t} className="rv" data-v="left" style={{ '--i': i + 3 }}><i><Check size={13} /></i><span><b>{t}</b>{d}</span></li>))}
             </ul>
             <div className="row rv" style={{ '--i': 6 }}>
               <button className="btn pri" onClick={() => pickMode('standard', 'create')}>Start with Events <ArrowRight size={16} /></button>
@@ -508,7 +685,7 @@ export default function CinematicHome(props) {
           <div className="chap-stage tbw" data-tb data-b>
             <div className="tb-in">
               <DeviceFrame variant="browser" url="/e/summer-rooftop">{demos.events}</DeviceFrame>
-              <div className="phone-over"><DeviceFrame variant="phone">{demos.rsvp}</DeviceFrame></div>
+              <div className="phone-over" data-par="-0.12"><DeviceFrame variant="phone">{demos.rsvp}</DeviceFrame></div>
             </div>
           </div>
         </section>
@@ -519,10 +696,10 @@ export default function CinematicHome(props) {
             <div className="tb-in"><DeviceFrame variant="browser" url="/e/taverna-roma/floor">{demos.venue}</DeviceFrame></div>
           </div>
           <div className="chap-copy">
-            <span className="eye rv">Restaurant management</span>
-            <h2 className="rv" style={{ '--i': 1 }}>Seat a walk-in in one tap.</h2>
+            <span className="eye rv" data-v="right">Restaurant management</span>
+            <h2 className="rv" data-v="blur" style={{ '--i': 1 }}>Seat a walk-in in one tap.</h2>
             <p className="rv" style={{ '--i': 2 }}>A live floor map, a walk-in waitlist with wait estimates, QR reservations and public wait boards. Hit <b>Seat next</b> and the tightest-fit table goes to the next party.</p>
-            <div className="stats rv" style={{ '--i': 3 }}>
+            <div className="stats rv" data-v="scale" style={{ '--i': 3 }}>
               {[['1 tap', 'to seat the next party'], ['Live', 'table states on every device'], ['0', 'expiry on your floor plan']].map(([a, b]) => <div key={a}><b>{a}</b><span>{b}</span></div>)}
             </div>
             <div className="row rv" style={{ '--i': 4 }}>
@@ -535,8 +712,8 @@ export default function CinematicHome(props) {
         {/* DOOR */}
         <section id="door" className="chap ch-door">
           <div className="chap-copy">
-            <span className="eye rv">Visual demonstration</span>
-            <h2 className="rv" style={{ '--i': 1 }}>Work the door yourself.</h2>
+            <span className="eye rv" data-v="left">Visual demonstration</span>
+            <h2 className="rv" data-v="blur" style={{ '--i': 1 }}>Work the door yourself.</h2>
             <p className="rv" style={{ '--i': 2 }}>Scan guests in, hit a blocked or flagged one and override it with the manager PIN <b>1234</b>. Then fire a forged ticket and watch the security log catch it.</p>
             <div className="row rv" style={{ '--i': 3 }}>
               <button className="btn pri" onClick={() => pickMode('enterprise', 'create')}>Set up Enterprise <ArrowRight size={16} /></button>
@@ -552,11 +729,11 @@ export default function CinematicHome(props) {
         <section id="features" className="feat-s">
           <div className="sec-head">
             <span className="eye rv">Features &amp; capabilities</span>
-            <h2 className="rv" style={{ '--i': 1 }}>Everything in one place. <em>Nothing across five apps.</em></h2>
+            <h2 className="rv" data-v="blur" style={{ '--i': 1 }}>Everything in one place. <em>Nothing across five apps.</em></h2>
           </div>
-          <div className="bento" data-b>
+          <div className="bento">
             {FEATURES.map(([I, t, d, c], i) => (
-              <article key={t} className={`bcard spot ${c || ''}`}>
+              <article key={t} className={`bcard spot rv ${c || ''}`} data-v="scale" style={{ '--i': i % 4 }}>
                 <span className="n">{String(i + 1).padStart(2, '0')}</span>
                 <I size={26} strokeWidth={1.6} />
                 <h3>{t}</h3><p>{d}</p>
@@ -570,16 +747,16 @@ export default function CinematicHome(props) {
 
         {/* HOW */}
         <section id="how" className="how">
-          <div className="how-head"><span className="eye rv">How it works</span><h2 className="rv" style={{ '--i': 1 }}>Live in about a minute.</h2></div>
+          <div className="how-head"><span className="eye rv">How it works</span><h2 className="rv" data-v="blur" style={{ '--i': 1 }}>Live in about a minute.</h2></div>
           <ol className="how-list">
             <span className="rail" aria-hidden="true"><i /></span>
-            {STEPS.map(([t, d], i) => <li key={t} className="rv" style={{ '--i': 1 }}><i>{`0${i + 1}`}</i><h3>{t}</h3><p>{d}</p></li>)}
+            {STEPS.map(([t, d], i) => <li key={t}><i>{`0${i + 1}`}</i><h3>{t}</h3><p>{d}</p></li>)}
           </ol>
         </section>
 
         {/* CLAUDE + WHITE LABEL */}
         <section id="claude" className="duo">
-          <div className="term" data-b>
+          <div className="term" data-b data-par="0.05">
             <div className="term-bar"><i /><i /><i /><span>Claude · PlanIt connector</span></div>
             <ul>
               {['Add Sarah Jones, sarah@example.com', 'How many people have checked in so far?', 'Send an announcement: doors open in 10 minutes', 'Create 15 round tables of 10'].map((q, i) => (
@@ -588,7 +765,7 @@ export default function CinematicHome(props) {
           </div>
           <div className="duo-copy">
             <span className="eye rv">Claude integration</span>
-            <h2 className="rv" style={{ '--i': 1 }}>Run your event by talking to Claude.</h2>
+            <h2 className="rv" data-v="blur" style={{ '--i': 1 }}>Run your event by talking to Claude.</h2>
             <p className="rv" style={{ '--i': 2 }}>Add PlanIt to Claude once, then just ask. Build the guest list, set up seating, send announcements and watch check-ins without opening the dashboard.</p>
             <div className="row rv" style={{ '--i': 3 }}>
               <a className="btn pri" target="_blank" rel="noopener noreferrer" href="https://claude.ai/customize/connectors?modal=add-custom-connector&mcpName=PlanIt&mcpServerUrl=https://planit-mcp.onrender.com/mcp">Add to Claude <ArrowUpRight size={15} /></a>
@@ -600,14 +777,14 @@ export default function CinematicHome(props) {
         <section id="white-label" className="wl" style={{ '--brand': BRANDS[brandIdx][0] }}>
           <div className="wl-copy">
             <span className="eye rv">White label</span>
-            <h2 className="rv" style={{ '--i': 1 }}>Launch your own branded event platform.</h2>
+            <h2 className="rv" data-v="blur" style={{ '--i': 1 }}>Launch your own branded event platform.</h2>
             <p className="rv" style={{ '--i': 2 }}>Run PlanIt under your own name, logo and colours, on your own domain. Pick a colour and watch the platform take it on.</p>
             <div className="sw rv" style={{ '--i': 3 }} role="radiogroup" aria-label="Preview brand colour">
               {BRANDS.map(([c, n], i) => <button key={c} type="button" role="radio" aria-checked={i === brandIdx} aria-label={n} className={i === brandIdx ? 'on' : ''} style={{ background: c }} onClick={() => setBrandIdx(i)} />)}
             </div>
             <a className="btn pri rv" style={{ '--i': 4 }} href="/white-label">Explore white label <ArrowUpRight size={15} /></a>
           </div>
-          <div className="wl-prev rv" style={{ '--i': 2 }} aria-hidden="true">
+          <div className="wl-prev rv" data-v="right" style={{ '--i': 2 }} aria-hidden="true">
             <div className="bar"><b>Your Brand</b><span /><span /><span /></div>
             <div className="hero"><i /><i /><i /></div>
             <div className="btnp">Start free</div>
@@ -616,15 +793,15 @@ export default function CinematicHome(props) {
 
         {/* FAQ */}
         <section id="faq" className="faq-s">
-          <div className="faq-head"><span className="eye rv">FAQ</span><h2 className="rv" style={{ '--i': 1 }}>Good questions.</h2><p className="rv" style={{ '--i': 2 }}>The short answers. Anything else, the help centre has it.</p></div>
-          <div className="faq rv">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+          <div className="faq-head"><span className="eye rv">FAQ</span><h2 className="rv" data-v="blur" style={{ '--i': 1 }}>Good questions.</h2><p className="rv" style={{ '--i': 2 }}>The short answers. Anything else, the help centre has it.</p></div>
+          <div className="faq">{FAQ.map(([q, a], i) => <details key={q} className="rv" style={{ '--i': i % 3 }}><summary>{q}</summary><p>{a}</p></details>)}</div>
         </section>
 
         {/* CALL TO ACTION */}
         <section id="create" className="cta-s">
           <div className="cta-copy">
             <span className="eye rv">Get started</span>
-            <h2 className="rv" style={{ '--i': 1 }}>Open the <em>doors.</em></h2>
+            <h2 data-scale>Open the <em>doors.</em></h2>
             <div className="mtabs rv" role="tablist" aria-label="Event type">
               {MODES.map((x) => <button key={x.id} role="tab" aria-selected={mode === x.id} className={`mt${mode === x.id ? ' on' : ''}`} onClick={() => pickMode(x.id)}><x.icon size={15} />{x.tab}</button>)}
             </div>
@@ -632,7 +809,7 @@ export default function CinematicHome(props) {
             <p className="crp rv">{m.blurb}</p>
             <ul className="incl rv">{m.incl.map((i) => <li key={i}><Check size={14} />{i}</li>)}</ul>
           </div>
-          <div className="panel rv" style={{ '--i': 2 }}>
+          <div className="panel rv" data-v="scale" style={{ '--i': 2 }}>
             {created ? createdView : (
               <>
                 <m.icon size={26} style={{ color: '#b9c1ff', marginBottom: 14 }} />
@@ -651,7 +828,7 @@ export default function CinematicHome(props) {
 
       {/* FOOTER */}
       <footer className="h3d-foot">
-        <div className="word" aria-hidden="true">{brand}</div>
+        <div className="word" aria-hidden="true" data-par="-0.06">{brand}</div>
         <div className="cols">
           <div className="about"><Logo size={32} /><p>The planning hub for event teams, plus standalone RSVP pages when that&rsquo;s all you need.</p></div>
           {[['Product', [['Features', '#features'], ['Explore', '#modes'], ['RSVP pages', '#planit-rsvp'], ['Venue', '#planit-venue'], ['Claude integration', '/help#claude'], ['Discover', '/discover'], ['Blog', '/blog'], ['Get started', '#start']]],
