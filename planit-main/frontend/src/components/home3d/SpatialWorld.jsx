@@ -15,7 +15,8 @@ const TONE = { lav: '#8a96ff', pk: '#ff7ac6', mn: '#6ff0c0', hl: '#ffd75e' };
 const N = 4;
 const STEP = 24;
 const cardPos = (i) => new THREE.Vector3(i % 2 ? 5.4 : -5.4, i % 2 ? 0.8 : -0.4, -STEP * (i + 1));
-const SANS = 'Geist, Inter, -apple-system, "SF Pro Display", system-ui, sans-serif';
+const SANS = '"Hanken Grotesk", -apple-system, "SF Pro Display", system-ui, sans-serif';
+const DISPLAY = 'Unbounded, "Hanken Grotesk", system-ui, sans-serif';
 const MONO = '"Geist Mono", ui-monospace, Menlo, monospace';
 
 function wrap(ctx, text, x, y, maxW, lh, maxLines = 4) {
@@ -54,8 +55,8 @@ function drawCard(path, i) {
   x.fillStyle = 'rgba(255,255,255,.7)'; x.font = `500 22px ${MONO}`;
   x.fillText(path.tag.toUpperCase(), 70, 146);
   // name
-  x.fillStyle = '#fff'; x.font = `600 92px ${SANS}`;
-  try { x.letterSpacing = '-4px'; } catch { /* older canvas */ }
+  x.fillStyle = '#fff'; x.font = `700 64px ${DISPLAY}`;
+  try { x.letterSpacing = '-3px'; } catch { /* older canvas */ }
   x.fillText(path.name, 46, 262);
   try { x.letterSpacing = '0px'; } catch { /* older canvas */ }
   // headline + copy
@@ -192,7 +193,7 @@ export default function SpatialWorld({ paths, progressRef, onPick, active = true
   useEffect(() => {
     let dead = false;
     const make = () => { if (!dead) setTex(paths.map((p, i) => drawCard(p, i))); };
-    const f = document.fonts?.load?.('600 40px Geist');
+    const f = document.fonts?.load?.('700 40px Unbounded');
     if (f) Promise.race([f, new Promise((r) => setTimeout(r, 1500))]).then(make, make); else make();
     return () => { dead = true; };
   }, [paths]);
