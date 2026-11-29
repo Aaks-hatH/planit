@@ -17,6 +17,7 @@ import InstallAppButton from '../components/InstallAppButton';
 import { findSavedEvent } from '../utils/offlineEvent';
 import TurnstileWidget from '../components/TurnstileWidget';
 import { useWhiteLabel } from '../context/WhiteLabelContext';
+import CinematicHome from '../components/home3d/CinematicHome';
 
 /*
 ================================================================================
@@ -2395,6 +2396,49 @@ export default function Home() {
   const nav = isWL ? [['Discover', '/discover'], ['Help', '/help'], ['About', '/about']] : [['Features', '#features'], ['Event types', '#modes'], ['Demos', '#showcase'], ['Claude', '#claude'], ['Discover', '/discover'], ['Blog', '/blog'], ['Help', '/help']];
   const startFree = (e) => { e.preventDefault(); setMenu(false); pickMode(mode, 'start'); };
 
+  const wizardNode = (
+    wizardOpen && !created && (
+        <div className="ov" role="dialog" aria-modal="true" aria-label="Create">
+          <div className="wz">
+            <button className="x" onClick={() => setWizardOpen(false)} aria-label="Close">×</button>
+            {mode !== 'table-service' && (
+              <div className="seg">
+                {MODES.filter((x) => x.id !== 'table-service').map((x) => <button key={x.id} className={mode === x.id ? 'on' : ''} onClick={() => pickMode(x.id)}>{x.tab}</button>)}
+              </div>)}
+            <p className="wmeta"><b>{m.tab}:</b> {m.short}.</p>
+            <Wizard key={wizardKey} mode={mode} formData={formData} setFormData={setFormData} fieldErrors={fieldErrors} setFieldErrors={setFieldErrors}
+              loading={loading} submittedRef={submittedRef} stepControlRef={stepRef} abuseStatus={abuseStatus} requiresVerification={requiresVerification}
+              onCaptchaToken={setTurnstileToken} captchaResetKey={captchaResetKey}
+              onUserInput={() => { if (!timing.current.firstInputAt) timing.current.firstInputAt = Date.now(); }}
+              onUserPaste={(e) => { const len = e.clipboardData?.getData('text')?.length || 0; if (len > timing.current.largestPasteChars) { timing.current.largestPasteChars = len; timing.current.largestPasteElapsedMs = Date.now() - (timing.current.formStartedAt || timing.current.pageLoadedAt); } }}
+              onSubmit={async () => { const ok = await handleSubmit(); if (ok) setWizardOpen(false); }} />
+            <p style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--mu)', margin: '18px 0 0' }}>Press Esc to close</p>
+          </div>
+        </div>
+      )
+  );
+  const recoveryNode = recoveryCode ? <RecoveryCodeModal code={recoveryCode} onDismiss={() => setRecoveryCode(null)} eventSlug={created?.subdomain} /> : null;
+
+  // PlanIt's own homepage is the cinematic experience; white-label domains and the per-type detail pages keep the classic layout.
+  if (!isWL && !selectedBranch) {
+    return (
+      <div className="pi pi3d">
+        <InjectCSS />
+        {recoveryNode}
+        <CinematicHome
+          brand={brand} Logo={Logo} DeviceFrame={DeviceFrame}
+          MODES={MODES} PATHS={PATHS} FEATURES={FEATURES} USES={USES} STEPS={STEPS} FAQ={FAQ}
+          mode={mode} m={m} created={created} createdView={createdView} formData={formData}
+          heroTitle={heroTitle} openWizard={openWizard} pickMode={pickMode} selectBranch={selectBranch} goHash={goHash}
+          nameLabel={nameLabel} namePh={namePh} slugFinder={<SlugFinder />} savedEvents={<SavedEvents />} InstallApp={InstallAppButton}
+          demos={{ events: <EventSpaceMockup />, rsvp: <RSVPMockup />, venue: <VenueDemo />, enterprise: <EnterpriseDemo /> }}
+          menu={menu} setMenu={setMenu} startFree={startFree}
+        />
+        {wizardNode}
+      </div>
+    );
+  }
+
   return (
     <div className="pi" style={wlPrimary ? { '--ac': wlPrimary, '--acs': `color-mix(in srgb, ${wlPrimary} 12%, white)` } : undefined}>
       <InjectCSS />
@@ -2661,25 +2705,7 @@ export default function Home() {
         </section>
       </main>
 
-      {wizardOpen && !created && (
-        <div className="ov" role="dialog" aria-modal="true" aria-label="Create">
-          <div className="wz">
-            <button className="x" onClick={() => setWizardOpen(false)} aria-label="Close">×</button>
-            {mode !== 'table-service' && (
-              <div className="seg">
-                {MODES.filter((x) => x.id !== 'table-service').map((x) => <button key={x.id} className={mode === x.id ? 'on' : ''} onClick={() => pickMode(x.id)}>{x.tab}</button>)}
-              </div>)}
-            <p className="wmeta"><b>{m.tab}:</b> {m.short}.</p>
-            <Wizard key={wizardKey} mode={mode} formData={formData} setFormData={setFormData} fieldErrors={fieldErrors} setFieldErrors={setFieldErrors}
-              loading={loading} submittedRef={submittedRef} stepControlRef={stepRef} abuseStatus={abuseStatus} requiresVerification={requiresVerification}
-              onCaptchaToken={setTurnstileToken} captchaResetKey={captchaResetKey}
-              onUserInput={() => { if (!timing.current.firstInputAt) timing.current.firstInputAt = Date.now(); }}
-              onUserPaste={(e) => { const len = e.clipboardData?.getData('text')?.length || 0; if (len > timing.current.largestPasteChars) { timing.current.largestPasteChars = len; timing.current.largestPasteElapsedMs = Date.now() - (timing.current.formStartedAt || timing.current.pageLoadedAt); } }}
-              onSubmit={async () => { const ok = await handleSubmit(); if (ok) setWizardOpen(false); }} />
-            <p style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--mu)', margin: '18px 0 0' }}>Press Esc to close</p>
-          </div>
-        </div>
-      )}
+      {wizardNode}
 
       <footer className="foot">
         <div className="wrap">
