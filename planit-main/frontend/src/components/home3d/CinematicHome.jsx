@@ -180,7 +180,7 @@ function LiquidReveal({ reduced }) {
       const gr = ctx.createLinearGradient(0, H * 0.4, 0, H); gr.addColorStop(0, 'rgba(5,5,7,0)'); gr.addColorStop(1, 'rgba(5,5,7,.82)');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
       ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = '#fff'; ctx.font = `600 ${clamp(W * 0.034, 20, 36)}px Geist, Inter, system-ui, sans-serif`;
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${clamp(W * 0.028, 18, 30)}px Unbounded, "Hanken Grotesk", system-ui, sans-serif`;
       ctx.fillText(REVEALS[idxRef.current].t, W * 0.05, H - H * 0.1);
       ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `500 ${clamp(W * 0.012, 12, 15)}px "Geist Mono", ui-monospace, monospace`;
       ctx.fillText(REVEALS[idxRef.current].k.toUpperCase(), W * 0.05, H - H * 0.16);
