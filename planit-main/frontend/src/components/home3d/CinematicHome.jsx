@@ -1,127 +1,106 @@
 /**
- * CinematicHome: the PlanIt homepage experience.
- *   1. Agentic build   four named cursors assemble the hero in real time, then build each section as you scroll
- *   2. Spatial canvas  a WebGL world you travel through by scrolling (R3F, lazy loaded)
- *   3. Liquid reveal   canvas metaball mask that uncovers the hidden layer under your cursor
- *   4. Genie scroll    sections funnel / stretch / compress into each other
+ * CinematicHome: the PlanIt homepage.
+ *   - Dark, quiet, Apple / Linear / Vercel direction (Geist type, hairlines, one accent).
+ *   - Unnamed agent cursors drag a selection frame over each element and reveal it. The cursor, the frame
+ *     and the reveal all run off ONE progress value read from the element's live rect every frame, so they
+ *     always match the asset exactly (even while the page is scrolling).
+ *   - Tilt-back scroll: stages start tipped back in 3D and settle flat as they reach the middle of the screen.
+ *   - Liquid reveal canvas, spotlight cards, a pinned-free feature bento (no horizontal hijacking).
  * All product logic (create wizard, finder, saved events...) is passed in from pages/Home.jsx.
  */
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Menu, X, AlertCircle, MousePointer2 } from 'lucide-react';
 import { SmoothScroll } from '../liquid/LiquidKit';
 import './home3d.css';
 
-const SpatialWorld = lazy(() => import('./SpatialWorld'));
-
 /* ── helpers ───────────────────────────────────────────────────────────── */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const ease = (t) => t * t * (3 - 2 * t);
+const lerp = (a, b, k) => a + (b - a) * k;
+const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
+const easeOut = (t) => 1 - (1 - t) ** 3;
+const smooth = (t) => t * t * (3 - 2 * t);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const prefersReduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const hasWebGL = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
 
 /* ── 1. Agent cursors ──────────────────────────────────────────────────── */
-const AGENTS = [
-  { name: 'Ada', color: '#ffe14d', text: '#0d0e1c' },
-  { name: 'Kai', color: '#ff7ac6', text: '#0d0e1c' },
-  { name: 'Mo', color: '#6ff0c0', text: '#0d0e1c' },
-  { name: 'Zed', color: '#4a62ff', text: '#ffffff' },
-];
-const Agents = { els: [], skip: false, busy: [false, false, false, false] };
+const AGENTS = [{ c: '#ffffff' }, { c: '#7c8cff' }, { c: '#c58bff' }, { c: '#46e3a0' }];
+const Cur = { els: [], pos: AGENTS.map(() => ({ x: -80, y: -80 })), busy: AGENTS.map(() => false), skip: false, max: 4 };
 
-function curMove(i, x, y, ms = 600, ez = 'cubic-bezier(.6,.02,.2,1)') {
-  const el = Agents.els[i];
-  if (!el) return Promise.resolve();
-  const d = Agents.skip ? 0 : ms;
-  el.style.transition = `transform ${d}ms ${ez}`;
-  el.style.transform = `translate3d(${x}px,${y}px,0)`;
-  return sleep(d);
+// The arrow's tip sits at (3,2) inside the svg, so offset by that to land the tip exactly on (x,y).
+function place(i, x, y) {
+  Cur.pos[i] = { x, y };
+  const el = Cur.els[i];
+  if (el) el.style.transform = `translate3d(${x - 3}px,${y - 2}px,0)`;
 }
-async function curTravel(i, x, y, ms = 700) {
-  const el = Agents.els[i];
-  if (!el) return;
-  let sx = 0, sy = 0;
-  try { const m = new DOMMatrix(getComputedStyle(el).transform); sx = m.m41; sy = m.m42; } catch { /* noop */ }
-  const mx = (sx + x) / 2 + (Math.random() - 0.5) * 200;
-  const my = (sy + y) / 2 + (Math.random() - 0.5) * 160;
-  await curMove(i, mx, my, ms * 0.5, 'cubic-bezier(.45,0,.85,.6)');
-  await curMove(i, x, y, ms * 0.5, 'cubic-bezier(.1,.5,.3,1)');
-}
-const curShow = (i, on) => { const el = Agents.els[i]; if (el) el.style.opacity = on ? '1' : '0'; };
-const curGrab = (i, on) => Agents.els[i]?.classList.toggle('grab', on);
+const showCur = (i, on) => { const el = Cur.els[i]; if (el) el.style.opacity = on ? '1' : '0'; };
+const grab = (i, on) => Cur.els[i]?.classList.toggle('grab', on);
 
-function makeFrame(r, a) {
+function tween(ms, fn, ez = easeIO) {
+  return new Promise((res) => {
+    if (Cur.skip || ms <= 0) { fn(1); res(); return; }
+    const t0 = performance.now();
+    const step = (now) => {
+      if (Cur.skip) { fn(1); res(); return; }
+      const k = clamp((now - t0) / ms);
+      fn(ez(k));
+      if (k < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function moveTo(i, getTarget, ms, arc = 0) {
+  const s = { ...Cur.pos[i] };
+  return tween(ms, (k) => { const t = getTarget(); place(i, lerp(s.x, t.x, k), lerp(s.y, t.y, k) + Math.sin(k * Math.PI) * arc); });
+}
+function makeFrame(a) {
   const f = document.createElement('div');
   f.className = 'h3d-frame';
-  f.style.cssText = `left:${r.left}px;top:${r.top}px;width:22px;height:22px;--c:${a.color};--t:${a.text}`;
-  f.innerHTML = `<i></i><i></i><i></i><i></i><b>${a.name}</b>`;
+  f.style.setProperty('--c', a.c);
+  f.innerHTML = '<i></i><i></i><i></i><i></i>';
   document.body.appendChild(f);
   return f;
 }
-function growFrame(f, w, h, d) {
-  f.style.transition = `width ${d}ms cubic-bezier(.3,.7,.2,1),height ${d}ms cubic-bezier(.3,.7,.2,1)`;
-  void f.offsetWidth;
-  requestAnimationFrame(() => { f.style.width = `${w}px`; f.style.height = `${h}px`; });
-}
-const dropFrame = (f) => { f.classList.add('out'); setTimeout(() => f.remove(), 320); };
+const dropFrame = (f) => { f.classList.add('out'); setTimeout(() => f.remove(), 380); };
+const reveal = (el) => { el.style.clipPath = ''; el.classList.add('bd-on'); el.__st = 2; };
 
-/** One cursor drags a frame open over an element: place -> resize -> reveal. */
-async function placeEl(i, el, onDone) {
-  const a = AGENTS[i];
-  const r = el.getBoundingClientRect();
-  if (!r.width || !r.height || Agents.skip) { el.classList.add('bd-on'); onDone?.(); return; }
-  await curTravel(i, r.left, r.top, 520 + Math.min(500, Math.hypot(r.left, r.top) * 0.25));
-  curGrab(i, true);
-  const f = makeFrame(r, a);
-  const d = clamp(r.width * 0.9, 460, 900);
-  el.style.setProperty('--bd', `${d}ms`);
-  growFrame(f, r.width, r.height, d);
-  requestAnimationFrame(() => el.classList.add('bd-on'));
-  await curMove(i, r.right, r.bottom, d, 'cubic-bezier(.3,.7,.2,1)');
-  curGrab(i, false);
+/** One cursor drags a frame from an element's top-left to its bottom-right while that same progress reveals it. */
+async function dragReveal(i, el) {
+  el.__st = 1;
+  const r0 = el.getBoundingClientRect();
+  if (Cur.skip || !r0.width || !r0.height) { reveal(el); return; }
+  Cur.busy[i] = true;
+  showCur(i, true);
+  const dist = Math.hypot(r0.left - Cur.pos[i].x, r0.top - Cur.pos[i].y);
+  await moveTo(i, () => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top }; }, clamp(dist * 0.3, 260, 560), (Math.random() - 0.5) * 110);
+  grab(i, true);
+  const f = makeFrame(AGENTS[i]);
+  await tween(clamp(r0.width * 0.45, 380, 720), (k) => {
+    const r = el.getBoundingClientRect();
+    const w = r.width * k, h = r.height * k;
+    f.style.left = `${r.left}px`; f.style.top = `${r.top}px`; f.style.width = `${w}px`; f.style.height = `${h}px`;
+    place(i, r.left + w, r.top + h);
+    el.style.clipPath = `inset(0 ${(1 - k) * 100}% ${(1 - k) * 100}% 0)`;
+  }, easeOut);
+  reveal(el);
+  grab(i, false);
   dropFrame(f);
-  onDone?.();
-}
-
-/** Scroll build: two cursors draw a frame around a section, then its parts assemble. */
-async function buildSection(sec, nCur) {
-  const free = [];
-  for (let i = 0; i < nCur && free.length < 2; i++) if (!Agents.busy[i]) free.push(i);
-  if (!free.length || Agents.skip) { sec.classList.add('sec-built'); return; }
-  free.forEach((i) => { Agents.busy[i] = true; curShow(i, true); });
-  const r = sec.getBoundingClientRect();
-  const vh = window.innerHeight;
-  const top = Math.max(r.top, 84), bottom = Math.min(r.bottom, vh - 24);
-  const left = r.left + 24, right = r.right - 24;
-  const [a, b = a] = free;
-  await Promise.all([curTravel(a, left, top, 650), curTravel(b, left + 40, top + 40, 650)]);
-  curGrab(a, true); curGrab(b, true);
-  const f = makeFrame({ left, top }, AGENTS[a]);
-  const d = 800;
-  growFrame(f, Math.max(40, right - left), Math.max(40, bottom - top), d);
-  sec.classList.add('sec-built');
-  await Promise.all([curMove(b, right, bottom, d, 'cubic-bezier(.3,.7,.2,1)'), curMove(a, left + (right - left) * 0.5, top + 10, d)]);
-  curGrab(a, false); curGrab(b, false);
-  dropFrame(f);
-  free.forEach((i) => curTravel(i, left + Math.random() * (right - left), top + Math.random() * (bottom - top) * 0.7, 900));
-  await sleep(1100);
-  free.forEach((i) => { curShow(i, false); Agents.busy[i] = false; });
+  Cur.busy[i] = false;
+  setTimeout(() => { if (!Cur.busy[i]) showCur(i, false); }, 650);
 }
 
 function AgentLayer() {
   return (
     <div className="h3d-agents" aria-hidden="true">
       {AGENTS.map((a, i) => (
-        <div key={a.name} ref={(el) => { Agents.els[i] = el; }} className="acur" style={{ '--c': a.color, '--t': a.text, opacity: 0, transform: 'translate3d(-60px,-60px,0)' }}>
-          <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2l17 9.5-7.4 2.2L8 21.5z" fill="var(--c)" stroke="#07070b" strokeWidth="1.6" strokeLinejoin="round" /></svg>
-          <span>{a.name}</span>
+        <div key={a.c} ref={(el) => { Cur.els[i] = el; }} className="acur" style={{ transform: 'translate3d(-80px,-80px,0)' }}>
+          <svg width="20" height="24" viewBox="0 0 20 24"><path d="M3 2v17.2l4.4-4.1 2.9 6.6 2.6-1.1-2.8-6.5h6.2L3 2z" fill={a.c} stroke="#050507" strokeWidth="1.3" strokeLinejoin="round" /></svg>
         </div>
       ))}
     </div>
   );
 }
 
-/* ── 3. Liquid reveal ──────────────────────────────────────────────────── */
+/* ── 2. Liquid reveal ──────────────────────────────────────────────────── */
 const REVEALS = [
   { src: '/media/home-story-1-room.webp', k: 'Before the doors open', t: 'Every room starts empty.' },
   { src: '/media/home-story-2-seating.webp', k: 'During setup', t: 'Every seat, placed.' },
@@ -191,13 +170,14 @@ function LiquidReveal({ reduced }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
       const im = imgs[idxRef.current];
-      if (im.complete && im.naturalWidth) ctx.drawImage(im, ...cover(im)); else { ctx.fillStyle = '#2236ff'; ctx.fillRect(0, 0, W, H); }
-      const gr = ctx.createLinearGradient(0, H * 0.4, 0, H); gr.addColorStop(0, 'rgba(7,7,11,0)'); gr.addColorStop(1, 'rgba(7,7,11,.8)');
+      if (im.complete && im.naturalWidth) ctx.drawImage(im, ...cover(im)); else { ctx.fillStyle = '#10111c'; ctx.fillRect(0, 0, W, H); }
+      const gr = ctx.createLinearGradient(0, H * 0.4, 0, H); gr.addColorStop(0, 'rgba(5,5,7,0)'); gr.addColorStop(1, 'rgba(5,5,7,.82)');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ffe14d'; ctx.font = `700 ${clamp(W * 0.034, 15, 30)}px Unbounded, sans-serif`; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(REVEALS[idxRef.current].t.toUpperCase(), W * 0.05, H - H * 0.1);
-      ctx.fillStyle = '#fff'; ctx.font = `600 ${clamp(W * 0.014, 12, 16)}px "Hanken Grotesk", sans-serif`;
-      ctx.fillText(REVEALS[idxRef.current].k, W * 0.05, H - H * 0.16);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#fff'; ctx.font = `600 ${clamp(W * 0.034, 20, 36)}px Geist, Inter, system-ui, sans-serif`;
+      ctx.fillText(REVEALS[idxRef.current].t, W * 0.05, H - H * 0.1);
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `500 ${clamp(W * 0.012, 12, 15)}px "Geist Mono", ui-monospace, monospace`;
+      ctx.fillText(REVEALS[idxRef.current].k.toUpperCase(), W * 0.05, H - H * 0.16);
       ctx.globalCompositeOperation = 'destination-in'; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(th, 0, 0, W, H);
       ctx.globalCompositeOperation = 'source-over';
@@ -234,178 +214,163 @@ export default function CinematicHome(props) {
   } = props;
 
   const root = useRef(null);
-  const worldWrap = useRef(null);
-  const worldP = useRef(0);
   const [reduced] = useState(prefersReduced);
-  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 820);
-  const [building, setBuilding] = useState(() => !prefersReduced());
-  const [builtCount, setBuiltCount] = useState(0);
-  const [armed, setArmed] = useState(false);
-  const [worldOn, setWorldOn] = useState(false);
-  const [gl, setGl] = useState(false);
-  const [active, setActive] = useState(0);
-  const [depth, setDepth] = useState(0);
+  const [building, setBuilding] = useState(() => !prefersReduced() && typeof window !== 'undefined' && window.scrollY < 48);
+  const armed = useRef(false);
   const started = useRef(false);
-  const itemsTotal = useRef(1);
   const [brandIdx, setBrandIdx] = useState(0);
-  const BRANDS = [['#2236ff', 'Midnight Blue'], ['#ff7ac6', 'Rosé'], ['#0c8a5b', 'Evergreen'], ['#ff6a1f', 'Ember']];
+  const BRANDS = [['#6d7dff', 'Midnight'], ['#ff7ac6', 'Rosé'], ['#12a36b', 'Evergreen'], ['#ff7a2f', 'Ember']];
 
-  useEffect(() => { setGl(hasWebGL()); }, []);
-  useEffect(() => {
-    const on = () => setMobile(window.innerWidth < 820);
-    window.addEventListener('resize', on); return () => window.removeEventListener('resize', on);
-  }, []);
-
-  /* 1a. Opening agentic build */
+  /* A. Opening build: cursors draw each hero element into place (scroll is held without touching layout). */
   useEffect(() => {
     if (started.current) return undefined;
     started.current = true;
     const el = root.current;
-    if (reduced || !el) { setBuilding(false); setArmed(false); return undefined; }
-    Agents.skip = false; Agents.busy = [false, false, false, false];
-    const items = [...el.querySelectorAll('[data-b]')];
-    itemsTotal.current = items.length;
-    const nCur = window.innerWidth < 820 ? 2 : 4;
-    document.documentElement.classList.add('h3d-lock');
-    const corners = [[-40, -40], [window.innerWidth + 40, -40], [window.innerWidth + 40, window.innerHeight + 40], [-40, window.innerHeight + 40]];
-    for (let i = 0; i < nCur; i++) { const [x, y] = corners[i]; Agents.els[i].style.transition = 'none'; Agents.els[i].style.transform = `translate3d(${x}px,${y}px,0)`; curShow(i, true); }
-    const groups = Array.from({ length: nCur }, () => []);
-    items.forEach((n) => groups[(Number(n.dataset.b) || 0) % nCur].push(n));
+    if (!el || reduced) { armed.current = true; setBuilding(false); return undefined; }
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const lite = vw < 820;
+    Cur.max = lite ? 2 : 4;
+    const all = [...el.querySelectorAll('[data-b]')];
+    const fresh = window.scrollY < 48;
+    if (!fresh) { // reloaded mid-page: no theatre, just show what is on screen
+      all.forEach((n) => { if (n.getBoundingClientRect().top < vh) reveal(n); });
+      armed.current = true; setBuilding(false);
+      return undefined;
+    }
+    window.scrollTo(0, 0);
+    const intro = all.filter((n) => n.getBoundingClientRect().top < vh - 48);
+    const groups = Array.from({ length: Cur.max }, () => []);
+    intro.forEach((n, j) => { n.__st = 1; groups[j % Cur.max].push(n); });
+
+    const stop = (e) => {
+      if (!el.isConnected) { off(); return; } // eslint-disable-line no-use-before-define
+      if (e.type === 'keydown') {
+        if (!['PageDown', 'PageUp', 'End', 'Home', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) return;
+        if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) return;
+      }
+      e.preventDefault();
+    };
+    const off = () => { window.removeEventListener('wheel', stop); window.removeEventListener('touchmove', stop); window.removeEventListener('keydown', stop); };
+    window.addEventListener('wheel', stop, { passive: false });
+    window.addEventListener('touchmove', stop, { passive: false });
+    window.addEventListener('keydown', stop);
+
+    const corners = [[-40, -40], [vw + 40, -40], [vw + 40, vh + 40], [-40, vh + 40]];
+    for (let i = 0; i < Cur.max; i++) { place(i, corners[i][0], corners[i][1]); }
+
     let finished = false;
     const finish = () => {
       if (finished) return; finished = true;
-      items.forEach((n) => n.classList.add('bd-on'));
+      Cur.skip = true;
+      intro.forEach(reveal);
       document.querySelectorAll('.h3d-frame').forEach((f) => f.remove());
-      document.documentElement.classList.remove('h3d-lock');
-      for (let i = 0; i < 4; i++) { curGrab(i, false); curShow(i, false); Agents.busy[i] = false; }
-      Agents.skip = false;
-      setBuilding(false); setArmed(true);
+      for (let i = 0; i < 4; i++) { grab(i, false); showCur(i, false); Cur.busy[i] = false; }
+      off();
+      armed.current = true;
+      setBuilding(false);
+      setTimeout(() => { Cur.skip = false; }, 160);
     };
-    el.__skipBuild = () => { Agents.skip = true; finish(); };
+    el.__skipBuild = finish;
+
+    Cur.skip = false;
     Promise.race([
-      Promise.all(groups.map(async (g, i) => { await sleep(i * 200); for (const n of g) await placeEl(i, n, () => setBuiltCount((c) => c + 1)); })),
-      sleep(12000),
-    ]).then(() => { if (!finished) sleep(250).then(finish); });
-    return () => { document.documentElement.classList.remove('h3d-lock'); };
+      Promise.all(groups.map(async (g, i) => { await sleep(i * 140); for (const n of g) await dragReveal(i, n); })),
+      sleep(9000),
+    ]).then(() => sleep(220)).then(finish);
+    return undefined;
   }, [reduced]);
 
-  /* 1b. Section builds on scroll */
-  useEffect(() => {
-    if (!armed || reduced) return undefined;
-    const nCur = window.innerWidth < 820 ? 2 : 4;
-    const secs = [...root.current.querySelectorAll('[data-sec]')];
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting && !e.target.classList.contains('sec-built') && !e.target.__building) {
-          e.target.__building = true; io.unobserve(e.target);
-          buildSection(e.target, nCur).finally(() => e.target.classList.add('sec-built'));
-        }
-      });
-    }, { threshold: 0, rootMargin: '0px 0px -18% 0px' });
-    secs.forEach((s) => io.observe(s));
-    return () => io.disconnect();
-  }, [armed, reduced]);
-
-  /* 2/4. One scroll loop: genie transforms, world progress, pinned tracks, tilt */
+  /* B. One scroll loop: progress bar, tilt-back stages, reveal-on-scroll, section builds. Reads first, writes second. */
   useEffect(() => {
     const el = root.current; if (!el) return undefined;
-    let raf = 0, fxW = 0;
-    const genies = [...el.querySelectorAll('[data-genie]')];
-    const tilts = [...el.querySelectorAll('[data-tilt]')];
-    const lines = [...el.querySelectorAll('[data-line]')];
-    const fx = el.querySelector('.fx-wrap'), track = el.querySelector('.fx-track');
-    const cards = track ? [...track.children] : [];
-    let lastActive = -1;
-    const measure = () => {
-      if (!fx || !track) return;
-      if (window.innerWidth < 900 || reduced) { fx.style.height = ''; fxW = 0; track.style.transform = ''; return; }
-      fxW = Math.max(0, track.scrollWidth - window.innerWidth + 120);
-      fx.style.height = `${fxW + window.innerHeight}px`;
+    const prog = el.querySelector('.h3d-progress i');
+    const nav = el.querySelector('.h3d-nav');
+    const rail = el.querySelector('.how-list .rail i');
+    const howList = el.querySelector('.how-list');
+    const tbs = [...el.querySelectorAll('[data-tb]')].map((w) => ({ w, inner: w.querySelector('.tb-in'), last: '' }));
+    const rvs = [...el.querySelectorAll('.rv')];
+    const builds = [...el.querySelectorAll('[data-b]')];
+    let raf = 0, navSc = false;
+
+    const startBuild = async (n) => {
+      n.__st = 1;
+      let i = -1;
+      for (let tries = 0; tries < 30 && i < 0; tries++) {
+        i = Cur.busy.slice(0, Cur.max).indexOf(false);
+        if (i < 0) await sleep(150);
+      }
+      if (i < 0 || n.getBoundingClientRect().bottom < 0) { reveal(n); return; }
+      if (Cur.els[i] && Cur.els[i].style.opacity !== '1') place(i, Math.random() < 0.5 ? -60 : window.innerWidth + 60, window.innerHeight * (0.3 + Math.random() * 0.5));
+      await dragReveal(i, n);
     };
+
     const update = () => {
       raf = 0;
       const vh = window.innerHeight, vw = window.innerWidth, y = window.scrollY;
-      el.style.setProperty('--sp', String(clamp(y / Math.max(1, document.documentElement.scrollHeight - vh))));
-      el.style.setProperty('--sy', String(y));
-      if (!reduced) {
-        genies.forEach((g) => {
-          const r = g.getBoundingClientRect();
-          const soft = g.dataset.genie === 'soft';
-          const e = ease(clamp(r.top / (vh * 0.85))), l = ease(clamp((vh - r.bottom) / (vh * 0.85)));
-          if (e < 0.003 && l < 0.003) { if (g.__g) { g.style.transform = ''; g.style.clipPath = ''; g.style.opacity = ''; g.__g = 0; } return; }
-          g.__g = 1;
-          if (e >= 0.003) {
-            const w = soft ? 0 : e * 36;
-            g.style.transformOrigin = '50% 100%';
-            g.style.transform = `translate3d(0,${-e * 4}vh,0) scale(${1 - e * 0.1},${1 + e * 0.12})`;
-            g.style.clipPath = soft ? '' : `polygon(0 0,100% 0,${100 - w}% 100%,${w}% 100%)`;
-            g.style.opacity = String(1 - e * 0.6);
-          } else {
-            const w = soft ? 0 : l * 36;
-            g.style.transformOrigin = '50% 0%';
-            g.style.transform = `translate3d(0,${l * 3}vh,0) scale(${1 - l * 0.1},${1 - l * 0.14})`;
-            g.style.clipPath = soft ? '' : `polygon(${w}% 0,${100 - w}% 0,100% 100%,0 100%)`;
-            g.style.opacity = String(1 - l * 0.65);
-          }
+      const max = document.documentElement.scrollHeight - vh;
+      if (prog) prog.style.transform = `scaleX(${clamp(y / Math.max(1, max)).toFixed(4)})`;
+      const sc = y > 24;
+      if (nav && sc !== navSc) { navSc = sc; nav.classList.toggle('sc', sc); }
+      if (reduced) return;
+
+      // reads
+      const tbR = tbs.map((t) => t.w.getBoundingClientRect());
+      const rvR = rvs.map((n) => (n.classList.contains('in') ? null : n.getBoundingClientRect()));
+      const bdR = builds.map((n) => (n.__st ? null : n.getBoundingClientRect()));
+      const howR = howList ? howList.getBoundingClientRect() : null;
+
+      // writes
+      const tiltMax = vw < 820 ? 11 : 26;
+      tbs.forEach((t, k) => {
+        if (!t.inner) return;
+        const r = tbR[k];
+        const c = r.top + r.height * 0.5;
+        const te = smooth(clamp((c - vh * 0.5) / (vh * 0.55 + r.height * 0.15)));
+        const ue = smooth(clamp((vh * 0.5 - c) / (vh * 0.7)));
+        const str = te < 0.003 && ue < 0.003 ? '' : `rotateX(${(tiltMax * te).toFixed(2)}deg) translate3d(0,${(-ue * 22).toFixed(1)}px,0) scale(${(1 - 0.06 * te - 0.05 * ue).toFixed(4)})`;
+        if (str !== t.last) { t.last = str; t.inner.style.transform = str; }
+      });
+      rvs.forEach((n, k) => { const r = rvR[k]; if (r && r.top < vh * 0.92) n.classList.add('in'); });
+      if (howR && rail) rail.style.transform = `scaleY(${clamp((vh * 0.72 - howR.top) / howR.height).toFixed(4)})`;
+      if (armed.current) {
+        builds.forEach((n, k) => {
+          const r = bdR[k];
+          if (!r) return;
+          if (r.bottom < 0 || vw < 820) { if (r.top < vh * 0.9) reveal(n); return; }
+          if (r.top < vh * 0.82) startBuild(n);
         });
-        tilts.forEach((t) => {
-          const r = t.getBoundingClientRect();
-          if (r.bottom < -100 || r.top > vh + 100) return;
-          const k = clamp((r.top + r.height / 2 - vh / 2) / vh, -1, 1), dir = Number(t.dataset.tilt) || 1;
-          t.style.transform = window.innerWidth < 820 ? '' : `perspective(1500px) rotateY(${-k * 16 * dir}deg) rotateX(${k * 7}deg) scale(${1 - Math.abs(k) * 0.05})`;
-        });
-      }
-      lines.forEach((ln) => { const r = ln.getBoundingClientRect(); ln.style.setProperty('--lp', String(clamp((vh * 0.72 - r.top) / r.height))); });
-      const ww = worldWrap.current;
-      if (ww) {
-        const r = ww.getBoundingClientRect();
-        const p = clamp(-r.top / Math.max(1, r.height - vh));
-        worldP.current = p;
-        ww.style.setProperty('--wp', String(p));
-        setWorldOn(r.top < vh * 1.2 && r.bottom > -vh * 0.2);
-        const idx = clamp(Math.round(p * 5) - 1, 0, 3);
-        if (idx !== lastActive) { lastActive = idx; setActive(idx); }
-      }
-      if (fx && track && fxW > 0) {
-        const r = fx.getBoundingClientRect();
-        const p = clamp(-r.top / Math.max(1, r.height - vh));
-        track.style.transform = `translate3d(${-p * fxW}px,0,0)`;
-        cards.forEach((c) => { const cr = c.getBoundingClientRect(); c.style.setProperty('--d', String(clamp(((cr.left + cr.width / 2) - vw / 2) / (vw * 0.6), -1, 1))); });
       }
     };
     const req = () => { if (!raf) raf = requestAnimationFrame(update); };
-    const onResize = () => { measure(); req(); };
-    measure(); update();
-    const t = setTimeout(onResize, 600);
+    update();
+    const t1 = setTimeout(req, 500);
+    const t2 = setInterval(req, 1200); // cheap safety net: re-evaluates after fonts / images settle
     window.addEventListener('scroll', req, { passive: true });
-    window.addEventListener('resize', onResize);
-    window.addEventListener('load', onResize);
-    return () => { clearTimeout(t); cancelAnimationFrame(raf); window.removeEventListener('scroll', req); window.removeEventListener('resize', onResize); window.removeEventListener('load', onResize); };
-  }, [reduced, mobile, armed, building]);
-
-  /* hero pointer parallax */
-  const onHeroMove = useCallback((e) => {
-    if (reduced) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--mx', String(((e.clientX - r.left) / r.width - 0.5) * 2));
-    e.currentTarget.style.setProperty('--my', String(((e.clientY - r.top) / r.height - 0.5) * 2));
+    window.addEventListener('resize', req);
+    window.addEventListener('load', req);
+    return () => {
+      clearTimeout(t1); clearInterval(t2); cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', req); window.removeEventListener('resize', req); window.removeEventListener('load', req);
+    };
   }, [reduced]);
 
-  const pickFromWorld = (p) => { pickMode(p.id, 'create'); };
-  const jumpWorld = (i) => {
-    const ww = worldWrap.current; if (!ww) return;
-    const top = ww.getBoundingClientRect().top + window.scrollY;
-    const y = top + ((i + 1) / 5) * (ww.offsetHeight - window.innerHeight) + 2;
-    if (window.lenis) window.lenis.scrollTo(y, { duration: 1.6 }); else window.scrollTo({ top: y, behavior: 'smooth' });
-  };
+  /* C. Spotlight cards follow the pointer */
+  useEffect(() => {
+    const el = root.current; if (!el) return undefined;
+    const onMove = (e) => {
+      const s = e.target.closest?.('.spot'); if (!s) return;
+      const r = s.getBoundingClientRect();
+      s.style.setProperty('--sx', `${e.clientX - r.left}px`); s.style.setProperty('--sy', `${e.clientY - r.top}px`);
+    };
+    el.addEventListener('pointermove', onMove, { passive: true });
+    return () => el.removeEventListener('pointermove', onMove);
+  }, []);
+
   const nav = [['Explore', '#modes'], ['Events', '#events'], ['Venue', '#venue'], ['Features', '#features'], ['Claude', '#claude'], ['Discover', '/discover'], ['Blog', '/blog'], ['Help', '/help']];
-  const worldOK = gl && !reduced;
-  const cur = PATHS[active] || PATHS[0];
-  const depthM = Math.round(depth * 118);
 
   const startPanel = (
-    <div className="panel" id="start" data-b="3">
-      <span className="stick" aria-hidden="true">Free<br />forever</span>
+    <div className="panel" id="start">
+      <span className="stick" aria-hidden="true">Free forever</span>
       {created ? createdView : (
         <>
           <h2 className="ph">Start free</h2>
@@ -415,7 +380,7 @@ export default function CinematicHome(props) {
           <div className="choose" role="radiogroup" aria-label="Event mode">
             {MODES.map((x) => (
               <button key={x.id} type="button" role="radio" aria-checked={mode === x.id} data-mode={x.id} className={`ch${mode === x.id ? ' on' : ''}`} onClick={() => pickMode(x.id)}>
-                <span className={`chi t-${x.tone}`}><x.icon size={16} strokeWidth={2.2} /></span>
+                <span className="chi"><x.icon size={16} strokeWidth={2} /></span>
                 <span style={{ flex: 1 }}><b>{x.tab}</b><small>{x.short}</small>
                   {mode === x.id && <span className="mini">{x.incl.slice(0, 4).map((i) => <span key={i}>{i}</span>)}</span>}</span>
                 <span className="dot" />
@@ -431,7 +396,7 @@ export default function CinematicHome(props) {
   );
 
   return (
-    <div ref={root} className={`h3d${building ? ' h3d-building' : ''}${armed ? ' h3d-armed' : ''}${reduced ? ' h3d-reduced' : ''}`}>
+    <div ref={root} className={`h3d${reduced ? ' h3d-reduced' : ' h3d-hide'}${building ? ' h3d-building' : ''}`}>
       <SmoothScroll enabled={!building} />
       <AgentLayer />
       <div className="h3d-bg" aria-hidden="true"><i /><i /></div>
@@ -439,18 +404,18 @@ export default function CinematicHome(props) {
 
       {building && (
         <div className="h3d-status" role="status" aria-live="polite">
-          <span className="pulse" /> Agents assembling PlanIt <b>{Math.min(builtCount, itemsTotal.current)}/{itemsTotal.current}</b>
+          <span className="pulse" /> Building your page
           <button type="button" onClick={() => root.current?.__skipBuild?.()}>Skip</button>
         </div>
       )}
 
       {/* NAV */}
-      <header className="h3d-nav" data-b="0">
-        <a href="#top" className="brand" aria-label={`${brand} home`} onClick={(e) => goHash(e, '#top')}><Logo size={30} /><span>{brand}</span></a>
+      <header className="h3d-nav" data-b>
+        <a href="#top" className="brand" aria-label={`${brand} home`} onClick={(e) => goHash(e, '#top')}><Logo size={28} /><span>{brand}</span></a>
         <nav className="links" aria-label="Primary">
           {nav.map(([l, h]) => <a key={l} href={h} onClick={(e) => goHash(e, h)}>{l}</a>)}
         </nav>
-        <a href="#start" className="btn pri sm cta" onClick={startFree}>Start free</a>
+        <a href="#start" className="btn pri sm" onClick={startFree}>Start free</a>
         <button className="burger" aria-label="Toggle menu" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>{menu ? <X /> : <Menu />}</button>
         {menu && (
           <div className="h3d-menu">
@@ -464,124 +429,103 @@ export default function CinematicHome(props) {
 
       <main id="top">
         {/* HERO */}
-        <section className="h3d-hero" data-genie="" onPointerMove={onHeroMove}>
+        <section className="h3d-hero">
           <div className="hero-copy">
-            <span className="kick" data-b="0"><i /> For event teams &amp; venues</span>
-            <h1 data-b="1">Plan the night.<br /><em>Run the door.</em></h1>
-            <p className="lead" data-b="1">One workspace for events and hospitality: team chat, tasks, RSVPs, check-in, and a live floor manager for restaurants. Explore it like a place, not a page.</p>
-            <div data-b="3">{slugFinder}{savedEvents}</div>
-            <div data-b="0"><InstallApp className="btn inst" wrapperClassName="hero-app" hint="iPhone, iPad, Android and Mac" appName={brand}>Install the app</InstallApp></div>
+            <span className="kick" data-b><i /> For event teams &amp; venues</span>
+            <h1 data-b>Plan the night.<br /><em>Run the door.</em></h1>
+            <p className="lead" data-b>One workspace for events and hospitality: team chat, tasks, RSVPs, check-in, and a live floor manager for restaurants.</p>
+            <div className="hero-find" data-b>{slugFinder}{savedEvents}</div>
+            <div className="hero-app-w" data-b><InstallApp className="btn inst" wrapperClassName="hero-app" hint="iPhone, iPad, Android and Mac" appName={brand}>Install the app</InstallApp></div>
           </div>
-          <div className="hero-stage">
-            <div className="slab" data-b="2">
-              <img src="/media/home-hero.webp" alt="A PlanIt event room being set up" />
-              <span className="scan" aria-hidden="true" />
-              <span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" />
-            </div>
-            <span className="pin p1" data-b="1"><i />RSVP 128 / 140</span>
-            <span className="pin p2" data-b="0"><i />Table 12 · seated</span>
-            <span className="pin p3" data-b="2"><i />Door · 3 scanned/min</span>
-            {startPanel}
-          </div>
-          <ul className="h3d-facts" data-b="0">{[['Free forever', 'No credit card, no per-seat pricing'], ['No guest accounts', 'Guests join by name with a personal QR'], ['Unlimited team', 'Organizers, vendors and volunteers'], ['Tidy by default', 'Event data auto-deleted 7 days after']].map(([t, d]) => <li key={t}><b>{t}</b>{d}</li>)}</ul>
-          <div className="scrollcue" aria-hidden="true"><span />Scroll</div>
+          <div className="hero-panel" data-b>{startPanel}</div>
         </section>
+
+        {/* TILT-BACK STAGE */}
+        <section className="h3d-stage" aria-label="PlanIt in use">
+          <div className="tbw" data-tb data-b>
+            <div className="tb-in slab">
+              <div className="slab-bar"><i /><i /><i /><span>planitapp.live/e/summer-rooftop</span></div>
+              <div className="slab-img"><img src="/media/home-hero.webp" alt="A PlanIt event room being set up" /></div>
+              <span className="pin p1"><i />RSVP 128 / 140</span>
+              <span className="pin p2"><i />Table 12 · seated</span>
+              <span className="pin p3"><i />Door · 3 scanned/min</span>
+            </div>
+          </div>
+        </section>
+        <ul className="h3d-facts" data-b>{[['Free forever', 'No credit card, no per-seat pricing'], ['No guest accounts', 'Guests join by name with a personal QR'], ['Unlimited team', 'Organizers, vendors and volunteers'], ['Tidy by default', 'Event data auto-deleted 7 days after']].map(([t, d]) => <li key={t}><b>{t}</b>{d}</li>)}</ul>
 
         <div className="h3d-belt" aria-hidden="true"><div>{[0, 1].map((k) => USES.map(([id, l]) => <span key={`${k}-${id}`}>{l}</span>))}</div></div>
 
-        {/* 3D SPATIAL CANVAS */}
-        <section id="modes" className="world" ref={worldWrap} data-genie="soft" data-sec="" style={{ height: worldOK ? (mobile ? '420vh' : '560vh') : 'auto' }}>
-          {worldOK ? (
-            <div className="world-pin">
-              <div className="world-canvas">
-                <Suspense fallback={<div className="world-loading">Loading the world…</div>}>
-                  <SpatialWorld paths={PATHS} progressRef={worldP} onPick={pickFromWorld} active={worldOn} mobile={mobile} onDepth={(d) => { if (Math.abs(d - depth) > 0.01) setDepth(d); }} />
-                </Suspense>
-              </div>
-              <div className="world-vig" aria-hidden="true" />
-              <div className={`world-intro${active === 0 && depth < 0.08 ? ' on' : ''}`} aria-hidden={!(active === 0 && depth < 0.08)}>
-                <span className="eye" data-bi>Spatial canvas</span>
-                <h2 data-bi>Step into PlanIt.</h2>
-                <p data-bi>Four ways to start, placed in space. Keep scrolling to travel, move your mouse to look around, click any monolith to launch it.</p>
-              </div>
-              <aside className={`world-cap${depth >= 0.08 ? ' on' : ''}`} aria-live="polite">
-                <span className={`tag t-${cur.tone}`}><cur.icon size={14} />{cur.tag}</span>
-                <h3>{cur.h[0]} {cur.h[1]}</h3>
-                <p>{cur.p}</p>
+        {/* FOUR PATHS */}
+        <section id="modes" className="paths-s">
+          <div className="sec-head">
+            <span className="eye rv">Pick your path</span>
+            <h2 className="rv" style={{ '--i': 1 }}>Four ways to start.</h2>
+            <p className="rv" style={{ '--i': 2 }}>Each one has its own page with a live demo. Pick the one that sounds like you, or start with Events and grow from there.</p>
+          </div>
+          <div className="paths-grid" data-b>
+            {PATHS.map((p, i) => (
+              <article key={p.id} className={`pcard spot tone-${p.tone}`}>
+                <div className="pc-top"><span className="pc-ic"><p.icon size={18} strokeWidth={1.9} /></span><span className="pc-tag">{p.tag}</span><span className="pc-n">0{i + 1}</span></div>
+                <h3>{p.h[0]}<br />{p.h[1]}</h3>
+                <p>{p.p}</p>
+                <ul className="chips">{p.who.map((c) => <li key={c}>{c}</li>)}</ul>
                 <div className="row">
-                  <button className="btn pri sm" onClick={() => pickMode(cur.id, 'create')}>{cur.cta} <ArrowRight size={14} /></button>
-                  <button className="btn sm ghost" onClick={() => selectBranch(cur.id)}>See everything</button>
+                  <button className="btn pri sm" onClick={() => pickMode(p.id, 'create')}>{p.cta} <ArrowRight size={14} /></button>
+                  <button className="btn sm ghost" onClick={() => selectBranch(p.id)}>See everything</button>
                 </div>
-              </aside>
-              <div className="world-hud" aria-hidden="true">
-                <span>DEPTH {String(depthM).padStart(3, '0')}m</span>
-                <div className="rail"><i style={{ transform: `scaleY(${depth})` }} />{PATHS.map((p, i) => <button key={p.id} tabIndex={-1} className={active === i && depth >= 0.08 ? 'on' : ''} style={{ top: `${((i + 1) / 5) * 100}%` }} onClick={() => jumpWorld(i)}><b>{p.name}</b></button>)}</div>
-              </div>
-              <div className="world-keys" role="group" aria-label="Jump to a product">
-                {PATHS.map((p, i) => <button key={p.id} className="sr-only focusable" onClick={() => jumpWorld(i)}>Travel to {p.name}</button>)}
-              </div>
-            </div>
-          ) : (
-            <div className="world-fallback">
-              <div className="sh"><span className="eye" data-bi>Pick your path</span><h2 data-bi>Four ways to start.</h2></div>
-              <div className="wf-grid">
-                {PATHS.map((p, i) => (
-                  <article key={p.id} className={`wf-card t-${p.tone}`} data-bi style={{ '--i': i }}>
-                    <span className="tag"><p.icon size={14} />{p.tag}</span>
-                    <h3>{p.h[0]} {p.h[1]}</h3><p>{p.p}</p>
-                    <div className="row"><button className="btn pri sm" onClick={() => pickMode(p.id, 'create')}>{p.cta}</button><button className="btn sm ghost" onClick={() => selectBranch(p.id)}>See everything</button></div>
-                  </article>))}
-              </div>
-            </div>
-          )}
+              </article>))}
+          </div>
         </section>
 
         {/* LIQUID REVEAL */}
-        <section id="reveal" className="reveal" data-genie="" data-sec="">
+        <section id="reveal" className="reveal">
           <div className="reveal-head">
-            <span className="eye" data-bi>Behind every event</span>
-            <h2 data-bi>The part nobody sees <em>is the part we build.</em></h2>
-            <p data-bi>Guests see a beautiful night. You see the seating plan, the guest list, the door count and the kitchen pass. Wipe the surface away.</p>
+            <span className="eye rv">Behind every event</span>
+            <h2 className="rv" style={{ '--i': 1 }}>The part nobody sees <em>is the part we build.</em></h2>
+            <p className="rv" style={{ '--i': 2 }}>Guests see a beautiful night. You see the seating plan, the guest list, the door count and the kitchen pass. Wipe the surface away.</p>
           </div>
-          <div data-bi style={{ '--i': 3 }}><LiquidReveal reduced={reduced} /></div>
+          <div data-b><LiquidReveal reduced={reduced} /></div>
         </section>
 
-        {/* EVENTS MANAGEMENT */}
-        <section id="events" className="chap ch-events" data-genie="" data-sec="">
+        {/* EVENTS */}
+        <section id="events" className="chap ch-events">
           <div id="showcase" />
           <div className="chap-copy">
-            <span className="eye" data-bi>Events management</span>
-            <h2 data-bi>One workspace for the whole team.</h2>
-            <p data-bi>Chat, shared tasks, polls, budgets and RSVPs in a live space instead of five different apps. Tick a task off in the demo, it is the real thing.</p>
+            <span className="eye rv">Events management</span>
+            <h2 className="rv" style={{ '--i': 1 }}>One workspace for the whole team.</h2>
+            <p className="rv" style={{ '--i': 2 }}>Chat, shared tasks, polls, budgets and RSVPs in a live space instead of five different apps. Tick a task off in the demo, it is the real thing.</p>
             <ul className="bul">
               {[['Guests RSVP in seconds', 'A shareable page on any phone. No app, no account.'], ['Your team plans together', 'Unlimited organizers, vendors and volunteers. Free.'], ['Tasks, polls, budget', 'Assign, vote, split expenses, all in one place.']].map(([t, d], i) => (
-                <li key={t} data-bi style={{ '--i': i + 3 }}><i><Check size={14} /></i><span><b>{t}</b>{d}</span></li>))}
+                <li key={t} className="rv" style={{ '--i': i + 3 }}><i><Check size={13} /></i><span><b>{t}</b>{d}</span></li>))}
             </ul>
-            <div className="row" data-bi style={{ '--i': 6 }}>
+            <div className="row rv" style={{ '--i': 6 }}>
               <button className="btn pri" onClick={() => pickMode('standard', 'create')}>Start with Events <ArrowRight size={16} /></button>
               <button className="btn ghost" onClick={() => selectBranch('standard')}>See Events</button>
               <a className="lnk" href="/demo/rsvp">Try the RSVP demo</a>
             </div>
           </div>
-          <div className="chap-stage">
-            <div className="tilt" data-tilt="1"><DeviceFrame variant="browser" url="/e/summer-rooftop">{demos.events}</DeviceFrame></div>
-            <div className="tilt phone" data-tilt="-1"><DeviceFrame variant="phone">{demos.rsvp}</DeviceFrame></div>
+          <div className="chap-stage tbw" data-tb data-b>
+            <div className="tb-in">
+              <DeviceFrame variant="browser" url="/e/summer-rooftop">{demos.events}</DeviceFrame>
+              <div className="phone-over"><DeviceFrame variant="phone">{demos.rsvp}</DeviceFrame></div>
+            </div>
           </div>
         </section>
 
         {/* VENUE */}
-        <section id="venue" className="chap ch-venue" data-genie="" data-sec="">
-          <div className="chap-stage">
-            <div className="tilt" data-tilt="-1"><DeviceFrame variant="browser" url="/e/taverna-roma/floor">{demos.venue}</DeviceFrame></div>
+        <section id="venue" className="chap ch-venue">
+          <div className="chap-stage tbw" data-tb data-b>
+            <div className="tb-in"><DeviceFrame variant="browser" url="/e/taverna-roma/floor">{demos.venue}</DeviceFrame></div>
           </div>
           <div className="chap-copy">
-            <span className="eye" data-bi>Restaurant management</span>
-            <h2 data-bi>Seat a walk-in in one tap.</h2>
-            <p data-bi>A live floor map, a walk-in waitlist with wait estimates, QR reservations and public wait boards. Hit <b>Seat next</b> and the tightest-fit table goes to the next party.</p>
-            <div className="stats">
-              {[['1 tap', 'to seat the next party'], ['Live', 'table states on every device'], ['0', 'expiry on your floor plan']].map(([a, b], i) => <div key={a} data-bi style={{ '--i': i + 3 }}><b>{a}</b><span>{b}</span></div>)}
+            <span className="eye rv">Restaurant management</span>
+            <h2 className="rv" style={{ '--i': 1 }}>Seat a walk-in in one tap.</h2>
+            <p className="rv" style={{ '--i': 2 }}>A live floor map, a walk-in waitlist with wait estimates, QR reservations and public wait boards. Hit <b>Seat next</b> and the tightest-fit table goes to the next party.</p>
+            <div className="stats rv" style={{ '--i': 3 }}>
+              {[['1 tap', 'to seat the next party'], ['Live', 'table states on every device'], ['0', 'expiry on your floor plan']].map(([a, b]) => <div key={a}><b>{a}</b><span>{b}</span></div>)}
             </div>
-            <div className="row" data-bi style={{ '--i': 6 }}>
+            <div className="row rv" style={{ '--i': 4 }}>
               <button className="btn pri" onClick={() => pickMode('table-service', 'create')}>Set up your venue <ArrowRight size={16} /></button>
               <button className="btn ghost" onClick={() => selectBranch('table-service')}>See Venue</button>
             </div>
@@ -589,50 +533,53 @@ export default function CinematicHome(props) {
         </section>
 
         {/* DOOR */}
-        <section id="door" className="chap ch-door" data-genie="" data-sec="">
+        <section id="door" className="chap ch-door">
           <div className="chap-copy">
-            <span className="eye" data-bi>Visual demonstration</span>
-            <h2 data-bi>Work the door yourself.</h2>
-            <p data-bi>Scan guests in, hit a blocked or flagged one and override it with the manager PIN <b>1234</b>. Then fire a forged ticket and watch the security log catch it.</p>
-            <div className="row" data-bi style={{ '--i': 3 }}>
+            <span className="eye rv">Visual demonstration</span>
+            <h2 className="rv" style={{ '--i': 1 }}>Work the door yourself.</h2>
+            <p className="rv" style={{ '--i': 2 }}>Scan guests in, hit a blocked or flagged one and override it with the manager PIN <b>1234</b>. Then fire a forged ticket and watch the security log catch it.</p>
+            <div className="row rv" style={{ '--i': 3 }}>
               <button className="btn pri" onClick={() => pickMode('enterprise', 'create')}>Set up Enterprise <ArrowRight size={16} /></button>
               <button className="btn ghost" onClick={() => selectBranch('enterprise')}>See how the door works</button>
             </div>
           </div>
-          <div className="chap-stage wide"><div className="tilt" data-tilt="1"><DeviceFrame variant="tablet" url="/e/tech-summit/check-in">{demos.enterprise}</DeviceFrame></div></div>
+          <div className="chap-stage tbw" data-tb data-b>
+            <div className="tb-in"><DeviceFrame variant="tablet" url="/e/tech-summit/check-in">{demos.enterprise}</DeviceFrame></div>
+          </div>
         </section>
 
-        {/* FEATURES: horizontal pinned track */}
-        <section id="features" className="fx-wrap" data-genie="soft">
-          <div className="fx-pin">
-            <div className="fx-head" data-sec="">
-              <span className="eye" data-bi>Features &amp; capabilities</span>
-              <h2 data-bi>Everything in one place. <em>Nothing across five apps.</em></h2>
-            </div>
-            <div className="fx-track">
-              {FEATURES.map(([I, t, d, c], i) => (
-                <article key={t} className={`fx-card ${(c || '').replace('w2', '').trim()}`}>
-                  <span className="n">{String(i + 1).padStart(2, '0')}</span>
-                  <I size={34} strokeWidth={1.6} />
-                  <h3>{t}</h3><p>{d}</p>
-                </article>))}
-              <article className="fx-card end"><h3>And it is free.</h3><p>No credit card. No per-seat pricing.</p><a className="btn pri sm" href="#create" onClick={(e) => goHash(e, '#create')}>Start free <ArrowRight size={14} /></a></article>
-            </div>
+        {/* FEATURES */}
+        <section id="features" className="feat-s">
+          <div className="sec-head">
+            <span className="eye rv">Features &amp; capabilities</span>
+            <h2 className="rv" style={{ '--i': 1 }}>Everything in one place. <em>Nothing across five apps.</em></h2>
+          </div>
+          <div className="bento" data-b>
+            {FEATURES.map(([I, t, d, c], i) => (
+              <article key={t} className={`bcard spot ${c || ''}`}>
+                <span className="n">{String(i + 1).padStart(2, '0')}</span>
+                <I size={26} strokeWidth={1.6} />
+                <h3>{t}</h3><p>{d}</p>
+              </article>))}
+          </div>
+          <div className="feat-end rv">
+            <div><h3>And it is free.</h3><p>No credit card. No per-seat pricing.</p></div>
+            <a className="btn pri" href="#create" onClick={(e) => goHash(e, '#create')}>Start free <ArrowRight size={15} /></a>
           </div>
         </section>
 
         {/* HOW */}
-        <section id="how" className="how" data-genie="" data-sec="">
-          <div className="how-head"><span className="eye" data-bi>How it works</span><h2 data-bi>Live in about a minute.</h2></div>
-          <ol className="how-list" data-line="">
+        <section id="how" className="how">
+          <div className="how-head"><span className="eye rv">How it works</span><h2 className="rv" style={{ '--i': 1 }}>Live in about a minute.</h2></div>
+          <ol className="how-list">
             <span className="rail" aria-hidden="true"><i /></span>
-            {STEPS.map(([t, d], i) => <li key={t} data-bi style={{ '--i': i + 1 }}><i>{`0${i + 1}`}</i><h3>{t}</h3><p>{d}</p></li>)}
+            {STEPS.map(([t, d], i) => <li key={t} className="rv" style={{ '--i': 1 }}><i>{`0${i + 1}`}</i><h3>{t}</h3><p>{d}</p></li>)}
           </ol>
         </section>
 
         {/* CLAUDE + WHITE LABEL */}
-        <section id="claude" className="duo" data-genie="" data-sec="">
-          <div className="term" data-bi>
+        <section id="claude" className="duo">
+          <div className="term" data-b>
             <div className="term-bar"><i /><i /><i /><span>Claude · PlanIt connector</span></div>
             <ul>
               {['Add Sarah Jones, sarah@example.com', 'How many people have checked in so far?', 'Send an announcement: doors open in 10 minutes', 'Create 15 round tables of 10'].map((q, i) => (
@@ -640,27 +587,27 @@ export default function CinematicHome(props) {
             </ul>
           </div>
           <div className="duo-copy">
-            <span className="eye" data-bi>Claude integration</span>
-            <h2 data-bi>Run your event by talking to Claude.</h2>
-            <p data-bi>Add PlanIt to Claude once, then just ask. Build the guest list, set up seating, send announcements and watch check-ins without opening the dashboard.</p>
-            <div className="row" data-bi>
+            <span className="eye rv">Claude integration</span>
+            <h2 className="rv" style={{ '--i': 1 }}>Run your event by talking to Claude.</h2>
+            <p className="rv" style={{ '--i': 2 }}>Add PlanIt to Claude once, then just ask. Build the guest list, set up seating, send announcements and watch check-ins without opening the dashboard.</p>
+            <div className="row rv" style={{ '--i': 3 }}>
               <a className="btn pri" target="_blank" rel="noopener noreferrer" href="https://claude.ai/customize/connectors?modal=add-custom-connector&mcpName=PlanIt&mcpServerUrl=https://planit-mcp.onrender.com/mcp">Add to Claude <ArrowUpRight size={15} /></a>
               <a className="btn ghost" href="/help#claude">How it works</a><a className="btn ghost" href="/mcp-docs">Docs</a>
             </div>
           </div>
         </section>
 
-        <section id="white-label" className="wl" data-genie="" data-sec="" style={{ '--brand': BRANDS[brandIdx][0] }}>
+        <section id="white-label" className="wl" style={{ '--brand': BRANDS[brandIdx][0] }}>
           <div className="wl-copy">
-            <span className="eye" data-bi>White label</span>
-            <h2 data-bi>Launch your own branded event platform.</h2>
-            <p data-bi>Run PlanIt under your own name, logo and colours, on your own domain. Pick a colour and watch the platform take it on.</p>
-            <div className="sw" data-bi role="radiogroup" aria-label="Preview brand colour">
-              {BRANDS.map(([c, n], i) => <button key={c} role="radio" aria-checked={i === brandIdx} aria-label={n} className={i === brandIdx ? 'on' : ''} style={{ background: c }} onClick={() => setBrandIdx(i)} />)}
+            <span className="eye rv">White label</span>
+            <h2 className="rv" style={{ '--i': 1 }}>Launch your own branded event platform.</h2>
+            <p className="rv" style={{ '--i': 2 }}>Run PlanIt under your own name, logo and colours, on your own domain. Pick a colour and watch the platform take it on.</p>
+            <div className="sw rv" style={{ '--i': 3 }} role="radiogroup" aria-label="Preview brand colour">
+              {BRANDS.map(([c, n], i) => <button key={c} type="button" role="radio" aria-checked={i === brandIdx} aria-label={n} className={i === brandIdx ? 'on' : ''} style={{ background: c }} onClick={() => setBrandIdx(i)} />)}
             </div>
-            <a className="btn pri" data-bi href="/white-label">Explore white label <ArrowUpRight size={15} /></a>
+            <a className="btn pri rv" style={{ '--i': 4 }} href="/white-label">Explore white label <ArrowUpRight size={15} /></a>
           </div>
-          <div className="wl-prev" data-bi aria-hidden="true">
+          <div className="wl-prev rv" style={{ '--i': 2 }} aria-hidden="true">
             <div className="bar"><b>Your Brand</b><span /><span /><span /></div>
             <div className="hero"><i /><i /><i /></div>
             <div className="btnp">Start free</div>
@@ -668,28 +615,28 @@ export default function CinematicHome(props) {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="faq-s" data-genie="" data-sec="">
-          <div className="faq-head"><span className="eye" data-bi>FAQ</span><h2 data-bi>Good questions.</h2><p data-bi>The short answers. Anything else, the help centre has it.</p></div>
-          <div className="faq">{FAQ.map(([q, a], i) => <details key={q} data-bi style={{ '--i': i }}><summary>{q}</summary><p>{a}</p></details>)}</div>
+        <section id="faq" className="faq-s">
+          <div className="faq-head"><span className="eye rv">FAQ</span><h2 className="rv" style={{ '--i': 1 }}>Good questions.</h2><p className="rv" style={{ '--i': 2 }}>The short answers. Anything else, the help centre has it.</p></div>
+          <div className="faq rv">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
         </section>
 
         {/* CALL TO ACTION */}
-        <section id="create" className="cta-s" data-genie="" data-sec="">
+        <section id="create" className="cta-s">
           <div className="cta-copy">
-            <span className="eye" data-bi>Get started</span>
-            <h2 data-bi>Open the <em>doors.</em></h2>
-            <div className="mtabs" role="tablist" aria-label="Event type" data-bi>
-              {MODES.map((x) => <button key={x.id} role="tab" aria-selected={mode === x.id} className={`mt${mode === x.id ? ' on' : ''}`} onClick={() => pickMode(x.id)}><x.icon size={16} />{x.tab}</button>)}
+            <span className="eye rv">Get started</span>
+            <h2 className="rv" style={{ '--i': 1 }}>Open the <em>doors.</em></h2>
+            <div className="mtabs rv" role="tablist" aria-label="Event type">
+              {MODES.map((x) => <button key={x.id} role="tab" aria-selected={mode === x.id} className={`mt${mode === x.id ? ' on' : ''}`} onClick={() => pickMode(x.id)}><x.icon size={15} />{x.tab}</button>)}
             </div>
-            <h3 className="crh" data-bi>{m.title}</h3>
-            <p className="crp" data-bi>{m.blurb}</p>
-            <ul className="incl" data-bi>{m.incl.map((i) => <li key={i}><Check size={14} />{i}</li>)}</ul>
+            <h3 className="crh rv">{m.title}</h3>
+            <p className="crp rv">{m.blurb}</p>
+            <ul className="incl rv">{m.incl.map((i) => <li key={i}><Check size={14} />{i}</li>)}</ul>
           </div>
-          <div className="panel" data-bi style={{ '--i': 3 }}>
+          <div className="panel rv" style={{ '--i': 2 }}>
             {created ? createdView : (
               <>
-                <m.icon size={28} style={{ color: 'var(--ac)', marginBottom: 14 }} />
-                <h2 className="ph" style={{ fontSize: 24 }}>{m.launch}</h2>
+                <m.icon size={26} style={{ color: '#b9c1ff', marginBottom: 14 }} />
+                <h2 className="ph" style={{ fontSize: 22 }}>{m.launch}</h2>
                 <label className="l" htmlFor="create-title">{nameLabel}</label>
                 <input id="create-title" className="inp" value={formData.title} onChange={heroTitle} onKeyDown={(e) => e.key === 'Enter' && openWizard()} placeholder={namePh} autoComplete="off" />
                 <div className="perf" aria-hidden="true" />
@@ -706,7 +653,7 @@ export default function CinematicHome(props) {
       <footer className="h3d-foot">
         <div className="word" aria-hidden="true">{brand}</div>
         <div className="cols">
-          <div className="about"><Logo size={34} /><p>The planning hub for event teams, plus standalone RSVP pages when that&rsquo;s all you need.</p></div>
+          <div className="about"><Logo size={32} /><p>The planning hub for event teams, plus standalone RSVP pages when that&rsquo;s all you need.</p></div>
           {[['Product', [['Features', '#features'], ['Explore', '#modes'], ['RSVP pages', '#planit-rsvp'], ['Venue', '#planit-venue'], ['Claude integration', '/help#claude'], ['Discover', '/discover'], ['Blog', '/blog'], ['Get started', '#start']]],
             ['Company', [['About', '/about'], ['Careers', '/careers'], ['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['License', '/license'], ['Credits', '/credits']]],
             ['Connect', [['Contact / Support', '/support'], ['Wall of Supporters', '/support/wall'], ['System Status', '/status'], ['Help Center', '/help']]]].map(([t, ls]) => (
