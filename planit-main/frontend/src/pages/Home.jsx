@@ -2419,13 +2419,15 @@ export default function Home() {
   );
   const recoveryNode = recoveryCode ? <RecoveryCodeModal code={recoveryCode} onDismiss={() => setRecoveryCode(null)} eventSlug={created?.subdomain} /> : null;
 
-  // PlanIt's own homepage is the cinematic experience; white-label domains and the per-type detail pages keep the classic layout.
-  if (!isWL && !selectedBranch) {
+  // PlanIt's own homepage AND its per-type detail pages (See everything) use the cinematic experience; only white-label domains keep the classic layout.
+  if (!isWL) {
     return (
       <div className="pi pi3d">
         <InjectCSS />
         {recoveryNode}
         <CinematicHome
+          key={selectedBranch ? `branch-${selectedBranch}` : 'home'}
+          selectedBranch={selectedBranch} branches={BRANCHES} branchDemos={BRANCH_DEMOS} branchMode={BRANCH_MODE} backToAll={backToAll}
           brand={brand} Logo={Logo} DeviceFrame={DeviceFrame}
           MODES={MODES} PATHS={PATHS} FEATURES={FEATURES} USES={USES} STEPS={STEPS} FAQ={FAQ}
           mode={mode} m={m} created={created} createdView={createdView} formData={formData}
