@@ -12,7 +12,7 @@
  * All product logic (create wizard, finder, saved events...) is passed in from pages/Home.jsx.
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, Menu, X, AlertCircle, MousePointer2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Menu, X, AlertCircle, MousePointer2, Calendar, Zap, CheckSquare, Share2 } from 'lucide-react';
 import { SmoothScroll } from '../liquid/LiquidKit';
 import './home3d.css';
 
@@ -213,14 +213,34 @@ function LiquidReveal({ reduced }) {
 
 /* ── Main ──────────────────────────────────────────────────────────────── */
 const STATEMENT = 'PlanIt replaces the group chat, the spreadsheet, the clipboard and the seating napkin. One calm workspace, from the first invite to the last guest out the door.'.split(' ');
+/* Side-by-side comparisons shown on a type's detail page */
+const COMPARES = {
+  enterprise: {
+    k: 'Compare', h: 'Events or Enterprise?',
+    cols: [
+      { icon: Calendar, t: 'Events (Standard)', sub: 'The full planning workspace', rows: [['Guests', 'Open RSVP link'], ['Team', 'Chat, tasks, polls, budget, unlimited members'], ['Best for', 'Weddings, retreats, team-run events']] },
+      { icon: Zap, t: 'Enterprise', tag: 'Locked down', on: true, sub: 'Everything in Events, plus the door', rows: [['Guests', 'Personalized QR invites, groups and tables'], ['Door', 'Check-in dashboard, trust scoring, duplicate and forgery detection'], ['Best for', 'Large, ticketed or access-controlled events, 50+ attendees']] },
+    ],
+    warn: ['This cannot be changed later.', 'Switching between Standard and Enterprise isn\u2019t possible after your event is created.'],
+  },
+  rsvp: {
+    k: 'Compare', h: 'Which one do you actually need?',
+    cols: [
+      { icon: Calendar, t: 'Standard Event', sub: 'The full workspace', rows: [['Setup time', '~5\u201310 min'], ['Included', 'Seating charts, floor management, enterprise check-in, RSVP page'], ['Best for', 'Weddings, galas, multi-day events']] },
+      { icon: CheckSquare, t: 'RSVP Event', tag: 'Lightweight', on: true, sub: 'Just the RSVP page', rows: [['Setup time', '~1 min'], ['Included', 'Guest list, RSVP builder, basic check-in, analytics'], ['Intentionally left out', 'Seating charts, floor management, ticketing, advanced fraud detection'], ['Best for', 'Parties, meetups, simple gatherings']] },
+    ],
+  },
+};
+
 const NUMBERS = [[60, 'sec', 'to go live'], [0, '$', 'per-seat fees, ever'], [4, '', 'event types, one workspace'], [7, 'days', 'then event data tidies itself']];
 
 export default function CinematicHome(props) {
   const {
     brand, Logo, DeviceFrame, MODES, PATHS, FEATURES, USES, STEPS, FAQ, mode, m, created, createdView, formData,
     heroTitle, openWizard, pickMode, selectBranch, goHash, nameLabel, namePh, slugFinder, savedEvents, InstallApp,
-    demos, menu, setMenu, startFree,
+    demos, menu, setMenu, startFree, selectedBranch, branches, branchDemos, branchMode, backToAll,
   } = props;
+  const inBranch = !!selectedBranch;
 
   const root = useRef(null);
   const worldWrap = useRef(null);
@@ -229,7 +249,7 @@ export default function CinematicHome(props) {
   const mouse = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const [reduced] = useState(prefersReduced);
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 820);
-  const [building, setBuilding] = useState(() => !prefersReduced() && typeof window !== 'undefined' && window.scrollY < 48);
+  const [building, setBuilding] = useState(() => !selectedBranch && !prefersReduced() && typeof window !== 'undefined' && window.scrollY < 48);
   const [gl, setGl] = useState(false);
   const [worldOn, setWorldOn] = useState(false);
   const [active, setActive] = useState(0);
@@ -250,6 +270,12 @@ export default function CinematicHome(props) {
     started.current = true;
     const el = root.current;
     if (!el || reduced) { armed.current = true; setBuilding(false); return undefined; }
+    if (selectedBranch) { // a type's detail page: no opening theatre, start at the top, show the nav straight away
+      window.scrollTo(0, 0);
+      el.querySelectorAll('[data-b]').forEach(reveal);
+      armed.current = true; setBuilding(false);
+      return undefined;
+    }
     const vw = window.innerWidth, vh = window.innerHeight;
     Cur.max = vw < 820 ? 2 : 4;
     const all = [...el.querySelectorAll('[data-b]')];
@@ -379,7 +405,9 @@ export default function CinematicHome(props) {
         const wide = vw >= 1020;
         heroSlab.style.transform = `rotateY(${((wide ? -15 : -6) + ms.x * 7).toFixed(2)}deg) rotateX(${(5 - ms.y * 5 + hs * 24).toFixed(2)}deg) translate3d(0,${(hs * 70).toFixed(1)}px,0) scale(${(1 - hs * 0.12).toFixed(4)})`;
       }
-      if (heroCopy) { heroCopy.style.translate = `0 ${(y * 0.2).toFixed(1)}px`; heroCopy.style.opacity = String((1 - hs * 1.1).toFixed(3)); }
+      // The copy holds saved events and Open / Check-in buttons, so it must stay fully visible and
+      // scroll with the page. Never fade or offset it while any of it is on screen.
+      if (heroCopy) { heroCopy.style.translate = ''; heroCopy.style.opacity = ''; }
       if (heroStage) heroStage.style.translate = `0 ${(y * 0.07).toFixed(1)}px`;
       orbs.forEach((o, k) => { o.style.translate = `0 ${(y * (0.08 + k * 0.05)).toFixed(1)}px`; });
       pins.forEach((p, k) => { const d = 10 + k * 9; p.style.translate = `${(-ms.x * d).toFixed(1)}px ${(-ms.y * d * 0.7).toFixed(1)}px`; });
@@ -401,13 +429,13 @@ export default function CinematicHome(props) {
       // words that light up
       scrubs.forEach((s, k) => {
         const r = scrR[k];
-        const p = clamp((vh * 0.82 - r.top) / (vh * 0.5 + r.height * 0.55));
+        const p = clamp((vh * 0.9 - r.top) / (vh * 0.3 + r.height * 0.45));
         const n = s.words.length;
-        s.words.forEach((w, i) => { const t = clamp(p * (n + 6) - i); w.style.opacity = (0.14 + 0.86 * t).toFixed(3); });
+        s.words.forEach((w, i) => { const t = clamp(p * (n + 6) - i); w.style.opacity = (0.4 + 0.6 * t).toFixed(3); });
       });
       // zoom-in containers and big type
       grows.forEach((n, k) => { const r = grR[k]; const e = smooth(clamp((r.top + r.height * 0.5 - vh * 0.5) / (vh * 0.7))); n.style.scale = String((1 - 0.14 * e).toFixed(4)); });
-      scales.forEach((n, k) => { const r = scaR[k]; const s = smooth(clamp((vh * 0.98 - r.top) / (vh * 0.62))); n.style.scale = String((0.74 + 0.26 * s).toFixed(4)); n.style.opacity = String((0.15 + 0.85 * s).toFixed(3)); });
+      scales.forEach((n, k) => { const r = scaR[k]; const s = smooth(clamp((vh * 0.98 - r.top) / (vh * 0.62))); n.style.scale = String((0.74 + 0.26 * s).toFixed(4)); n.style.opacity = String((0.6 + 0.4 * s).toFixed(3)); });
       // scroll-driven marquees (+ a touch of velocity skew)
       belts.forEach((b, k) => {
         const w = beltW[k] || 1;
@@ -421,8 +449,8 @@ export default function CinematicHome(props) {
       hows.forEach((h, k) => {
         const r = hoR[k]; const d = Math.abs(r.top + r.height * 0.4 - vh * 0.5) / (vh * 0.5);
         const f = 1 - clamp(d * 1.15);
-        if (h.h) h.h.style.opacity = (0.28 + 0.72 * f).toFixed(3);
-        if (h.p) h.p.style.opacity = (0.2 + 0.8 * f).toFixed(3);
+        if (h.h) h.h.style.opacity = (0.7 + 0.3 * f).toFixed(3);
+        if (h.p) h.p.style.opacity = (0.65 + 0.35 * f).toFixed(3);
         if (h.num) { h.num.style.scale = (0.9 + 0.2 * f).toFixed(3); h.num.style.borderColor = f > 0.7 ? 'rgba(109,125,255,.9)' : ''; }
       });
       rvs.forEach((n, k) => { const r = rvR[k]; if (r && r.top < vh * 0.92) n.classList.add('in'); });
@@ -435,6 +463,12 @@ export default function CinematicHome(props) {
         if (on !== lastWorldOn) { lastWorldOn = on; setWorldOn(on); }
         const idx = clamp(Math.round(p * 5) - 1, 0, 3);
         if (idx !== lastActive) { lastActive = idx; setActive(idx); }
+      }
+      // safety net: at the bottom of the page, reveal anything the trigger lines could not reach
+      if (y >= max - 6) {
+        rvs.forEach((n) => n.classList.add('in'));
+        counts.forEach((n) => { if (!n.__cnt) startCount(n); });
+        if (armed.current) builds.forEach((n) => { if (!n.__st) reveal(n); });
       }
       // section builds
       if (armed.current) {
@@ -494,6 +528,10 @@ export default function CinematicHome(props) {
   };
 
   const nav = [['Explore', '#modes'], ['Events', '#events'], ['Venue', '#venue'], ['Features', '#features'], ['Claude', '#claude'], ['Discover', '/discover'], ['Blog', '/blog'], ['Help', '/help']];
+  const onStart = (e) => {
+    if (!inBranch) { startFree(e); return; }
+    e.preventDefault(); setMenu(false); pickMode(branchMode[selectedBranch], 'create');
+  };
   const worldOK = gl && !reduced;
   const cur = PATHS[active] || PATHS[0];
   const beltSet = (rev) => [0, 1, 2, 3].map((k) => (rev ? [...USES].reverse() : USES).map(([id, l]) => <span key={`${k}-${id}`}>{l}</span>));
@@ -525,6 +563,116 @@ export default function CinematicHome(props) {
     </div>
   );
 
+  let branchNode = null;
+  if (inBranch) {
+    const b = branches[selectedBranch];
+    const demo = branchDemos[selectedBranch];
+    const bm = branchMode[selectedBranch];
+    const cmp = COMPARES[selectedBranch];
+    const others = PATHS.filter((pt) => pt.branch !== selectedBranch);
+    const last = b.h.length - 1;
+    branchNode = (
+      <>
+        <section id="branch" className="br-hero">
+          <button type="button" className="br-back rv" onClick={backToAll}><ArrowRight size={15} style={{ transform: 'rotate(180deg)' }} />All options</button>
+          <span className="eye rv" style={{ '--i': 1 }}>{b.eyebrow}</span>
+          <h1 className="rv" style={{ '--i': 2 }}>{b.h.map((l, i) => (i === last ? <em key={l}>{l}</em> : <span key={l}>{l}<br /></span>))}</h1>
+          <p className="lead rv" style={{ '--i': 3 }}>{b.p}</p>
+          <div className="row rv" style={{ '--i': 4 }}>
+            <button type="button" className="btn pri" onClick={() => pickMode(bm, 'create')}>{b.cta} <ArrowRight size={16} /></button>
+            <span className="br-note">{b.note}</span>
+          </div>
+        </section>
+
+        <section className="feat-s br-feat">
+          <div className="sec-head"><span className="eye rv">What&rsquo;s included</span><h2 className="rv" data-v="blur" style={{ '--i': 1 }}>{b.incTitle}</h2></div>
+          <div className="br-grid">
+            {b.items.map(([I, t, d], i) => (
+              <article key={t} className="bcard spot rv" data-v="scale" style={{ '--i': i % 3 }}>
+                <I size={26} strokeWidth={1.6} /><h3>{t}</h3><p>{d}</p>
+              </article>))}
+          </div>
+        </section>
+
+        <section className="chap br-demo">
+          <div className="chap-copy">
+            <span className="eye rv">{demo.k}</span>
+            <h2 className="rv" data-v="blur" style={{ '--i': 1 }}>{demo.h}</h2>
+            <p className="rv" style={{ '--i': 2 }}>{demo.p}</p>
+            {demo.links.length > 0 && <div className="row rv" style={{ '--i': 3, marginTop: 24 }}>{demo.links.map(([l, h]) => <a key={h} className="lnk" href={h}>{l}</a>)}</div>}
+          </div>
+          <div className="chap-stage rv" data-v="scale" style={{ '--i': 2 }}>
+            <DeviceFrame variant={demo.device} url={demo.url}>{demo.node}</DeviceFrame>
+          </div>
+        </section>
+
+        {selectedBranch === 'events' && (
+          <section className="br-call">
+            <div className="callout rv" data-v="left">
+              <b>See it in action</b>
+              <p>Invites and RSVP pages guests actually want to share. Live countdowns, who else is going, a QR entry pass, and a personalized share card for every guest. Try the real thing, no account needed.</p>
+              <div className="row"><a className="btn pri sm" href="/demo/invite">Open the invite demo <ArrowUpRight size={14} /></a><a className="btn sm" href="/demo/rsvp"><Share2 size={14} /> Try the RSVP demo</a></div>
+            </div>
+            <div className="callout rv" data-v="right" style={{ '--i': 1 }}>
+              <b>Need door security?</b>
+              <p>Enterprise adds personalized QR invites, a check-in dashboard and real-time attendance analytics. For events with 50+ guests.</p>
+              <div className="row"><button type="button" className="btn sm" onClick={() => selectBranch('enterprise')}>See Enterprise <ArrowRight size={14} /></button></div>
+            </div>
+          </section>)}
+
+        {cmp && (
+          <section className="br-cmp">
+            <div className="sec-head"><span className="eye rv">{cmp.k}</span><h2 className="rv" data-v="blur" style={{ '--i': 1 }}>{cmp.h}</h2></div>
+            <div className="vs">
+              {cmp.cols.map((c, i) => (
+                <div key={c.t} className={`vcard rv${c.on ? ' on' : ''}`} data-v="scale" style={{ '--i': i }}>
+                  {c.tag && <span className="tagl">{c.tag}</span>}
+                  <b><c.icon size={17} /> {c.t}</b><small>{c.sub}</small>
+                  <dl>{c.rows.map(([dt, dd]) => <div key={dt}><dt>{dt}</dt><dd>{dd}</dd></div>)}</dl>
+                </div>))}
+            </div>
+            {cmp.warn && <div className="note rv"><AlertCircle size={15} style={{ marginTop: 2, flexShrink: 0 }} /><span><b>{cmp.warn[0]}</b> {cmp.warn[1]}</span></div>}
+          </section>)}
+
+        <section className="br-others">
+          <div className="sec-head"><span className="eye rv">Not quite it?</span><h2 className="rv" data-v="blur" style={{ '--i': 1 }}>The other three types.</h2></div>
+          <div className="paths-grid br-ogrid">
+            {others.map((pt, i) => (
+              <article key={pt.id} className={`pcard spot rv tone-${pt.tone}`} data-v="scale" style={{ '--i': i }}>
+                <div className="pc-top"><span className="pc-ic"><pt.icon size={18} strokeWidth={1.9} /></span><span className="pc-tag">{pt.tag}</span></div>
+                <h3>{pt.h[0]}<br />{pt.h[1]}</h3>
+                <div className="row"><button type="button" className="btn pri sm" onClick={() => selectBranch(pt.id)}>{pt.cta}</button></div>
+              </article>))}
+          </div>
+        </section>
+
+        <section id="create" className="cta-s">
+          <div className="cta-copy">
+            <span className="eye rv">Get started</span>
+            <h2 data-scale>{b.cta}.</h2>
+            <h3 className="crh rv">{m.title}</h3>
+            <p className="crp rv">{m.blurb}</p>
+            <ul className="incl rv">{m.incl.map((i) => <li key={i}><Check size={14} />{i}</li>)}</ul>
+          </div>
+          <div className="panel rv" data-v="scale" style={{ '--i': 2 }}>
+            {created ? createdView : (
+              <>
+                <m.icon size={26} style={{ color: '#b9c1ff', marginBottom: 14 }} />
+                <h2 className="ph" style={{ fontSize: 22 }}>{m.launch}</h2>
+                <label className="l" htmlFor="create-title">{nameLabel}</label>
+                <input id="create-title" className="inp" value={formData.title} onChange={heroTitle} onKeyDown={(e) => e.key === 'Enter' && openWizard()} placeholder={namePh} autoComplete="off" />
+                <div className="perf" aria-hidden="true" />
+                <button className="btn pri wide" onClick={openWizard}>{m.cta}</button>
+                <p className="sub2">{m.sub}</p>
+                {mode === 'enterprise' && <div className="note"><AlertCircle size={15} style={{ marginTop: 2 }} />Mode cannot be changed after creation.</div>}
+              </>
+            )}
+          </div>
+        </section>
+      </>
+    );
+  }
+
   return (
     <div ref={root} className={`h3d${reduced ? ' h3d-reduced' : ' h3d-hide'}${building ? ' h3d-building' : ''}`}>
       <SmoothScroll enabled={!building} />
@@ -545,19 +693,20 @@ export default function CinematicHome(props) {
         <nav className="links" aria-label="Primary">
           {nav.map(([l, h]) => <a key={l} href={h} onClick={(e) => goHash(e, h)}>{l}</a>)}
         </nav>
-        <a href="#start" className="btn pri sm" onClick={startFree}>Start free</a>
+        <a href="#start" className="btn pri sm" onClick={onStart}>Start free</a>
         <button className="burger" aria-label="Toggle menu" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>{menu ? <X /> : <Menu />}</button>
         {menu && (
           <div className="h3d-menu">
             {nav.map(([l, h]) => <a key={l} href={h} onClick={(e) => goHash(e, h)}>{l}</a>)}
             <a href="/terms">Terms</a><a href="/privacy">Privacy</a>
             <InstallApp className="btn inst" appName={brand} onOpen={() => setMenu(false)}>Install the app</InstallApp>
-            <a href="#start" className="btn pri" onClick={startFree}>Start free</a>
+            <a href="#start" className="btn pri" onClick={onStart}>Start free</a>
           </div>
         )}
       </header>
 
       <main id="top">
+        {inBranch ? branchNode : (<>
         {/* HERO */}
         <section className="h3d-hero" onPointerMove={onHeroMove}>
           <div className="hero-copy">
@@ -824,6 +973,7 @@ export default function CinematicHome(props) {
             )}
           </div>
         </section>
+        </>)}
       </main>
 
       {/* FOOTER */}
