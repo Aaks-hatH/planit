@@ -37,7 +37,7 @@ export const CONTENT_SCHEMA = {
     { key: 'hosts', label: 'Hosts', type: 'list', itemFields: [
       { key: 'name', label: 'Name', type: 'text' },
       { key: 'role', label: 'Role', type: 'text' },
-      { key: 'avatarUrl', label: 'Photo', type: 'imageUpload' },
+      { key: 'avatarUrl', label: 'Photo', type: 'imageUpload', sizeHint: 'Recommended 400 × 400 px, square' },
     ] },
   ],
   about: [{ key: 'bodyText', label: 'Body text', type: 'textarea' }],
@@ -60,18 +60,18 @@ export const CONTENT_SCHEMA = {
       { key: 'name', label: 'Name', type: 'text' },
       { key: 'title', label: 'Title', type: 'text' },
       { key: 'org', label: 'Organization', type: 'text' },
-      { key: 'photoUrl', label: 'Photo', type: 'imageUpload' },
+      { key: 'photoUrl', label: 'Photo', type: 'imageUpload', sizeHint: 'Recommended 400 × 400 px, square' },
     ] },
   ],
   photoGallery: [
     { key: 'images', label: 'Photos', type: 'list', itemFields: [
-      { key: 'url', label: 'Image', type: 'imageUpload' },
+      { key: 'url', label: 'Image', type: 'imageUpload', sizeHint: 'Recommended 1000 × 1000 px (grid) or 1000 × 800 px (carousel)' },
       { key: 'alt', label: 'Alt text', type: 'text' },
     ] },
   ],
   sponsorStrip: [
     { key: 'sponsors', label: 'Sponsors', type: 'list', itemFields: [
-      { key: 'logoUrl', label: 'Logo', type: 'imageUpload' },
+      { key: 'logoUrl', label: 'Logo', type: 'imageUpload', sizeHint: 'Recommended ~400 px wide, transparent PNG' },
       { key: 'linkUrl', label: 'Link', type: 'url' },
     ] },
   ],
