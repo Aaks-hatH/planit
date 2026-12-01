@@ -21,7 +21,7 @@ function toDatetimeLocal(value) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function ImageUploadField({ eventId, value, onChange, purpose }) {
+function ImageUploadField({ eventId, value, onChange, purpose, sizeHint }) {
   const [busy, setBusy] = useState(false);
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -52,6 +52,9 @@ function ImageUploadField({ eventId, value, onChange, purpose }) {
         {value ? 'Replace' : 'Upload'}
         <input type="file" accept="image/*" className="hidden" onChange={handleFile} disabled={busy} />
       </label>
+      <span className="text-[11px] opacity-50 leading-snug">
+        {sizeHint ? `${sizeHint}. ` : ''}JPG, PNG, WebP or GIF · max 10 MB
+      </span>
     </div>
   );
 }
@@ -67,7 +70,7 @@ function Field({ eventId, field, value, onChange }) {
     case 'url':
       return <input type="url" placeholder="https://" className="w-full text-sm rounded-lg bg-white/5 border border-white/10 px-3 py-2" value={value || ''} onChange={(e) => onChange(e.target.value)} />;
     case 'imageUpload':
-      return <ImageUploadField eventId={eventId} value={value} onChange={onChange} />;
+      return <ImageUploadField eventId={eventId} value={value} onChange={onChange} sizeHint={field.sizeHint} />;
     default:
       return <input type="text" className="w-full text-sm rounded-lg bg-white/5 border border-white/10 px-3 py-2" value={value || ''} onChange={(e) => onChange(e.target.value)} />;
   }
@@ -233,6 +236,9 @@ function CoverPickerField({
               Remove
             </button>
           )}
+          <span className="text-[11px] opacity-60 w-full">
+            Mobile: 720 × 900 px (4:5 portrait) · JPG, PNG, WebP or GIF · max 10 MB
+          </span>
           <span className="text-[11px] opacity-40 flex items-center gap-1">
             Cropped to fit below
             <InfoTooltip text="Uploaded photos aren't resized on upload — use the Crop & position panel below to choose what part shows on desktop vs. mobile." />
@@ -276,6 +282,9 @@ function CoverPickerField({
                   </button>
                 )}
               </div>
+              <span className="text-[11px] opacity-60">
+                Desktop: 1600 × 900 px (16:9 landscape) · JPG, PNG, WebP or GIF · max 10 MB
+              </span>
               <span className="text-[11px] opacity-40">
                 Crop it separately below, under the "Desktop" tab of Crop &amp; position.
               </span>
