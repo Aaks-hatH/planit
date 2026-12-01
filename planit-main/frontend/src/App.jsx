@@ -69,6 +69,7 @@ const DoorCount          = lazy(() => import('./pages/DoorCount'));
 const QRPass             = lazy(() => import('./pages/QRPass'));
 const VenueMap           = lazy(() => import('./pages/VenueMap'));
 const ForgotPassword    = lazy(() => import('./pages/ForgotPassword'));
+const OrganizerLink     = lazy(() => import('./pages/OrganizerLink'));
 const ClaudeConnect     = lazy(() => import('./pages/ClaudeConnect'));
 const Careers           = lazy(() => import('./pages/Careers'));
 
@@ -446,6 +447,7 @@ const PAGE_TITLES = {
   '/':                         'Event Planning and Restaurant Management Software · PlanIt',
   '/429':                        'Too Many Requests · PlanIt',
   '/forgot-password':            'Reset Your Account Password · PlanIt',
+  '/organizer-link':             'Set Your Password · PlanIt',
   '/claude-connect':             'Connect Your Event to Claude · PlanIt',
   '/about':                    'About PlanIt · Built for Event Planners and Venue Managers',
   '/admin':                    'Admin Control Panel · PlanIt',
@@ -660,6 +662,7 @@ function App() {
         <Route path="/white-label/setup-success"  element={<SetupFeeSuccess />} />
         <Route path="/429"             element={<TooManyRequests />} />
         <Route path="/forgot-password"  element={<ForgotPassword />} />
+        <Route path="/organizer-link"   element={<OrganizerLink />} />
         <Route path="/claude-connect"   element={<ClaudeConnect />} />
         <Route path="/careers/:slug?"   element={<Careers />} />
         <Route path="*"                element={<NotFound />} />
