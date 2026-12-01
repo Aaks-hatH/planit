@@ -3695,6 +3695,47 @@ ARTICLES.push(...ARTICLES_EXTRA);
 // ── RSVP PAGES ─────────────────────────────────────────────────────────────
 const ARTICLES_RSVP = [
   {
+    id: 'rsvp-image-sizes',
+    category: 'RSVP Pages',
+    title: 'Image size guide: banners, logos, photos and uploads',
+    icon: LayoutGrid,
+    tags: ['image', 'size', 'dimensions', 'banner', 'hero', 'cover', 'logo', 'photo', 'upload', 'mobile', 'desktop', 'resolution', 'pixels', 'gallery', 'sponsor', 'speaker', 'host', 'crop'],
+    content: [
+      {
+        type: 'intro',
+        text: 'Use these sizes to get sharp, well-cropped images on your RSVP page. PlanIt only ever scales images down, never up, so an image that is too small will look blurry. Sizes marked "recommended" are the best fit for how the image is displayed.'
+      },
+      {
+        type: 'steps',
+        items: [
+          { title: 'RSVP banner (hero), mobile', body: 'Shown as a 4:5 portrait. Recommended: 720 × 900 px. Uploads are scaled down to fit within 1600 × 900, so a portrait image tops out at about 720 × 900.' },
+          { title: 'RSVP banner (hero), desktop', body: 'Shown as a 16:9 landscape. Recommended: 1600 × 900 px. Tick "Use a different image for desktop" to upload a separate desktop image; otherwise your mobile image is used on both. Use "Crop & position" to choose what shows on each device.' },
+          { title: 'Generated banner', body: 'If you choose "Generate" instead of uploading, PlanIt creates a 1200 × 630 graphic for you. Nothing to upload.' },
+          { title: 'Appearance: cover image', body: 'Wide banner, recommended 1600 × 900 px (16:9). Scaled down to fit within 1600 × 900.' },
+          { title: 'Appearance: logo', body: 'Square or near-square. Recommended: 500 × 500 px. Scaled down to fit within 500 × 500.' },
+          { title: 'Event cover (Organizer Settings)', body: 'Shown on the Discover page and as a banner in your event. Recommended: 1200 × 400 px (3:1). Maximum 5 MB.' },
+          { title: 'Host photo', body: 'Shown as a small circle. Recommended: 400 × 400 px, square, with the face centred.' },
+          { title: 'Speaker photo', body: 'Shown as a circle. Recommended: 400 × 400 px, square, with the face centred.' },
+          { title: 'Photo gallery', body: 'Grid layout shows square tiles: recommended 1000 × 1000 px. Carousel layout shows 288 × 224 px tiles, cropped to fit: recommended 1000 × 800 px. Photos larger than 2000 × 2000 are scaled down.' },
+          { title: 'Sponsor logos', body: 'Displayed 32–40 px tall and shown whole (not cropped). Recommended: about 400 px wide, with a transparent PNG background.' },
+        ]
+      },
+      {
+        type: 'callout',
+        variant: 'info',
+        text: 'All uploads: JPG, PNG, WebP or GIF, up to 10 MB per file (5 MB for the event cover in Organizer Settings). SVG and HEIC are not supported. If your photo is from an iPhone, export it as JPG first. Uploads are limited to 20 per hour per IP address.'
+      },
+      {
+        type: 'faq',
+        items: [
+          { q: 'Why does my banner look cropped?', a: 'The banner is a different shape on mobile (4:5 portrait) and desktop (16:9 landscape). Use "Crop & position" to choose what shows on each, or upload a separate desktop image.' },
+          { q: 'Why does my image look blurry?', a: 'The image is probably smaller than the recommended size. PlanIt does not enlarge images, so upload one at or above the recommended dimensions.' },
+          { q: 'Can I upload an SVG logo?', a: 'No. SVG files can contain scripts, so they are blocked for security. Export your logo as a PNG with a transparent background.' },
+        ]
+      }
+    ]
+  },
+  {
     id: 'rsvp-builder-basics',
     category: 'RSVP Pages',
     title: 'How the RSVP page builder works',
