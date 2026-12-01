@@ -158,6 +158,7 @@ const auditSchema = new mongoose.Schema(
         // Events
         'event_created', 'event_updated', 'event_deleted', 'admin_event_access',
         'admin_event_password_set', 'admin_event_password_removed', 'wl_event_password_set', 'wl_event_password_removed',
+        'admin_organizer_link_sent', 'admin_participant_password_reset', 'organizer_link_redeemed',
         // Data
         'data_exported',
         // System
