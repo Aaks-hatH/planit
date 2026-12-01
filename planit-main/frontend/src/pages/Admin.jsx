@@ -616,7 +616,7 @@ function EventDetail({ event: initialEvent, onBack, onDelete, onUpdate }) {
                         </div>
                       </div>
                       <div className="flex gap-2 opacity-0 group-hover:opacity-100">
-                        {p.hasPassword && <button onClick={() => adminAPI.resetParticipantPassword(event._id, p.username).then(() => toast.success('Reset')).catch(() => toast.error('Failed'))} className="btn btn-secondary text-xs px-2 py-1"><ShieldOff className="w-3 h-3" /> Reset PW</button>}
+                        {p.hasPassword && <button onClick={() => adminAPI.resetParticipantPassword(event._id, p.username).then(({ data }) => { (data?.warning ? toast.error : toast.success)(data?.message || 'Reset'); setParticipants(x => x.map(u => u.username === p.username ? { ...u, hasPassword: false } : u)); }).catch(err => toast.error(err.response?.data?.error || 'Failed'))} className="btn btn-secondary text-xs px-2 py-1"><ShieldOff className="w-3 h-3" /> Reset PW</button>}
                         <button onClick={() => { if (!confirm(`Remove ${p.username}?`)) return; adminAPI.removeParticipant(event._id, p.username).then(() => { setParticipants(x => x.filter(u => u.username !== p.username)); toast.success('Removed'); }).catch(() => toast.error('Failed')); }} className="btn btn-secondary text-xs px-2 py-1 text-red-600"><UserX className="w-3 h-3" /> Remove</button>
                       </div>
                     </div>
@@ -1057,7 +1057,7 @@ function EventDetail({ event: initialEvent, onBack, onDelete, onUpdate }) {
                             <td className="py-2 pr-3 text-neutral-400">{p.lastSeenAt ? new Date(p.lastSeenAt).toLocaleDateString() : '—'}</td>
                             <td className="py-2 pr-3">{p.hasPassword ? <Lock className="w-3 h-3 text-neutral-400" /> : <span className="text-neutral-200">—</span>}</td>
                             <td className="py-2 flex gap-1">
-                              <button onClick={() => adminAPI.resetParticipantPassword(event._id, p.username).then(() => toast.success('Password reset')).catch(() => toast.error('Failed'))} className="btn btn-secondary text-xs px-2 py-0.5">Reset Pw</button>
+                              <button onClick={() => adminAPI.resetParticipantPassword(event._id, p.username).then(({ data }) => { (data?.warning ? toast.error : toast.success)(data?.message || 'Password reset'); setParticipants(pp => pp.map(u => u.username === p.username ? { ...u, hasPassword: false } : u)); }).catch(err => toast.error(err.response?.data?.error || 'Failed'))} className="btn btn-secondary text-xs px-2 py-0.5">Reset Pw</button>
                               <button onClick={() => { if (window.confirm(`Remove ${p.username}?`)) adminAPI.removeParticipant(event._id, p.username).then(() => { setParticipants(pp => pp.filter(x => x.username !== p.username)); toast.success('Removed'); }).catch(() => toast.error('Failed')); }} className="btn btn-secondary text-xs px-2 py-0.5 text-red-600">Remove</button>
                             </td>
                           </tr>
@@ -11761,6 +11761,16 @@ function EventPasswordBox({ event, onChanged }) {
     } finally { setBusy(false); }
   };
 
+  const sendLink = async (purpose) => {
+    setBusy(true);
+    try {
+      const { data } = await adminAPI.sendOrganizerLink(event._id, purpose);
+      toast.success(data.message || 'Secure link sent');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not send the secure link');
+    } finally { setBusy(false); }
+  };
+
   return (
     <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
       <label className="block text-xs font-medium text-neutral-600 mb-1">
@@ -11775,6 +11785,19 @@ function EventPasswordBox({ event, onChanged }) {
           <button type="button" disabled={busy} onClick={() => { if (window.confirm('Remove the password? Anyone with the link will be able to join.')) run({ remove: true }, 'Event password removed'); }}
             className="text-sm px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50">Remove</button>
         )}
+      </div>
+      <div className="mt-3 pt-3 border-t border-neutral-200">
+        <p className="text-xs font-medium text-neutral-600 mb-1">Secure link to the organizer</p>
+        <p className="text-xs text-neutral-400 mb-2">
+          Emails a single-use link (valid 60 minutes) to the organizer address on file. They choose the password themselves; you never see the link or the password.
+          Organizers cannot change the event password while logged in.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => sendLink('event_password')}
+            className="btn btn-secondary text-sm px-3 disabled:opacity-50">Email event-password link</button>
+          <button type="button" disabled={busy} onClick={() => sendLink('account_recovery')}
+            className="btn btn-secondary text-sm px-3 disabled:opacity-50">Email organizer account-recovery link</button>
+        </div>
       </div>
     </div>
   );
