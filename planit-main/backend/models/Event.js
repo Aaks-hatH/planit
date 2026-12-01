@@ -65,6 +65,9 @@ const eventSchema = new mongoose.Schema({
   wlDomain: { type: String, trim: true, lowercase: true, default: null },
   password:            { type: String, select: false },
   isPasswordProtected: { type: Boolean, default: false },
+  // Organizer sessions issued before this moment are rejected (set when an admin resets the
+  // organizer's account password, and when the organizer sets a new one via a secure link).
+  credentialsResetAt:  { type: Date, default: null },
   maxParticipants:     { type: Number, default: 100, min: 1, max: 1000000 },
   isEnterpriseMode:    { type: Boolean, default: false },
 
