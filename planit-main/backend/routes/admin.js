@@ -15,7 +15,9 @@ const EventParticipant = require('../models/EventParticipant');
 const Invite = require('../models/Invite');
 const Employee = require('../models/Employee');
 const { verifyAdmin, requirePermission, requireAnyPermission, requireSuperAdminRole, demoGuard,
-        revokeEmployeeSessions, clearEmployeeRevocation, invalidateEmployeeAccess } = require('../middleware/auth');
+        revokeEmployeeSessions, clearEmployeeRevocation, invalidateEmployeeAccess, invalidateEventCache } = require('../middleware/auth');
+const magicLinks = require('../services/organizerMagicLink');
+const { sendOrganizerMagicLink } = require('../services/emailService');
 const OrgNode        = require('../models/OrgNode');
 const JobApplication = require('../models/JobApplication');
 const perms          = require('../utils/permissions');
@@ -1028,6 +1030,7 @@ router.patch('/events/:eventId/password', verifyAdmin, requirePermission('canEdi
       : { $set: { password: await bcrypt.hash(password, 10), isPasswordProtected: true } };
     const event = await Event.findByIdAndUpdate(req.params.eventId, update, { new: true }).select('title subdomain isPasswordProtected');
     if (!event) return res.status(404).json({ error: 'Event not found' });
+    invalidateEventCache(req.params.eventId);
 
     audit(remove ? 'admin_event_password_removed' : 'admin_event_password_set', {
       req, actor: req.admin,
@@ -1159,12 +1162,94 @@ router.delete('/events/:eventId/participants/:username', verifyAdmin, requirePer
   } catch (error) { next(error); }
 });
 
+/**
+ * Email the event's organizer a single-use secure link (never returned to the admin).
+ * Returns { sent, sentTo, expiresAt } or { sent:false, reason }.
+ */
+async function sendOrganizerLink(req, event, purpose) {
+  const organizer = event.participants?.find((p) => p.role === 'organizer');
+  if (!organizer) return { sent: false, reason: 'This event has no organizer account.' };
+  if (!event.organizerEmail) return { sent: false, reason: 'This event has no organizer email on file.' };
+
+  let issued;
+  try {
+    issued = await magicLinks.issue({
+      eventId: event._id, username: organizer.username, purpose,
+      issuedBy: req.admin?.name || req.admin?.email || req.admin?.username || 'admin',
+      sentTo: event.organizerEmail,
+    });
+  } catch (err) {
+    if (err instanceof magicLinks.MagicLinkError) return { sent: false, reason: err.message, status: err.status };
+    throw err;
+  }
+
+  const ok = await sendOrganizerMagicLink({
+    to: event.organizerEmail, organizerName: organizer.username, eventTitle: event.title,
+    purpose, url: magicLinks.buildUrl(issued.token), ttlMinutes: issued.ttlMinutes,
+  });
+  if (!ok) {
+    await magicLinks.revoke(issued.linkId);          // an undeliverable link must not stay live
+    return { sent: false, reason: 'The email could not be delivered. Try again shortly.' };
+  }
+
+  audit('admin_organizer_link_sent', {
+    req, actor: req.admin, targetId: event._id.toString(), targetType: 'event',
+    details: { title: event.title, purpose, sentTo: magicLinks.maskEmail(event.organizerEmail) }, // never the token
+  });
+  return { sent: true, sentTo: magicLinks.maskEmail(event.organizerEmail), expiresAt: issued.expiresAt };
+}
+
+// POST /admin/events/:eventId/organizer-link   { purpose: 'event_password' | 'account_recovery' }
+// Sends the organizer a single-use link to set a new event password / account password.
+// The link goes ONLY to the organizer's email on file; the admin never sees it.
+router.post('/events/:eventId/organizer-link', verifyAdmin, requirePermission('canEditEvents'), async (req, res, next) => {
+  try {
+    const purpose = req.body.purpose;
+    if (!magicLinks.PURPOSES.includes(purpose)) {
+      return res.status(400).json({ error: `purpose must be one of: ${magicLinks.PURPOSES.join(', ')}` });
+    }
+    if (!mongoose.isValidObjectId(req.params.eventId)) return res.status(404).json({ error: 'Event not found' });
+    const event = await Event.findById(req.params.eventId).select('title organizerEmail participants');
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const result = await sendOrganizerLink(req, event, purpose);
+    if (!result.sent) return res.status(result.status || 422).json({ error: result.reason });
+    res.json({ message: `Secure link emailed to ${result.sentTo}`, sentTo: result.sentTo, expiresAt: result.expiresAt });
+  } catch (error) { next(error); }
+});
+
 router.delete('/events/:eventId/participants/:username/password', verifyAdmin, requirePermission('canManageUsers'), async (req, res, next) => {
   try {
-    await EventParticipant.findOneAndUpdate(
+    const participant = await EventParticipant.findOneAndUpdate(
       { eventId: req.params.eventId, username: req.params.username },
-      { $unset: { password: '' }, hasPassword: false }
-    );
+      { $unset: { password: '', recoveryCodeHash: '', recoveryCodeGeneratedAt: '' }, $set: { hasPassword: false } },
+      { new: true }
+    ).select('role username');
+    if (!participant) return res.status(404).json({ error: 'Participant not found' });
+
+    audit('admin_participant_password_reset', {
+      req, actor: req.admin, targetId: req.params.eventId, targetType: 'event',
+      details: { username: participant.username, role: participant.role },
+    });
+
+    // A reset ORGANIZER would otherwise be locked out: the login routes refuse an organizer
+    // name that has no account password. End their open sessions and email them a secure
+    // link to choose a new one.
+    if (participant.role === 'organizer') {
+      await Event.updateOne({ _id: req.params.eventId }, { $set: { credentialsResetAt: new Date() } });
+      invalidateEventCache(req.params.eventId);
+
+      const event = await Event.findById(req.params.eventId).select('title organizerEmail participants');
+      const link = event ? await sendOrganizerLink(req, event, 'account_recovery') : { sent: false, reason: 'Event not found.' };
+      return res.json({
+        message: link.sent
+          ? `Password reset. A secure link to set a new one was emailed to ${link.sentTo}.`
+          : `Password reset, but the secure link was not sent: ${link.reason} Use "Email organizer a secure link" to retry.`,
+        organizerLinkSent: link.sent, sentTo: link.sentTo,
+        warning: link.sent ? undefined : link.reason,
+      });
+    }
+
     res.json({ message: 'Password reset successfully' });
   } catch (error) { next(error); }
 });
