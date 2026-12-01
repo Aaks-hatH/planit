@@ -78,6 +78,7 @@ function TableServiceLogin({ eventId, eventTitle, subdomain, isPasswordProtected
     } catch (err) {
       const data = err.response?.data;
       const msg  = data?.error || 'Login failed. Please check your credentials.';
+      if (data?.organizerSetupRequired) { setOrgErr(msg); setOrgLoading(false); return; }
       if (data?.requiresAccountPassword && !needsAccPass) {
         setNeedsAccPass(true);
         setOrgFieldErrs({ accPass: 'This username has an account — enter your account password.' });
@@ -362,6 +363,11 @@ export default function OrganizerLogin() {
       const errorMsg = data?.error || 'Login failed. Please check your credentials.';
       if (data?.requiresApproval) {
         setPendingApproval(true); localStorage.setItem('username', trimmedUsername);
+        setLoading(false); return;
+      }
+      if (data?.organizerSetupRequired) {
+        // Password was reset by an admin: login is impossible until the organizer uses their emailed link.
+        setError(errorMsg);
         setLoading(false); return;
       }
       if (data?.requiresAccountPassword && !needsAccountPassword) {
