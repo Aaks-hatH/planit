@@ -477,6 +477,48 @@ function buildRsvpGuestConfirmation({ guestName, guestFirstName, guestEmail, eve
   };
 }
 
+
+// ─── Organizer secure link (admin-issued) ─────────────────────────────────────
+
+function buildOrganizerMagicLink({ organizerName, eventTitle, purpose, url, ttlMinutes }) {
+  const isEventPw = purpose === 'event_password';
+  const pill      = isEventPw ? 'Event Password' : 'Account Access';
+  const heading   = isEventPw ? 'Set a new event password.' : 'Set a new account password.';
+  const intro     = isEventPw
+    ? `A PlanIt administrator started a change of the event password for ${h(eventTitle)}. Use the secure link below to choose the new password.`
+    : `A PlanIt administrator reset your organizer password for ${h(eventTitle)}. Use the secure link below to choose a new one and get back into your dashboard.`;
+
+  const headerRow = `
+    <tr>
+      <td class="ep" style="padding:36px 40px 30px 40px;border-bottom:1px solid ${RULE};">
+        <span style="display:inline-block;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${ACCENT_DARK};background:${ACCENT_SOFT};padding:5px 12px;border-radius:6px;margin-bottom:16px;font-family:${FONT};">${h(pill)}</span>
+        <h1 style="margin:0 0 12px 0;font-size:24px;font-weight:800;color:${DARK};letter-spacing:-0.5px;line-height:1.2;font-family:${FONT_DISPLAY};">${h(heading)}</h1>
+        <p style="margin:0;font-size:15px;color:${MUTED};line-height:1.65;font-family:${FONT};">Hi ${h(organizerName || 'there')}, ${intro}</p>
+      </td>
+    </tr>`;
+
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;background:${PANEL};border:1px solid #E5E5E5;border-radius:8px;">
+      <tr>
+        <td style="padding:16px 20px;">
+          <p style="margin:0;font-size:13px;color:${DARK};line-height:1.6;font-family:${FONT};">This link works <strong>once</strong> and expires in <strong>${Number(ttlMinutes) || 60} minutes</strong>. Anyone holding it can make this change, so do not forward it.</p>
+        </td>
+      </tr>
+    </table>
+    ${ctaButton(isEventPw ? 'Set event password' : 'Set my password', url)}
+    ${signature('If you were not expecting this, ignore this email. Nothing changes unless the link is used. Your current access stays exactly as it is.')}`;
+
+  return {
+    subject: isEventPw ? `Set a new password for ${eventTitle}` : `Regain access to ${eventTitle}`,
+    html: emailShell(
+      isEventPw ? `Event password: ${eventTitle}` : `Organizer access: ${eventTitle}`,
+      'Your secure link is inside. It works once and expires soon.',
+      pill, headerRow, body,
+      'You received this because a PlanIt administrator started a credential change for an event you organize.'
+    ),
+  };
+}
+
 // ─── Core send ────────────────────────────────────────────────────────────────
 
 async function _send(to, subject, html, { replyTo, from } = {}) {
@@ -607,11 +649,23 @@ async function sendRsvpOrganizerNotification(opts) {
   return _send(organizerEmail, subject, html, { replyTo: guestEmail || undefined, from: organizerEmail });
 }
 
+/**
+ * Email an organizer their secure link. Deliberately NOT subject to the daily
+ * per-address cap (an admin triggers it, and the issuer enforces its own cooldown):
+ * a locked-out organizer must never be told "limit reached".
+ */
+async function sendOrganizerMagicLink({ to, organizerName, eventTitle, purpose, url, ttlMinutes }) {
+  if (!to || !url) return false;
+  const { subject, html } = buildOrganizerMagicLink({ organizerName, eventTitle, purpose, url, ttlMinutes });
+  return _send(to, subject, html);
+}
+
 module.exports = {
   sendEventConfirmation,
   sendEventReminder,
   sendEventThankyou,
   sendRsvpGuestConfirmation,
   sendRsvpOrganizerNotification,
+  sendOrganizerMagicLink,
   buildRsvpGuestConfirmation,
 };
