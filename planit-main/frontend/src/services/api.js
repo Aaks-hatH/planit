@@ -138,6 +138,10 @@ export const eventAPI = {
   getEventBySlug:        (slug)           => api.get(`/events/by-slug/${encodeURIComponent(slug)}`),
   resetPassword:         (data)           => api.post('/events/reset-password', data),
 
+  // Admin-issued organizer secure link (token travels in the POST body, never a URL)
+  inspectOrganizerLink:  (token)          => api.post('/events/organizer-link/inspect', { token }),
+  redeemOrganizerLink:   (data)           => api.post('/events/organizer-link/redeem', data),
+
   // RSVP
   rsvp:               (eventId, data)     => api.post(`/events/${eventId}/rsvp`, data),
   updateRsvpSettings: (eventId, settings) => api.patch(`/events/${eventId}/rsvp-settings`, settings),
@@ -320,6 +324,7 @@ export const adminAPI = {
   updateEventStatus: (id, status) => api.patch(`/admin/events/${id}/status`, { status }),
   deleteEvent:       (id)         => api.delete(`/admin/events/${id}`),
   setEventPassword:  (id, data)   => api.patch(`/admin/events/${id}/password`, data),
+  sendOrganizerLink: (id, purpose) => api.post(`/admin/events/${id}/organizer-link`, { purpose }),
   saveAdminNotes:    (id, adminNotes) => api.patch(`/admin/events/${id}/admin-notes`, { adminNotes }),
 
   // Per-event analytics (platform-analytics routes)
