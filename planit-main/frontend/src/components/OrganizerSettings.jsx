@@ -780,7 +780,7 @@ hideBranding={hideBranding} onHideBrandingChange={changeHideBranding} />
  }
  </button>
  <p className="text-xs text-neutral-400 mt-1.5">
- Shown on the Discover page and as a banner in your event. Max 5MB, JPG/PNG/WebP.
+ Shown on the Discover page and as a banner in your event. Recommended 1200 × 400 px (3:1). Max 5MB, JPG/PNG/WebP.
  </p>
  </div>
 
