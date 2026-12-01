@@ -107,6 +107,19 @@ setInterval(() => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ─── Organizer session invalidation ───────────────────────────────────────────
+// When an admin resets an organizer's account password (or the organizer sets a new one through a
+// secure link) Event.credentialsResetAt is stamped. Any organizer token issued before that moment is
+// dead, so a session that was open on a stolen/shared device cannot outlive the reset.
+// Admin-minted tokens (isAdminAccess) are unaffected.
+function isStaleOrganizerToken(event, decoded) {
+  if (!event?.credentialsResetAt || !decoded || decoded.isAdminAccess === true) return false;
+  if (decoded.role !== 'organizer') return false;
+  return (decoded.iat || 0) < Math.floor(new Date(event.credentialsResetAt).getTime() / 1000);
+}
+
+function invalidateEventCache(eventId) { eventCache.delete(String(eventId)); }
+
 
 // ─── Admin bypass for event routes ────────────────────────────────────────────
 // Any valid, non-demo, non-restricted admin session (adminToken) — or an
@@ -220,7 +233,8 @@ const verifyEventAccess = async (req, res, next) => {
     if (anyToken) {
       try {
         const decoded = jwt.verify(anyToken, secrets.jwt);
-        req.eventAccess = decoded;
+        // A stale organizer token (credentials reset since it was issued) is treated as no token at all.
+        if (!isStaleOrganizerToken(event, decoded)) req.eventAccess = decoded;
       } catch (_) { /* invalid or expired — still allow open events */ }
     }
 
@@ -253,6 +267,14 @@ const verifyEventAccess = async (req, res, next) => {
     try {
       const decoded = jwt.verify(token, secrets.jwt);
       const isAdminAccess = decoded.isAdminAccess === true;
+
+      if (isStaleOrganizerToken(event, decoded)) {
+        return res.status(403).json({
+          error: 'Your organizer session was ended because the account password was reset. Please log in again.',
+          requiresPassword: true,
+          sessionReset: true,
+        });
+      }
 
       if (!isAdminAccess && decoded.eventId !== eventId && decoded.eventId !== eventId.toString()) {
         if (event.settings?.requireApproval && !event.isPasswordProtected) {
@@ -322,6 +344,13 @@ const verifyOrganizer = async (req, res, next) => {
     try {
       const decoded = jwt.verify(token, secrets.jwt);
       const username = decoded.username;
+
+      if (isStaleOrganizerToken(event, decoded)) {
+        return res.status(401).json({
+          error: 'Your organizer session was ended because the account password was reset. Please log in again.',
+          sessionReset: true,
+        });
+      }
 
       const isOrganizerByJWT   = decoded.role === 'organizer';
       const participant        = event.participants.find(p => p.username === username);
@@ -642,4 +671,5 @@ module.exports = {
   demoGuard,
   revokeEmployeeSessions,
   clearEmployeeRevocation,
+  invalidateEventCache,
 };
