@@ -71,7 +71,7 @@ const textareaCls = `${inputCls} resize-none`;
 // logo) before handing back a Cloudinary URL — so what gets saved always
 // points at something real and reasonably sized instead of a hand-typed
 // link that may be malformed, unreachable, or an oversized original.
-function AppearanceImageField({ eventId, purpose, previewClassName, value, onChange }) {
+function AppearanceImageField({ eventId, purpose, previewClassName, value, onChange, hint }) {
   const [busy, setBusy] = useState(false);
   const inputRef = useRef(null);
 
@@ -108,6 +108,7 @@ function AppearanceImageField({ eventId, purpose, previewClassName, value, onCha
           {value ? 'Replace image' : 'Upload image'}
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleFile} disabled={busy} />
         </label>
+        {hint && <p className="text-[11px] text-neutral-400 leading-snug max-w-xs">{hint} JPG, PNG, WebP or GIF · max 10 MB.</p>}
         {value && (
           <button type="button" onClick={() => onChange('')} className="text-xs text-red-500 hover:text-red-600 text-left">
             Remove
@@ -507,10 +508,10 @@ const TAB_HELP = {
               </div>
             </Field>
             <Field label="Cover Image" description="Wide image shown behind the hero title. Used automatically if the RSVP builder's hero section doesn't already have its own generated or uploaded cover.">
-              <AppearanceImageField eventId={eventId} purpose="cover" previewClassName="w-24 h-14 rounded-lg object-cover border border-neutral-200" value={settings.coverImageUrl || ''} onChange={v => set('coverImageUrl', v)} />
+              <AppearanceImageField eventId={eventId} purpose="cover" hint="Recommended 1600 × 900 px (16:9)." previewClassName="w-24 h-14 rounded-lg object-cover border border-neutral-200" value={settings.coverImageUrl || ''} onChange={v => set('coverImageUrl', v)} />
             </Field>
             <Field label="Logo" description="Your logo, shown centered above the RSVP page content.">
-              <AppearanceImageField eventId={eventId} purpose="logo" value={settings.logoUrl || ''} onChange={v => set('logoUrl', v)} />
+              <AppearanceImageField eventId={eventId} purpose="logo" hint="Recommended 500 × 500 px, square." value={settings.logoUrl || ''} onChange={v => set('logoUrl', v)} />
             </Field>
 <div className="pt-3">
   <BrandingOption checked={settings.hideBranding === true} onChange={v => set('hideBranding', v)} />
