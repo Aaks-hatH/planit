@@ -10,7 +10,9 @@ const Event = require('../models/Event');
 const { resolveJoinTarget, withJoinTarget, JOIN_TARGET_SELECT } = require('../utils/joinTarget');
 const { recordIdentity } = require('../services/identityService');
 const EventParticipant = require('../models/EventParticipant');
-const { verifyEventAccess, verifyOrganizer, verifyCheckinAccess } = require('../middleware/auth');
+const { verifyEventAccess, verifyOrganizer, verifyCheckinAccess, invalidateEventCache } = require('../middleware/auth');
+const magicLinks = require('../services/organizerMagicLink');
+const { audit } = require('../models/AuditLog');
 const { createEventLimiter, authLimiter, joinLimiter, reservationLimiter, availabilityLimiter, inviteLookupLimiter } = require('../middleware/rateLimiter');
 
 // SEC FIX: Invite codes are public lookup keys returned in guest-facing URLs.
@@ -439,7 +441,7 @@ router.post('/verify-password/:eventId', authLimiter, eventPasswordLimiter,
       // join flow (that would let a stranger set the password and become organizer).
       // Access for such legacy accounts is re-issued by an admin.
       if (event.participants?.some(p => p.username === username && p.role === 'organizer') && !(existing && existing.hasPassword)) {
-        return res.status(403).json({ error: 'This organizer account has not been set up yet. Contact the platform admin to get organizer access.' });
+        return res.status(403).json({ error: 'Your organizer password was reset. Check the email address on this event for a secure link to set a new one, or ask the platform admin to send you a new link.', organizerSetupRequired: true });
       }
       if (existing && existing.hasPassword) {
         if (!accountPassword) return res.status(400).json({ error: 'This name has an account — enter your account password.', requiresAccountPassword: true });
@@ -570,7 +572,7 @@ router.post('/join/:eventId',
       // join flow (that would let a stranger set the password and become organizer).
       // Access for such legacy accounts is re-issued by an admin.
       if (event.participants?.some(p => p.username === username && p.role === 'organizer') && !(existing && existing.hasPassword)) {
-        return res.status(403).json({ error: 'This organizer account has not been set up yet. Contact the platform admin to get organizer access.' });
+        return res.status(403).json({ error: 'Your organizer password was reset. Check the email address on this event for a secure link to set a new one, or ask the platform admin to send you a new link.', organizerSetupRequired: true });
       }
       if (existing && existing.hasPassword) {
         if (!accountPassword) return res.status(400).json({ error: 'This name has an account — enter your account password.', requiresAccountPassword: true });
@@ -803,6 +805,114 @@ router.post('/reset-password', async (req, res, next) => {
     console.log(`[reset-password] SUCCESS ip=${ip} event=${slug} username=${username.trim()}`);
 
     res.json({ message: 'Password reset successfully. Your recovery code has been invalidated.', eventSubdomain: event.subdomain });
+  } catch (error) { next(error); }
+});
+
+// ── ORGANIZER SECURE LINK (admin-issued, emailed to the organizer) ───────────────
+// The token travels in the POST body (never a URL path/query) and is single-use.
+// Nothing here requires — or is affected by — an existing organizer session: possession of
+// the emailed link is the authentication, which is why a logged-in organizer cannot
+// change the event password any other way.
+const LINK_GONE = 'This link is invalid, has already been used, or has expired. Ask the platform admin to send a new one.';
+
+async function loadLinkContext(link) {
+  const [event, acct] = await Promise.all([
+    Event.findById(link.eventId).select('title subdomain isPasswordProtected participants').lean(),
+    EventParticipant.findOne({ eventId: link.eventId, username: link.username }).select('hasPassword role').lean(),
+  ]);
+  const isOrganizer = !!event?.participants?.some((p) => p.username === link.username && p.role === 'organizer');
+  return { event, acct, isOrganizer };
+}
+
+router.post('/organizer-link/inspect', authLimiter, async (req, res, next) => {
+  try {
+    const link = await magicLinks.peek(req.body?.token);
+    if (!link) return res.status(410).json({ error: LINK_GONE });
+    const { event, acct, isOrganizer } = await loadLinkContext(link);
+    if (!event || !isOrganizer) return res.status(410).json({ error: LINK_GONE });
+
+    res.json({
+      purpose: link.purpose,
+      eventId: event._id,
+      eventTitle: event.title,
+      subdomain: event.subdomain,
+      username: link.username,
+      isPasswordProtected: !!event.isPasswordProtected,
+      needsEventPassword: link.purpose === 'event_password',
+      needsAccountPassword: link.purpose === 'account_recovery' || !acct?.hasPassword,
+      expiresAt: link.expiresAt,
+    });
+  } catch (error) { next(error); }
+});
+
+router.post('/organizer-link/redeem', authLimiter, async (req, res, next) => {
+  try {
+    const { token, eventPassword, accountPassword } = req.body || {};
+    const link = await magicLinks.peek(token);
+    if (!link) return res.status(410).json({ error: LINK_GONE });
+    const { event, acct, isOrganizer } = await loadLinkContext(link);
+    if (!event || !isOrganizer) return res.status(410).json({ error: LINK_GONE });
+
+    const needsEventPassword   = link.purpose === 'event_password';
+    const needsAccountPassword = link.purpose === 'account_recovery' || !acct?.hasPassword;
+
+    // Validate BEFORE consuming so a typo doesn't burn the single-use link.
+    if (needsEventPassword) {
+      if (typeof eventPassword !== 'string' || eventPassword.length < 6 || eventPassword.length > 200) {
+        return res.status(400).json({ error: 'Event password must be 6 to 200 characters.', field: 'eventPassword' });
+      }
+    }
+    if (needsAccountPassword) {
+      if (typeof accountPassword !== 'string' || accountPassword.length < 4 || accountPassword.length > 200) {
+        return res.status(400).json({ error: 'Account password must be 4 to 200 characters.', field: 'accountPassword' });
+      }
+    }
+
+    const consumed = await magicLinks.consume(token);          // atomic: one winner
+    if (!consumed) return res.status(410).json({ error: LINK_GONE });
+
+    let recoveryCode;
+    if (needsEventPassword) {
+      await Event.updateOne({ _id: event._id }, {
+        $set: { password: await bcrypt.hash(eventPassword, 10), isPasswordProtected: true },
+      });
+    }
+    if (needsAccountPassword) {
+      recoveryCode = Array.from({ length: 5 }, () => crypto.randomBytes(2).toString('hex').toUpperCase()).join('-');
+      await EventParticipant.findOneAndUpdate(
+        { eventId: event._id, username: link.username },
+        { $set: {
+            role: 'organizer',
+            password: await bcrypt.hash(accountPassword, 10),
+            hasPassword: true,
+            recoveryCodeHash: await bcrypt.hash(recoveryCode.replace(/-/g, '').toLowerCase(), 10),
+            recoveryCodeGeneratedAt: new Date(),
+            lastSeenAt: new Date(),
+        } },
+        { upsert: true },
+      );
+      // Any session opened under the old account password is now dead.
+      await Event.updateOne({ _id: event._id }, { $set: { credentialsResetAt: new Date() } });
+    }
+    invalidateEventCache(event._id);
+
+    audit('organizer_link_redeemed', {
+      req, actor: { username: link.username, role: 'organizer' },
+      targetId: event._id.toString(), targetType: 'event',
+      details: { purpose: link.purpose, setEventPassword: needsEventPassword, setAccountPassword: needsAccountPassword },
+    });
+
+    const sessionToken = jwt.sign(
+      { eventId: event._id.toString(), username: link.username, role: 'organizer' },
+      secrets.jwt, { expiresIn: '24h' }
+    );
+    res.json({
+      message: needsEventPassword ? 'Event password updated.' : 'Password set. You are logged in.',
+      token: sessionToken,
+      username: link.username,
+      event: { id: event._id, title: event.title, subdomain: event.subdomain },
+      recoveryCode,                         // shown once, only when an account password was just set
+    });
   } catch (error) { next(error); }
 });
 
@@ -2398,6 +2508,15 @@ router.put('/:eventId', verifyOrganizer,
   ],
   async (req, res, next) => {
     try {
+      // The event password can ONLY be changed through an admin-issued secure link. A logged-in
+      // organizer session (which may be a shared or stolen device) must not be able to change it.
+      if ('password' in req.body || 'isPasswordProtected' in req.body || 'eventPassword' in req.body ||
+          (req.body.settings && typeof req.body.settings === 'object' && ('password' in req.body.settings || 'isPasswordProtected' in req.body.settings))) {
+        return res.status(403).json({
+          error: 'The event password cannot be changed while logged in. Ask the platform admin to email you a secure link.',
+          eventPasswordLocked: true,
+        });
+      }
       const { title, description, date, location, settings, maxParticipants, status, coverImage, themeColor, tags } = req.body;
       const event = req.event;
       if (title) event.title = title;
