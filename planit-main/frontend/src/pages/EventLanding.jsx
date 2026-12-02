@@ -283,7 +283,12 @@ document.title = ev.hideBranding ? ev.title : `${ev.title} · PlanIt`;
       <header className="relative overflow-hidden" style={{ zIndex: 2 }}>
         <div className="absolute inset-0">
           {ev.coverImage
-            ? <img src={ev.coverImage} alt="" className="h-full w-full object-cover" />
+            ? (
+              <picture className="block h-full w-full">
+                {ev.coverImageMobile && <source media="(max-width: 639px)" srcSet={ev.coverImageMobile} />}
+                <img src={ev.coverImage} alt="" className="h-full w-full object-cover object-center" />
+              </picture>
+            )
             : <div className="h-full w-full" style={{ background: `radial-gradient(120% 90% at 20% 0%, ${accent}66 0%, ${accent}1a 45%, transparent 75%)` }} />}
           <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(6,6,12,0.55) 0%, rgba(6,6,12,0.7) 55%, #06060c 100%)' }} />
         </div>
