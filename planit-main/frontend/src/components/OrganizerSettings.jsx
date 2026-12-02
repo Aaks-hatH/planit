@@ -117,6 +117,9 @@ const changeHideBranding = (v) => { setHideBranding(v); setRsvpOptsDirty(true); 
 
  // Theme
  const [coverImage, setCoverImage] = useState(event?.coverImage || null);
+ const [coverImageMobile, setCoverImageMobile] = useState(event?.coverImageMobile || null);
+ const [uploadingCoverMobile, setUploadingCoverMobile] = useState(false);
+ const coverMobileInputRef = useRef(null);
  const [themeColor, setThemeColor] = useState(event?.themeColor || null);
  const [tags, setTags] = useState(event?.tags || []);
  const [tagInput, setTagInput] = useState('');
@@ -274,6 +277,7 @@ const changeHideBranding = (v) => { setHideBranding(v); setRsvpOptsDirty(true); 
  isPublic,
  },
  coverImage: coverImage || null,
+ coverImageMobile: coverImageMobile || null,
  themeColor: themeColor || null,
  tags: tags,
  });
@@ -724,7 +728,7 @@ hideBranding={hideBranding} onHideBrandingChange={changeHideBranding} />
  {/* Cover image */}
  <div>
  <label className="block text-xs font-medium text-neutral-600 mb-2 flex items-center gap-1.5">
- <Image className="w-3.5 h-3.5" /> Cover Image
+ <Image className="w-3.5 h-3.5" /> Cover Image <span className="font-normal text-neutral-400">(desktop)</span>
  </label>
 
  {/* Preview */}
@@ -782,6 +786,68 @@ hideBranding={hideBranding} onHideBrandingChange={changeHideBranding} />
  <p className="text-xs text-neutral-400 mt-1.5">
  Shown on the Discover page and as a banner in your event. Recommended 1200 × 400 px (3:1). Max 5MB, JPG/PNG/WebP.
  </p>
+
+ {/* Mobile cover (optional) */}
+ <div className="mt-4 pt-4 border-t border-neutral-100">
+ <label className="block text-xs font-medium text-neutral-600 mb-2 flex items-center gap-1.5">
+ <Image className="w-3.5 h-3.5" /> Mobile Cover Image <span className="font-normal text-neutral-400">(optional)</span>
+ </label>
+
+ {coverImageMobile && (
+ <div className="relative mb-3 w-24 rounded-xl overflow-hidden border border-neutral-200" style={{ aspectRatio: '4 / 5' }}>
+ <img src={coverImageMobile} alt="Mobile cover" className="w-full h-full object-cover" />
+ <button
+ type="button"
+ onClick={() => setCoverImageMobile(null)}
+ className="absolute top-1.5 right-1.5 w-6 h-6 bg-black/60 hover:bg-black/80 rounded-full flex items-center justify-center transition-colors"
+ >
+ <X className="w-3 h-3 text-white" />
+ </button>
+ </div>
+ )}
+
+ <input
+ ref={coverMobileInputRef}
+ type="file"
+ accept="image/jpeg,image/png,image/webp,image/gif"
+ className="hidden"
+ onChange={async (e) => {
+ const file = e.target.files?.[0];
+ if (!file) return;
+ if (file.size > 5 * 1024 * 1024) {
+ toast.error('Image must be under 5MB');
+ return;
+ }
+ setUploadingCoverMobile(true);
+ try {
+ const fd = new FormData();
+ fd.append('files', file);
+ const res = await fileAPI.upload(eventId, fd);
+ setCoverImageMobile(res.data.file.url);
+ toast.success('Mobile cover uploaded');
+ } catch {
+ toast.error('Upload failed — check Cloudinary is configured');
+ } finally {
+ setUploadingCoverMobile(false);
+ e.target.value = '';
+ }
+ }}
+ />
+ <button
+ type="button"
+ onClick={() => coverMobileInputRef.current?.click()}
+ disabled={uploadingCoverMobile}
+ className="flex items-center gap-2 w-full justify-center py-2.5 text-sm text-neutral-600 border border-dashed border-neutral-300 rounded-xl hover:border-neutral-400 hover:text-neutral-800 transition-colors"
+ >
+ {uploadingCoverMobile
+ ? <><span className="spinner w-3.5 h-3.5 border-2 border-neutral-300 border-t-neutral-600" />Uploading…</>
+ : <><Upload className="w-3.5 h-3.5" />{coverImageMobile ? 'Replace mobile cover' : 'Upload mobile cover'}</>
+ }
+ </button>
+ <p className="text-xs text-neutral-400 mt-1.5">
+ Used instead of the desktop cover on phones (event page banner). Recommended 1080 × 1350 px (4:5) with the subject near the center. Max 5MB, JPG/PNG/WebP. If left empty, the desktop cover is used.
+ </p>
+ </div>
  </div>
 
  {/* Theme color */}
