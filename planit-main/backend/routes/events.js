@@ -290,7 +290,7 @@ router.get('/public/landing/:key', availabilityLimiter, async (req, res, next) =
     }
 
     const ev = await Event.findOne({ ...(isId ? { _id: key } : { subdomain: key }), 'settings.isPublic': true, status: { $ne: 'draft' } })
-      .select('subdomain title description date timezone location organizerName coverImage themeColor tags maxParticipants status isPasswordProtected isEnterpriseMode eventType isTableServiceMode settings.allowChat settings.allowPolls settings.allowFileSharing settings.requireApproval settings.rsvpShowCount rsvpPage.enabled rsvpPage.accessMode rsvpPage.hideBranding rsvpPage.issueTicket agenda landingPage participants.username waitlist.username')  // landingPage incl. joinMode
+      .select('subdomain title description date timezone location organizerName coverImage coverImageMobile themeColor tags maxParticipants status isPasswordProtected isEnterpriseMode eventType isTableServiceMode settings.allowChat settings.allowPolls settings.allowFileSharing settings.requireApproval settings.rsvpShowCount rsvpPage.enabled rsvpPage.accessMode rsvpPage.hideBranding rsvpPage.issueTicket agenda landingPage participants.username waitlist.username')  // landingPage incl. joinMode
       .lean();
     if (!ev || ev.isTableServiceMode) return res.status(404).json({ error: 'Not found' });
 
@@ -300,7 +300,7 @@ router.get('/public/landing/:key', availabilityLimiter, async (req, res, next) =
         id: ev._id, subdomain: ev.subdomain, title: ev.title,
         description: ev.description || '', date: ev.date, timezone: ev.timezone || 'UTC',
         location: ev.location || '', organizerName: ev.organizerName,
-        coverImage: ev.coverImage || null, themeColor: ev.themeColor || null, tags: ev.tags || [],
+        coverImage: ev.coverImage || null, coverImageMobile: ev.coverImageMobile || null, themeColor: ev.themeColor || null, tags: ev.tags || [],
         maxParticipants: ev.maxParticipants, participantCount: (ev.participants || []).length,
         waitlistCount: (ev.waitlist || []).length,
         status: ev.status,
@@ -1596,7 +1596,7 @@ router.get('/:eventId', verifyEventAccess, async (req, res, next) => {
         isTableServiceMode: !!event.isTableServiceMode,
         eventType: event.eventType || 'standard',
         isClone: !!event.clonedFrom,
-        coverImage: event.coverImage || null, themeColor: event.themeColor || null, tags: event.tags || [],
+        coverImage: event.coverImage || null, coverImageMobile: event.coverImageMobile || null, themeColor: event.themeColor || null, tags: event.tags || [],
         landingPage: event.landingPage || {},
         // Only the two switches the organizer/landing editors read. Never expose the
         // full rsvpPage here (it holds the RSVP password and Gmail tokens).
@@ -2517,7 +2517,7 @@ router.put('/:eventId', verifyOrganizer,
           eventPasswordLocked: true,
         });
       }
-      const { title, description, date, location, settings, maxParticipants, status, coverImage, themeColor, tags } = req.body;
+      const { title, description, date, location, settings, maxParticipants, status, coverImage, coverImageMobile, themeColor, tags } = req.body;
       const event = req.event;
       if (title) event.title = title;
       if (description !== undefined) event.description = description;
@@ -2530,6 +2530,7 @@ router.put('/:eventId', verifyOrganizer,
       if (maxParticipants) event.maxParticipants = maxParticipants;
       if (status && ['active', 'completed', 'cancelled'].includes(status)) event.status = status;
       if (coverImage !== undefined) event.coverImage = coverImage;
+      if (coverImageMobile !== undefined) event.coverImageMobile = coverImageMobile;
       if (themeColor !== undefined) event.themeColor = themeColor;
       if (tags !== undefined) event.tags = Array.isArray(tags) ? tags.slice(0, 5) : [];
       await event.save();
@@ -3952,6 +3953,7 @@ router.post('/:eventId/clone', verifyOrganizer, cloneLimiter, async (req, res, n
           })),
           budget:          source.budget || 0,
           coverImage:      source.coverImage || null,
+          coverImageMobile: source.coverImageMobile || null,
           themeColor:      source.themeColor || null,
           tags:            source.tags || [],
           dataRetentionDays: source.dataRetentionDays,
