@@ -259,6 +259,8 @@ const eventSchema = new mongoose.Schema({
   }],
 
   coverImage: { type: String, default: null },
+  // Optional portrait/square variant used on phones (event page hero). Falls back to coverImage.
+  coverImageMobile: { type: String, default: null },
   themeColor: { type: String, default: null },
   tags:       [{ type: String, trim: true, maxlength: 30 }],
 
