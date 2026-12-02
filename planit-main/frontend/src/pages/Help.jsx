@@ -3713,7 +3713,7 @@ const ARTICLES_RSVP = [
           { title: 'Generated banner', body: 'If you choose "Generate" instead of uploading, PlanIt creates a 1200 × 630 graphic for you. Nothing to upload.' },
           { title: 'Appearance: cover image', body: 'Wide banner, recommended 1600 × 900 px (16:9). Scaled down to fit within 1600 × 900.' },
           { title: 'Appearance: logo', body: 'Square or near-square. Recommended: 500 × 500 px. Scaled down to fit within 500 × 500.' },
-          { title: 'Event cover (Organizer Settings)', body: 'Shown on the Discover page and as a banner in your event. Recommended: 1200 × 400 px (3:1). Maximum 5 MB.' },
+          { title: 'Event cover (Organizer Settings)', body: 'Shown on the Discover page and as a banner in your event. Recommended: 1200 × 400 px (3:1). Maximum 5 MB. Optionally add a separate Mobile Cover (1080 × 1350 px, 4:5) that phones show on the event page instead.' },
           { title: 'Host photo', body: 'Shown as a small circle. Recommended: 400 × 400 px, square, with the face centred.' },
           { title: 'Speaker photo', body: 'Shown as a circle. Recommended: 400 × 400 px, square, with the face centred.' },
           { title: 'Photo gallery', body: 'Grid layout shows square tiles: recommended 1000 × 1000 px. Carousel layout shows 288 × 224 px tiles, cropped to fit: recommended 1000 × 800 px. Photos larger than 2000 × 2000 are scaled down.' },
