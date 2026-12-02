@@ -957,7 +957,7 @@ router.patch('/events/:eventId', verifyAdmin, requirePermission('canEditEvents')
       'title', 'description', 'date', 'location',
       'organizerName', 'organizerEmail', 'maxParticipants',
       'isPasswordProtected', 'isEnterpriseMode', 'subdomain', 'status',
-      'themeColor', 'tags', 'coverImage', 'timezone',
+      'themeColor', 'tags', 'coverImage', 'coverImageMobile', 'timezone',
     ];
     const updates = {};
     for (const field of allowed) {
