@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { matchShareRoute } from './shareMeta.js';
 import { fetchPost, fetchPosts, buildPostPage, buildIndexPage, buildNotFoundPage } from './blogPrerender.js';
 import { fetchJobs, buildCareersIndexPage, buildJobPage } from './careersPrerender.js';
-import { loadHelpIndex, resolveHelp, buildHelpArticlePage, buildHelpIndexPage, buildTroubleshootPage, addHelpToSitemap, WIZARD_SLUG } from './helpPrerender.js';
+import { loadHelpIndex, resolveHelp, buildHelpArticlePage, buildHelpIndexPage, addHelpToSitemap } from './helpPrerender.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -191,13 +191,7 @@ app.get('*', async (req, res, next) => {
     if (helpIndex) {
       const helpPath = req.path.replace(/\/+$/, '') || '/';
       const helpMatch = helpPath.match(/^\/help\/([^/]+)$/i);
-      if (helpMatch && helpMatch[1].toLowerCase() === WIZARD_SLUG) {
-        // /help/troubleshoot is the guided troubleshooter, a real page rather than an article.
-        if (isBotUA || isSearchCrawler) {
-          res.set('Cache-Control', 'public, max-age=300');
-          return res.type('html').send(buildTroubleshootPage({ html, index: helpIndex, injectMeta }));
-        }
-      } else if (helpMatch) {
+      if (helpMatch) {
         const hit = resolveHelp(helpIndex, helpMatch[1]);
         if (!hit) {
           res.set('Cache-Control', 'no-cache');
