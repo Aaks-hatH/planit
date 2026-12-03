@@ -1,4 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { Link as RouterLink, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { buildSlugMaps } from '../utils/helpSlug';
 import { bugReportAPI } from '../services/api';
 import PublicNav from '../components/ui/PublicNav';
 import PublicFooter from '../components/ui/PublicFooter';
@@ -3416,6 +3418,36 @@ const POPULAR = ['gs-create', 'btc-how-to-pay', 'claude-integration', 'err-servi
   ARTICLES.splice(0, ARTICLES.length, ...byId.values());
 }
 
+/* ─── URLS: /help/<article-slug> ────────────────────────────────────────────
+   One slug per article (from its title, see utils/helpSlug.js, the same file the build-time
+   crawler index uses). Old links keep working: /help#<id>, /help#<tag> and /help/<id> all
+   redirect to the slug URL. Lookup order mirrors resolveHelp() in helpPrerender.js. */
+const { idToSlug, slugToId } = buildSlugMaps(ARTICLES);
+const ARTICLE_BY_ID = new Map(ARTICLES.map(a => [a.id, a]));
+
+function resolveArticleKey(rawKey) {
+  let key = String(rawKey || '');
+  try { key = decodeURIComponent(key); } catch { /* keep raw */ }
+  key = key.trim();
+  if (!key) return null;
+  const lower = key.toLowerCase();
+  const bySlug = slugToId.get(lower);
+  if (bySlug) return { article: ARTICLE_BY_ID.get(bySlug), canonical: key === lower };
+  const alias = ARTICLE_BY_ID.get(key) || ARTICLE_BY_ID.get(lower) || ARTICLE_BY_ID.get(`${lower}-integration`)
+    || ARTICLES.find(a => (a.tags || []).includes(lower));
+  return alias ? { article: alias, canonical: false } : null;
+}
+
+const articlePath = (id) => `/help/${idToSlug.get(id) || id}`;
+
+// Article text links to other articles as /help#<id>; turn those into real /help/<slug> URLs.
+function normalizeHelpHref(href) {
+  const m = typeof href === 'string' && href.match(/^\/help#(.+)$/);
+  if (!m) return href;
+  const hit = resolveArticleKey(m[1]);
+  return hit ? articlePath(hit.article.id) : href;
+}
+
 const NEW_IDS = new Set(['ent-walkie', 'ent-seating', 'btc-how-to-pay', 'btc-what-is-bitcoin']);
 
 /* ─── SEARCH ENGINE ─────────────────────────────────────────────────────────
@@ -3607,11 +3639,15 @@ function Highlight({ text, tokens }) {
 /* ─── SUB-COMPONENTS ────────────────────────────────────────────────────────── */
 
 function ResourceLink({ label, href, external = true }) {
+  const cls = 'inline-flex items-center gap-1.5 text-xs font-bold text-neutral-900 underline underline-offset-2 hover:text-neutral-600 transition-colors';
+  if (!external && typeof href === 'string' && href.startsWith('/')) {
+    return <RouterLink to={normalizeHelpHref(href)} className={cls}>{label}</RouterLink>;
+  }
   return (
     <a
       href={href}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-900 underline underline-offset-2 hover:text-neutral-600 transition-colors"
+      className={cls}
     >
       {label}
       {external && <ExternalLink className="w-3 h-3" />}
@@ -3643,19 +3679,17 @@ function StepBlock({ items }) {
 }
 
 function LinksBlock({ items }) {
+  const cls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-bold text-neutral-700 hover:border-neutral-900 hover:text-neutral-900 transition-colors';
   return (
     <div className="flex flex-wrap gap-2 mt-4">
-      {items.map((l, i) => (
-        <a
-          key={i}
-          href={l.href}
-          {...(l.external !== false ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-bold text-neutral-700 hover:border-neutral-900 hover:text-neutral-900 transition-colors"
-        >
+      {items.map((l, i) => (l.external === false && typeof l.href === 'string' && l.href.startsWith('/') ? (
+        <RouterLink key={i} to={normalizeHelpHref(l.href)} className={cls}>{l.label}</RouterLink>
+      ) : (
+        <a key={i} href={l.href} target="_blank" rel="noopener noreferrer" className={cls}>
           {l.label}
-          {l.external !== false && <ExternalLink className="w-3 h-3 opacity-60" />}
+          <ExternalLink className="w-3 h-3 opacity-60" />
         </a>
-      ))}
+      )))}
     </div>
   );
 }
@@ -3801,7 +3835,7 @@ function ReadingProgress() {
 function CopyLinkButton({ id }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
-    const url = `${window.location.origin}/help#${id}`;
+    const url = `${window.location.origin}${articlePath(id)}`;
     try {
       await navigator.clipboard.writeText(url);
       setDone(true);
@@ -4071,29 +4105,32 @@ export default function Help() {
   const [reportOpen, setReportOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
-  const [activeArticle, setActiveArticle] = useState(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [recent, setRecent] = useState(loadRecent);
   const searchRef = useRef(null);
   const articleRef = useRef(null);
 
-  // Open an article from the URL hash (e.g. /help#claude) and keep in sync with back/forward
+  // The open article comes from the URL (/help/<slug>), so back/forward, refresh and shared links all work.
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const resolved = useMemo(() => (slug ? resolveArticleKey(slug) : null), [slug]);
+  const activeArticle = resolved ? resolved.article.id : null;
+  const articleNotFound = Boolean(slug) && !resolved;
+
+  // Old links: /help/<article-id> and similar aliases redirect to the slug URL.
   useEffect(() => {
-    const openFromHash = () => {
-      let hash = window.location.hash.replace('#', '');
-      try { hash = decodeURIComponent(hash); } catch { /* keep raw */ }
-      if (!hash) { setActiveArticle(null); return; }
-      const article = ARTICLES.find(a => a.id === hash || a.id === `${hash}-integration` || a.tags.includes(hash));
-      if (article) setActiveArticle(article.id);
-    };
-    openFromHash();
-    window.addEventListener('hashchange', openFromHash);
-    window.addEventListener('popstate', openFromHash);
-    return () => {
-      window.removeEventListener('hashchange', openFromHash);
-      window.removeEventListener('popstate', openFromHash);
-    };
-  }, []);
+    if (resolved && !resolved.canonical) {
+      navigate(`${articlePath(resolved.article.id)}${location.search}`, { replace: true });
+    }
+  }, [resolved, navigate, location.search]);
+
+  // Old links: /help#<id> (or #claude etc.) redirect to /help/<slug>. Plain #anchors that match nothing are left alone.
+  useEffect(() => {
+    if (slug || !location.hash) return;
+    const hit = resolveArticleKey(location.hash.replace(/^#/, ''));
+    if (hit) navigate(`${articlePath(hit.article.id)}${location.search}`, { replace: true });
+  }, [slug, location.hash, location.search, navigate]);
 
   // "/" or Ctrl/Cmd+K focuses search
   useEffect(() => {
@@ -4151,14 +4188,12 @@ export default function Help() {
 
   function openArticle(id) {
     rememberSearch();
-    setActiveArticle(id);
-    try { if (window.location.hash !== `#${id}`) window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#${id}`); } catch { /* ignore */ }
+    navigate(articlePath(id));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function closeArticle() {
-    setActiveArticle(null);
-    try { if (window.location.hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`); } catch { /* ignore */ }
+    navigate('/help');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -4329,6 +4364,11 @@ export default function Help() {
         ) : (
           /* ── Home view ── */
           <>
+            {articleNotFound && (
+              <div role="alert" className="mb-8 max-w-xl mx-auto p-4 rounded-2xl border border-amber-200 bg-amber-50 text-sm text-amber-800 text-center">
+                We couldn’t find that help article. It may have been renamed. Try searching below.
+              </div>
+            )}
             {/* Hero + search */}
             <div className="text-center mb-10">
               <p className="eyebrow mb-5">Help Center</p>
