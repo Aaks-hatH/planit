@@ -500,6 +500,7 @@ const PATTERN_TITLES = [
   [/^\/badge\//,                             'Your Event Entry Badge · PlanIt'],
   [/^\/card\//,                              'Your Invitation Card · PlanIt'],
   [/^\/blog\//,                              null],
+  [/^\/help\//,                              null],   // Help.jsx sets the article's own title
   [/^\/careers\//,                           null],   // Careers.jsx sets the role's own title
 ];
 
@@ -652,7 +653,7 @@ function App() {
         <Route path="/discover"        element={<Discover />} />
         <Route path="/discover/:key"   element={<EventLanding />} />
         <Route path="/mcp-docs"        element={<McpDocs  />} />     
-        <Route path="/help"            element={<Help />} />
+        <Route path="/help/:slug?"     element={<Help />} />
         <Route path="/blog"            element={<Blog />} />
         <Route path="/blog/:slug"      element={<Blog />} />
         <Route path="/license"         element={<License />} />
