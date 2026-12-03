@@ -40,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { matchShareRoute } from './shareMeta.js';
 import { fetchPost, fetchPosts, buildPostPage, buildIndexPage, buildNotFoundPage } from './blogPrerender.js';
 import { fetchJobs, buildCareersIndexPage, buildJobPage } from './careersPrerender.js';
+import { loadHelpIndex, resolveHelp, buildHelpArticlePage, buildHelpIndexPage, buildTroubleshootPage, addHelpToSitemap, WIZARD_SLUG } from './helpPrerender.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -152,14 +153,17 @@ app.get('/sitemap.xml', async (req, res) => {
       headers: { 'User-Agent': 'PlanIt-Sitemap/1.0 (+https://planitapp.onrender.com)' },
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const xml = await r.text();
+    const xml = addHelpToSitemap(await r.text(), loadHelpIndex(DIST_DIR)); // + every /help/<slug> article
     if (!xml.includes('<urlset')) throw new Error('response was not a sitemap');
     sitemapCache = { xml, expiresAt: Date.now() + 60 * 60 * 1000 };
     res.set('Cache-Control', 'public, max-age=3600');
     return res.type('application/xml').send(xml);
   } catch (err) {
     console.warn('[sitemap] live sitemap failed, serving static fallback:', err.message);
-    return res.sendFile(path.join(DIST_DIR, 'sitemap.xml'), (e) => { if (e) res.status(502).send('Sitemap unavailable'); });
+    try {
+      const fallback = addHelpToSitemap(fs.readFileSync(path.join(DIST_DIR, 'sitemap.xml'), 'utf8'), loadHelpIndex(DIST_DIR));
+      return res.type('application/xml').send(fallback);
+    } catch { return res.status(502).send('Sitemap unavailable'); }
   }
 });
 
@@ -178,6 +182,40 @@ app.get('*', async (req, res, next) => {
     const ua = req.headers['user-agent'] || '';
     const isBotUA = BOT_UA_RE.test(ua);
     const isSearchCrawler = SEARCH_CRAWLER_RE.test(ua);
+
+    // ── Help center: every article has its own page, /help/<slug> ──
+    // Everyone: ids and old aliases 301 to the slug URL, and an unknown article is a real 404 (the app
+    // shell still loads and shows its friendly "article not found" message). Crawlers: the article is
+    // pre-rendered into the HTML. Visitors otherwise fall through to the normal app shell below.
+    const helpIndex = loadHelpIndex(DIST_DIR);
+    if (helpIndex) {
+      const helpPath = req.path.replace(/\/+$/, '') || '/';
+      const helpMatch = helpPath.match(/^\/help\/([^/]+)$/i);
+      if (helpMatch && helpMatch[1].toLowerCase() === WIZARD_SLUG) {
+        // /help/troubleshoot is the guided troubleshooter, a real page rather than an article.
+        if (isBotUA || isSearchCrawler) {
+          res.set('Cache-Control', 'public, max-age=300');
+          return res.type('html').send(buildTroubleshootPage({ html, index: helpIndex, injectMeta }));
+        }
+      } else if (helpMatch) {
+        const hit = resolveHelp(helpIndex, helpMatch[1]);
+        if (!hit) {
+          res.set('Cache-Control', 'no-cache');
+          return res.status(404).type('html').send(buildNotFoundPage({ html }));
+        }
+        if (!hit.canonical) {
+          const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+          return res.redirect(301, `/help/${hit.article.slug}${qs}`);
+        }
+        if (isBotUA || isSearchCrawler) {
+          res.set('Cache-Control', 'public, max-age=300');
+          return res.type('html').send(buildHelpArticlePage({ html, article: hit.article, index: helpIndex, injectMeta }));
+        }
+      } else if (helpPath === '/help' && (isBotUA || isSearchCrawler)) {
+        res.set('Cache-Control', 'public, max-age=300');
+        return res.type('html').send(buildHelpIndexPage({ html, index: helpIndex, injectMeta }));
+      }
+    }
 
     // ── Blog pre-rendering for crawlers (Google, Bing, AI bots, link-preview bots) ──
     // Visitors skip this entirely and get the normal SPA shell below.
