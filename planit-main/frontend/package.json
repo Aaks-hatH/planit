@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node script/buildHelpIndex.mjs",
     "preview": "vite preview",
     "start": "node server.js",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --quiet"
