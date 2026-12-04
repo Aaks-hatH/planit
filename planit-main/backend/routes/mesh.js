@@ -5,6 +5,7 @@ const express    = require('express');
 const mongoose   = require('mongoose');
 const router     = express.Router();
 const { meshAuth } = require('../middleware/mesh');
+const { embedVisitorGuard, embedAbuseReport } = require('../middleware/meshVisitor');
 
 // Process start time — used to calculate uptime and detect cold starts
 const PROCESS_START = Date.now();
@@ -84,5 +85,21 @@ router.get('/logs', meshAuth(process.env.BACKEND_LABEL || 'Backend'), (req, res)
     ts:       new Date().toISOString(),
   });
 });
+
+// ─── Website-embed status, called by the frontend server on behalf of a visitor ──
+// /api/mesh is exempt from trafficGuard (so the frontend server's own IP can never be
+// banned or tarpitted for relaying embed traffic) and from the global API limiter.
+// The protection is re-applied to the VISITOR'S IP, which the frontend signs into
+// X-Mesh-Client-IP / X-Mesh-Client-IP-Sig: per-visitor rate limit, warn → ban record
+// (Redis + AbuseIPDB report + tarpit level), exactly as for direct traffic.
+router.get('/embed/status/:key',
+  meshAuth(process.env.BACKEND_LABEL || 'Backend'),
+  embedVisitorGuard,
+  (req, res, next) => require('./embed').embedStatusHandler(req, res, next));
+
+// The frontend server rate-limits visitors itself (most hits are served from its cache and never
+// reach this backend). When one trips that limit it reports it here so the abuse record,
+// tarpit and ban list stay in one place.
+router.post('/embed/abuse', meshAuth(process.env.BACKEND_LABEL || 'Backend'), require('express').json({ limit: '2kb' }), embedAbuseReport);
 
 module.exports = router;
