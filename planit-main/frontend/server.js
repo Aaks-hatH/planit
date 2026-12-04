@@ -214,6 +214,7 @@ async function getEmbedStatus(slug, origin = '') {
       embedCache.set(key, { value, expiresAt: Date.now() + EMBED_TTL_MS });
       return value;
     } catch (err) {
+      console.warn(`[embed] status lookup failed for "${slug}" via ${API_BASE}: ${err && err.message}`);
       // Backend down or waking up: keep serving the last good answer rather than flipping every embed to "blocked".
       if (hit) { embedCache.set(key, { value: hit.value, expiresAt: Date.now() + EMBED_FAIL_MS }); return hit.value; }
       embedCache.set(key, { value: null, expiresAt: Date.now() + EMBED_FAIL_MS });
