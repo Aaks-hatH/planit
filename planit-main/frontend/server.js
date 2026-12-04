@@ -204,7 +204,7 @@ async function getEmbedStatus(slug, origin = '') {
       const qs = origin ? `?origin=${encodeURIComponent(origin)}` : '';
       const r = await fetch(`${API_BASE}/embed/status/${encodeURIComponent(slug)}${qs}`, {
         headers: { 'User-Agent': 'PlanIt-Embed/1.0 (+https://planitapp.onrender.com)', Accept: 'application/json' },
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(15000),
       });
       let value;
       if (r.status === 404) value = { notFound: true };
