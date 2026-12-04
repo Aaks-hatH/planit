@@ -36,6 +36,7 @@
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { matchShareRoute } from './shareMeta.js';
 import { fetchPost, fetchPosts, buildPostPage, buildIndexPage, buildNotFoundPage } from './blogPrerender.js';
@@ -193,7 +194,84 @@ const EMBED_FAIL_MS   = 10 * 1000;
 const embedCache      = new Map();   // "slug|origin" → { value, expiresAt }
 const embedInflight   = new Map();
 
-async function getEmbedStatus(slug, origin = '') {
+// ── Mesh signing ─────────────────────────────────────────────────────────────
+// The lookup goes to the backend's mesh route (/api/mesh/embed/status), which is exempt from the
+// backend's IP ban / tarpit / global limiter — so this server's single IP can't be banned for relaying
+// every embed on the internet. The visitor's IP is signed into X-Mesh-Client-IP[-Sig] and the backend
+// re-applies rate limiting + warn/ban records to THAT IP. Needs MESH_SECRET (same value as backend).
+const MESH_SECRET = process.env.MESH_SECRET || '';
+const MESH_CALLER = 'frontend-embed';
+if (!MESH_SECRET) {
+  console.warn('[embed] WARNING: MESH_SECRET is not set on the frontend service — embed lookups fall back to the public ' +
+    '/api/embed/status endpoint (shared-IP rate limit / ban applies, expect 502s under load).');
+}
+const hmac = (payload) => crypto.createHmac('sha256', MESH_SECRET).update(payload).digest('hex');
+
+function meshHeaders(visitorIp) {
+  const ts = Date.now().toString();
+  const h = {
+    'X-Mesh-Token':   `${ts}:${MESH_CALLER}:${hmac(`${ts}:${MESH_CALLER}`)}`,
+    'X-Mesh-Caller':  MESH_CALLER,
+    'X-Mesh-Version': '1',
+  };
+  if (visitorIp) {
+    h['X-Mesh-Client-IP']     = visitorIp;
+    h['X-Mesh-Client-IP-Sig'] = `${ts}:${hmac(`${ts}:${visitorIp}`)}`;
+  }
+  return h;
+}
+
+// Visitor IP: this service sits directly behind Render's Cloudflare edge.
+function visitorIpOf(req) {
+  const ip = req.headers['cf-connecting-ip']
+    || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
+    || req.socket?.remoteAddress || '';
+  return String(ip).replace(/^::ffff:/, '').slice(0, 64);
+}
+
+// ── Per-visitor limiter for /embed/status (in front of the cache, which hides repeat hits from the backend)
+const EMBED_RL_MAX = parseInt(process.env.EMBED_VISITOR_LIMIT || '60', 10);
+const EMBED_RL_WIN = 60 * 1000;
+const embedRl = new Map();   // ip → { count, resetAt }
+setInterval(() => { const n = Date.now(); for (const [k, v] of embedRl) if (v.resetAt < n) embedRl.delete(k); }, 60_000).unref?.();
+
+function embedRateCheck(ip) {
+  const now = Date.now();
+  let e = embedRl.get(ip);
+  if (!e || e.resetAt < now) { e = { count: 0, resetAt: now + EMBED_RL_WIN }; embedRl.set(ip, e); }
+  e.count++;
+  return { limited: e.count > EMBED_RL_MAX, first: e.count === EMBED_RL_MAX + 1, retryAfter: Math.ceil((e.resetAt - now) / 1000) };
+}
+
+// Tell the backend so the abuse record / tarpit / ban list stay in one place. Fire-and-forget.
+function reportEmbedAbuse(ip, reason) {
+  if (!MESH_SECRET || !ip) return;
+  fetch(`${API_BASE}/mesh/embed/abuse`, {
+    method: 'POST',
+    headers: { ...meshHeaders(ip), 'Content-Type': 'application/json', 'User-Agent': 'PlanIt-Embed/1.0' },
+    body: JSON.stringify({ reason }),
+    signal: AbortSignal.timeout(8000),
+  }).then((r) => { if (!r.ok) console.warn(`[embed] abuse report for ${ip} → HTTP ${r.status}`); })
+    .catch((e) => console.warn(`[embed] abuse report for ${ip} failed: ${e.message}`));
+}
+
+async function fetchStatusFromBackend(slug, origin, ip) {
+  const qs = origin ? `?origin=${encodeURIComponent(origin)}` : '';
+  const enc = encodeURIComponent(slug);
+  const base = { 'User-Agent': 'PlanIt-Embed/1.0 (+https://planitapp.onrender.com)', Accept: 'application/json' };
+  const attempt = (url, headers) => fetch(url, { headers: { ...base, ...headers }, signal: AbortSignal.timeout(15000) });
+
+  if (MESH_SECRET) {
+    const r = await attempt(`${API_BASE}/mesh/embed/status/${enc}${qs}`, meshHeaders(ip));
+    // 401 = secret mismatch, 403 = caller not allowed, 404 with no JSON = backend not deployed with the mesh route yet.
+    if (r.status !== 401 && r.status !== 403 && !(r.status === 404 && !(r.headers.get('content-type') || '').includes('json'))) return r;
+    console.warn(`[embed] mesh lookup for "${slug}" got HTTP ${r.status} (${(await r.text().catch(() => '')).slice(0, 160)}) — ` +
+      'check MESH_SECRET matches on frontend + backend and the backend is deployed with /api/mesh/embed/status; falling back to public endpoint');
+  }
+  return attempt(`${API_BASE}/embed/status/${enc}${qs}`, {});
+}
+
+async function getEmbedStatus(slug, origin = '', ip = '') {
   const key = `${slug.toLowerCase()}|${origin}`;
   const hit = embedCache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.value;
@@ -201,20 +279,16 @@ async function getEmbedStatus(slug, origin = '') {
 
   const job = (async () => {
     try {
-      const qs = origin ? `?origin=${encodeURIComponent(origin)}` : '';
-      const r = await fetch(`${API_BASE}/embed/status/${encodeURIComponent(slug)}${qs}`, {
-        headers: { 'User-Agent': 'PlanIt-Embed/1.0 (+https://planitapp.onrender.com)', Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000),
-      });
+      const r = await fetchStatusFromBackend(slug, origin, ip);
       let value;
       if (r.status === 404) value = { notFound: true };
-      else if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      else if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text().catch(() => '')).slice(0, 160)}`);
       else value = await r.json();
       if (embedCache.size > 2000) embedCache.clear();
       embedCache.set(key, { value, expiresAt: Date.now() + EMBED_TTL_MS });
       return value;
     } catch (err) {
-      console.warn(`[embed] status lookup failed for "${slug}" via ${API_BASE}: ${err && err.message}`);
+      console.warn(`[embed] status lookup failed for "${slug}" via ${API_BASE} (${MESH_SECRET ? 'mesh' : 'public'}): ${err && err.message}${err?.cause ? ` [${err.cause.code || err.cause.message}]` : ''}`);
       // Backend down or waking up: keep serving the last good answer rather than flipping every embed to "blocked".
       if (hit) { embedCache.set(key, { value: hit.value, expiresAt: Date.now() + EMBED_FAIL_MS }); return hit.value; }
       embedCache.set(key, { value: null, expiresAt: Date.now() + EMBED_FAIL_MS });
@@ -229,9 +303,16 @@ app.get('/embed/status/:slug', async (req, res) => {
   const slug = String(req.params.slug || '');
   res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=15', 'X-Robots-Tag': 'noindex' });
   if (!EMBED_SLUG_RE.test(slug)) return res.status(404).json({ notFound: true });
+  const ip = visitorIpOf(req);
+  const rl = embedRateCheck(ip);
+  if (rl.limited) {
+    if (rl.first) { console.warn(`[embed] RATE-LIMIT ${ip} exceeded ${EMBED_RL_MAX}/min on /embed/status`); reportEmbedAbuse(ip, `embed status flood (${EMBED_RL_MAX}/min at frontend)`); }
+    res.set({ 'Retry-After': String(rl.retryAfter), 'Cache-Control': 'no-store' });
+    return res.status(429).json({ error: 'rate_limited' });
+  }
   const origin = typeof req.query.origin === 'string' ? req.query.origin.slice(0, 200) : '';
-  const status = await getEmbedStatus(slug, origin);
-  if (!status) return res.status(502).json({ error: 'unavailable' });
+  const status = await getEmbedStatus(slug, origin, ip);
+  if (!status) { res.set('Cache-Control', 'no-store'); return res.status(502).json({ error: 'unavailable' }); }
   if (status.notFound) return res.status(404).json({ notFound: true });
   return res.json(status);
 });
@@ -249,7 +330,7 @@ app.use(async (req, res, next) => {
       let ancestors = ["'self'"];                       // fail closed: unknown event / backend unreachable
       if (isDiscover) ancestors = ['*'];
       else if (EMBED_SLUG_RE.test(decodeURIComponent(m[2]))) {
-        const status = await getEmbedStatus(decodeURIComponent(m[2]));
+        const status = await getEmbedStatus(decodeURIComponent(m[2]), '', visitorIpOf(req));
         const list = Array.isArray(status?.frameAncestors) ? status.frameAncestors.filter((x) => EMBED_SOURCE_RE.test(x)) : [];
         if (list.length) ancestors = list;
       }
