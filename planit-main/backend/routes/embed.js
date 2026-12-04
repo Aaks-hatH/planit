@@ -66,7 +66,7 @@ async function isBanned(slug) {
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/embed/status/:key[?origin=https://their-site.com]
 // ─────────────────────────────────────────────────────────────────────────────
-router.get('/status/:key', availabilityLimiter, async (req, res, next) => {
+async function embedStatusHandler(req, res, next) {
   try {
     const key = String(req.params.key || '');
     if (!KEY_RE.test(key)) return res.status(404).json({ error: 'Not found' });
@@ -137,7 +137,10 @@ router.get('/status/:key', availabilityLimiter, async (req, res, next) => {
       ctaLabel:   ev.landingPage?.ctaLabel || '',
     });
   } catch (err) { next(err); }
-});
+}
+router.get('/status/:key', availabilityLimiter, embedStatusHandler);
+// Reused by the mesh-signed route (routes/mesh.js → GET /api/mesh/embed/status/:key).
+router.embedStatusHandler = embedStatusHandler;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/embed/events?events=slug-a,slug-b&tag=music&limit=6&origin=https://their-site.com
