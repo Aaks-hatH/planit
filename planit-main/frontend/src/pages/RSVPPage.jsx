@@ -19,6 +19,7 @@ import { useParams } from 'react-router-dom';
 import { AlertTriangle, X, Lock } from 'lucide-react';
 import toast from '../utils/toast';
 import { rsvpAPI } from '../services/api';
+import { reportRsvp } from '../utils/embed';
 import RSVPPageRenderer from '../components/RSVPPageRenderer';
 import { FONTS, getBgStyle } from '../components/rsvpBlocks/theme';
 import { SkeletonHeroPage } from '../components/ui/Feedback';
@@ -203,7 +204,7 @@ document.title = pageData.rsvpPage?.hideBranding ? pageData.title : `${pageData.
         backgroundStyle={bgStyleKey}
         fontStyle={fontStyle}
         coverUrlsById={coverUrlsById}
-        onSubmitted={(result) => { toast.dismiss(); setSubmitResult(result); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+        onSubmitted={(result) => { toast.dismiss(); reportRsvp(slug, result); setSubmitResult(result); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
       />
     </>
   );

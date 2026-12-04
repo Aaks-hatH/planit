@@ -139,6 +139,12 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true
       },
+      // Embed status JSON (served by frontend/server.js in production, proxied to the API in dev)
+      '/embed/status': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/embed\/status/, '/api/embed/status'),
+      },
       '/uploads': {
         target: 'http://localhost:5000',
         changeOrigin: true

@@ -282,6 +282,17 @@ const eventSchema = new mongoose.Schema({
     links:      [{ _id: false, label: { type: String, maxlength: 40 }, url: { type: String, maxlength: 300 } }],
   },
 
+  // Website embeds (RSVP button, join button, event card, listing widget).
+  // See utils/embed.js and routes/embed.js. Read with `embed?.enabled !== false`
+  // because lean() queries skip schema defaults and older events have no `embed`.
+  embed: {
+    // Master switch. false → every /embed/* page for this event refuses to be framed.
+    enabled:        { type: Boolean, default: true },
+    // Sites allowed to frame this event's embeds. Empty = any site.
+    // Entries are normalised origins: "https://example.com" or "https://*.example.com".
+    allowedOrigins: [{ type: String, maxlength: 200 }],
+  },
+
   status: {
     type: String,
     enum: ['draft', 'active', 'completed', 'cancelled'],

@@ -672,6 +672,16 @@ export const discoverAPI = {
   }),
 };
 
+// ─── Embed API (website embeds — see utils/embed.js and docs/embedding.html) ─
+export const embedAPI = {
+  // Public
+  getStatus:      (slug)         => api.get(`/embed/status/${encodeURIComponent(slug)}`),
+  getEvents:      (params)       => api.get('/embed/events', { params }),
+  // Organizer
+  getSettings:    (eventId)      => api.get(`/embed/${eventId}/settings`),
+  updateSettings: (eventId, data) => api.patch(`/embed/${eventId}/settings`, data),
+};
+
 // ─── RSVP API ─────────────────────────────────────────────────────────────────
 export const rsvpAPI = {
   // Public

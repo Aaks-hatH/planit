@@ -167,10 +167,117 @@ app.get('/sitemap.xml', async (req, res) => {
   }
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Website embeds  (docs/embedding.html · public/embed.js · src/utils/embed.js)
+//
+// Three jobs, all here because this is the only layer that sees every document request:
+//
+//  1. GET /embed/status/:slug — a CORS-open copy of the backend's /api/embed/status/:slug. The
+//     loader on a customer's site calls THIS (same origin as embed.js) instead of the API, so the
+//     API's own CORS allow-list stays closed to the world and the loader never needs the API URL.
+//
+//  2. Content-Security-Policy `frame-ancestors` for /embed/{rsvp,event}/:slug, built from the event's
+//     own settings (embedding on/off, allowed sites). The browser enforces it; a site that isn't
+//     allowed gets an empty frame, whatever HTML it writes. /embed/discover is public data → any site.
+//
+//  3. Every OTHER page is now `frame-ancestors 'self'`. Without this, someone could frame /rsvp/:slug or
+//     /e/:slug directly and sidestep the embed pages (and an event's allowed-sites list) entirely.
+//
+// Backend calls are cached and coalesced: the backend's traffic guard treats many identical requests
+// from one IP as abuse, and this server is that one IP for every embed on the internet.
+// ─────────────────────────────────────────────────────────────────────────────
+const EMBED_SLUG_RE   = /^[A-Za-z0-9_-]{2,100}$/;
+const EMBED_SOURCE_RE = /^(\*|'self'|'none'|https?:\/\/(\*\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?)$/;
+const EMBED_TTL_MS    = 30 * 1000;
+const EMBED_FAIL_MS   = 10 * 1000;
+const embedCache      = new Map();   // "slug|origin" → { value, expiresAt }
+const embedInflight   = new Map();
+
+async function getEmbedStatus(slug, origin = '') {
+  const key = `${slug.toLowerCase()}|${origin}`;
+  const hit = embedCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return hit.value;
+  if (embedInflight.has(key)) return embedInflight.get(key);
+
+  const job = (async () => {
+    try {
+      const qs = origin ? `?origin=${encodeURIComponent(origin)}` : '';
+      const r = await fetch(`${API_BASE}/embed/status/${encodeURIComponent(slug)}${qs}`, {
+        headers: { 'User-Agent': 'PlanIt-Embed/1.0 (+https://planitapp.onrender.com)', Accept: 'application/json' },
+        signal: AbortSignal.timeout(4000),
+      });
+      let value;
+      if (r.status === 404) value = { notFound: true };
+      else if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      else value = await r.json();
+      if (embedCache.size > 2000) embedCache.clear();
+      embedCache.set(key, { value, expiresAt: Date.now() + EMBED_TTL_MS });
+      return value;
+    } catch (err) {
+      // Backend down or waking up: keep serving the last good answer rather than flipping every embed to "blocked".
+      if (hit) { embedCache.set(key, { value: hit.value, expiresAt: Date.now() + EMBED_FAIL_MS }); return hit.value; }
+      embedCache.set(key, { value: null, expiresAt: Date.now() + EMBED_FAIL_MS });
+      return null;
+    } finally { embedInflight.delete(key); }
+  })();
+  embedInflight.set(key, job);
+  return job;
+}
+
+app.get('/embed/status/:slug', async (req, res) => {
+  const slug = String(req.params.slug || '');
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=15', 'X-Robots-Tag': 'noindex' });
+  if (!EMBED_SLUG_RE.test(slug)) return res.status(404).json({ notFound: true });
+  const origin = typeof req.query.origin === 'string' ? req.query.origin.slice(0, 200) : '';
+  const status = await getEmbedStatus(slug, origin);
+  if (!status) return res.status(502).json({ error: 'unavailable' });
+  if (status.notFound) return res.status(404).json({ notFound: true });
+  return res.json(status);
+});
+
+app.use(async (req, res, next) => {
+  try {
+    // Documents only — scripts, styles and images carry no framing policy.
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (/\.[a-z0-9]{2,5}$/i.test(req.path) || req.path.startsWith('/assets/')) return next();
+
+    const m = req.path.match(/^\/embed\/(rsvp|event)\/([^/]+)\/?$/);
+    const isDiscover = /^\/embed\/discover\/?$/.test(req.path);
+
+    if (m || isDiscover) {
+      let ancestors = ["'self'"];                       // fail closed: unknown event / backend unreachable
+      if (isDiscover) ancestors = ['*'];
+      else if (EMBED_SLUG_RE.test(decodeURIComponent(m[2]))) {
+        const status = await getEmbedStatus(decodeURIComponent(m[2]));
+        const list = Array.isArray(status?.frameAncestors) ? status.frameAncestors.filter((x) => EMBED_SOURCE_RE.test(x)) : [];
+        if (list.length) ancestors = list;
+      }
+      res.set('Content-Security-Policy', `frame-ancestors ${ancestors.join(' ')}`);
+      res.set('X-Robots-Tag', 'noindex');
+      res.set('Cache-Control', 'no-cache');
+      return next();
+    }
+
+    res.set('Content-Security-Policy', "frame-ancestors 'self'");
+    res.set('X-Frame-Options', 'SAMEORIGIN');
+    next();
+  } catch (err) { next(err); }
+});
+
 // Hashed JS/CSS/image assets under dist/assets, etc. — served as-is, long
 // cache, exactly like a static site would (Vite fingerprints these
 // filenames, so caching them aggressively is always safe).
-app.use(express.static(DIST_DIR, { index: false }));
+app.use(express.static(DIST_DIR, {
+  index: false,
+  setHeaders(res, filePath) {
+    // The embed loader is a plain <script src> on other people's sites: let it be fetched cross-origin
+    // (crossorigin / SRI setups) and cached for an hour so fixes reach every site within the hour.
+    if (filePath.endsWith(`${path.sep}embed.js`)) {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    }
+  },
+}));
 
 // Everything else falls through to the SPA shell — this is the same
 // "rewrite everything to index.html" behavior a static site's rewrite rule

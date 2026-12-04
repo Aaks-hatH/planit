@@ -65,6 +65,7 @@ const seatingRoutes       = require('./routes/seating');
 const whiteLabelRoutes    = require('./routes/whitelabel');
 const { router: wlPortalRoutes } = require('./routes/wl-portal');
 const platformAnalyticsRoutes  = require('./routes/platform-analytics');
+const embedRoutes              = require('./routes/embed');
 
 // ── Cat-4: New routes ─────────────────────────────────────────────────────────
 const honeypotRoutes = require('./routes/honeypot');
@@ -442,6 +443,7 @@ app.head('/', (req, res) => {
 // ─── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/events',      eventRoutes);
 app.use('/api/rsvp',        rsvpRoutes);
+app.use('/api/embed',       embedRoutes);   // website embeds: status, listing, organizer settings
 app.use('/api/chat',        chatRoutes);
 app.use('/api/polls',       pollRoutes);
 app.use('/api/files',       fileRoutes);

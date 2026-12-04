@@ -10,8 +10,11 @@ import ErrorBoundary from './components/ErrorBoundary'
 import { showError } from './utils/toast'
 import { explainError } from './utils/friendlyError'
 
-captureInstallPrompt()   // catch beforeinstallprompt before any component mounts
-initAppUpdate()          // service worker + "New version available" toast
+// Embedded widgets live inside someone else's page: no install prompt, no service worker, no update toast.
+if (!/^\/embed\//.test(window.location.pathname)) {
+  captureInstallPrompt()   // catch beforeinstallprompt before any component mounts
+  initAppUpdate()          // service worker + "New version available" toast
+}
 
 // Failures nobody caught (a forgotten .catch, a stale lazy chunk) used to vanish silently.
 // Show one explained toast for them — throttled so a failing background poll can't spam.

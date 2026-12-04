@@ -217,7 +217,7 @@ export default function RsvpFormBlock({ pageData, slug, unlockedPw, accent, font
       });
       trackGAEvent('rsvp_submitted');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      onSubmitted?.({ ...res.data, guestName: `${firstName} ${lastName}`.trim() });
+      onSubmitted?.({ ...res.data, response, guestName: `${firstName} ${lastName}`.trim() });
     } catch (err) {
       const data = err.response?.data || {};
       if (data.requiresVerification || data.code === 'VERIFICATION_REQUIRED' || data.code === 'INVALID_VERIFICATION') {

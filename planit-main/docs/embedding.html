@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Embedding — PlanIt Docs</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script>window.CURRENT_PAGE = 'embedding';</script>
+</head>
+<body>
+  <div class="sidebar-overlay"></div>
+  <div class="layout">
+        <aside class="sidebar">
+      <div class="sidebar-logo"><a href="index.html"><img class="logo-mark" src="planit-icon.svg" alt="PlanIt"><div><div class="logo-text">PLANIT</div><div class="logo-sub">Docs</div></div></a></div>
+      <div class="sidebar-search"><div class="sidebar-search-wrap"><svg class="sidebar-search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg><input class="sidebar-search-input" type="text" placeholder="Search docs..." autocomplete="off" /><span class="search-kbd">/</span></div></div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-status"><div class="status-dot"></div>All systems operational</div>
+      <div class="sidebar-footer"><a href="https://planitapp.onrender.com" class="sidebar-footer-link" target="_blank"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3H4a1 1 0 00-1 1v8a1 1 0 001 1h8a1 1 0 001-1v-4"/><path d="M11 2h3v3M14 2l-6 6"/></svg>Open PlanIt App</a></div>
+    </aside>
+    <div class="main">
+            <div class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" aria-label="Toggle menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="2" y1="5" x2="16" y2="5"/><line x1="2" y1="9" x2="16" y2="9"/><line x1="2" y1="13" x2="16" y2="13"/></svg></button>
+          <div class="topbar-breadcrumb">Docs <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 2l4 4-4 4"/></svg> <span>Embedding</span></div>
+        </div>
+        <div class="topbar-right"><a href="https://planitapp.onrender.com" class="topbar-btn" target="_blank">Open App →</a></div>
+      </div>
+      <div class="inner-layout">
+        <div class="content">
+
+        <div class="page-header">
+          <div class="page-tag">Embedding</div>
+          <h1 class="page-title">Embed RSVP, Join and event details on your website</h1>
+          <p class="page-desc">Add an RSVP button, an Event Space join button, an inline RSVP form, a full event card or an events listing to any site with one snippet.</p>
+        </div>
+
+        <div class="toc">
+          <div class="toc-title">On this page</div>
+          <a href="#quick">Quick start</a>
+          <a href="#widgets">Widgets</a>
+          <a href="#attributes">Attributes</a>
+          <a href="#api">JavaScript API &amp; events</a>
+          <a href="#iframe">Plain iframe URLs</a>
+          <a href="#protocol">postMessage protocol</a>
+          <a href="#security">Security model</a>
+        </div>
+
+        <h2 id="quick">Quick start</h2>
+        <p>In the app open <strong>Settings → Embed on your website</strong> (or the <strong>Embed</strong> tab of an RSVP event), pick a widget, tweak it with the live preview and copy the snippet. A snippet is a placeholder element plus one script tag:</p>
+        <pre><code>&lt;div data-planit="rsvp" data-event="summer-gala-a3f2"&gt;&lt;/div&gt;
+&lt;script async src="https://planitapp.onrender.com/embed.js"&gt;&lt;/script&gt;</code></pre>
+        <p>The script can be included once; it finds every <code>data-planit</code> element, including ones added later by your site's JavaScript.</p>
+
+        <h2 id="widgets">Widgets</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th><code>data-planit</code></th><th>What it shows</th><th>How it's built</th></tr></thead>
+          <tbody>
+            <tr><td><code>rsvp</code></td><td>RSVP button. Label follows live state: RSVP, Join waitlist, Event full, RSVPs closed.</td><td>Button; opens the RSVP page in a pop-up (<code>data-mode="modal"</code>) or a new tab.</td></tr>
+            <tr><td><code>rsvp</code> + <code>data-view="form"</code></td><td>The RSVP form inline on the page.</td><td>Auto-height iframe.</td></tr>
+            <tr><td><code>join</code></td><td>Button that takes guests into the Event Space.</td><td>Button; opens a new tab or small pop-up window.</td></tr>
+            <tr><td><code>event</code></td><td>Event card: cover, date, place, spots left, description, highlights, agenda, FAQs, host, links and a button.</td><td>Auto-height iframe.</td></tr>
+            <tr><td><code>discover</code></td><td>Discover-style listing of public events: all of them, one tag, or a hand-picked list.</td><td>Auto-height iframe.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Your own button: put <code>data-planit-open="rsvp"</code> (or <code>"join"</code>) and <code>data-event="slug"</code> on any element and it opens the same pop-up.</p>
+
+        <h2 id="attributes">Attributes</h2>
+        <p><strong>Buttons</strong>: <code>data-label</code>, <code>data-style</code> (solid | outline | link), <code>data-size</code> (sm | md | lg), <code>data-accent</code> (hex), <code>data-radius</code> (0-32), <code>data-mode</code> (rsvp: modal | tab; join: tab | popup), <code>data-block</code>, <code>data-label-closed</code>.</p>
+        <p><strong>Iframe widgets</strong>: <code>data-theme</code> (light | dark | auto), <code>data-accent</code>, <code>data-bg</code> (card | transparent), <code>data-radius</code>, <code>data-max-width</code>, <code>data-align</code>, <code>data-height</code> / <code>data-min-height</code> / <code>data-max-height</code>.</p>
+        <p><strong>Event card</strong>: <code>data-cta</code> (auto | rsvp | join | none), <code>data-open</code> (modal | tab), <code>data-compact</code>, <code>data-show</code> (comma list of cover, tags, title, tagline, date, location, countdown, spots, description, highlights, sections, agenda, faq, host, links).</p>
+        <p><strong>Listing</strong>: <code>data-events</code> (comma list of event ids), <code>data-tag</code>, <code>data-limit</code> (1-24), <code>data-layout</code> (grid | list), <code>data-cols</code> (1-4), plus <code>data-cta</code> and <code>data-open</code>.</p>
+
+        <h2 id="api">JavaScript API &amp; events</h2>
+        <pre><code>PlanIt.mount(el)            // render a widget into an element
+PlanIt.scan()               // look for new data-planit elements
+PlanIt.rsvp('event-id')     // open the RSVP pop-up
+PlanIt.join('event-id')     // open the Event Space
+PlanIt.close()              // close the pop-up
+PlanIt.on('rsvp:submitted', fn)   // and PlanIt.off(name, fn)</code></pre>
+        <p>The same events are fired on <code>document</code> as DOM events: <code>planit:ready</code>, <code>planit:open</code>, <code>planit:state</code>, <code>planit:rsvp:submitted</code>, <code>planit:rsvp:waitlisted</code>, <code>planit:close</code>. The payload is in <code>event.detail</code> and never contains names, emails or tokens.</p>
+        <pre><code>document.addEventListener('planit:rsvp:submitted', (e) =&gt; {
+  // e.detail = { slug, response: 'yes'|'maybe'|'no', status: 'confirmed'|'pending' }
+  gtag('event', 'rsvp', { event_id: e.detail.slug });
+});</code></pre>
+
+        <h2 id="iframe">Plain iframe URLs</h2>
+        <p>Without the script you can use an iframe, but it won't auto-resize. All parameters are optional and validated.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>URL</th><th>Content</th></tr></thead>
+          <tbody>
+            <tr><td><code>/embed/rsvp/:id?view=page|form</code></td><td>RSVP page (pop-up size) or compact inline form</td></tr>
+            <tr><td><code>/embed/event/:id</code></td><td>Event card</td></tr>
+            <tr><td><code>/embed/discover</code></td><td>Events listing</td></tr>
+          </tbody>
+        </table></div>
+        <p>Shared parameters: <code>v</code> (protocol), <code>id</code> (frame id), <code>origin</code> (your site), <code>loader</code>, <code>theme</code>, <code>accent</code> (hex without #), <code>bg</code>, <code>radius</code>. Type-specific: <code>cta</code>, <code>open</code>, <code>compact</code>, <code>show</code>, <code>events</code>, <code>tag</code>, <code>limit</code>, <code>layout</code>, <code>cols</code>.</p>
+        <pre><code>&lt;iframe src="https://planitapp.onrender.com/embed/event/summer-gala-a3f2?theme=dark&amp;accent=e11d48"
+        width="100%" height="820" style="border:0" loading="lazy"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"&gt;&lt;/iframe&gt;</code></pre>
+
+        <h2 id="protocol">postMessage protocol (v1)</h2>
+        <p>Frames talk to the loader with messages shaped <code>{ source: 'planit-embed', v: 1, id, type, ...payload }</code>.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>type</th><th>Payload</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>ready</code></td><td>-</td><td>The widget rendered.</td></tr>
+            <tr><td><code>resize</code></td><td><code>height</code></td><td>Content height in px; the loader sizes the iframe.</td></tr>
+            <tr><td><code>open</code></td><td><code>target</code> (rsvp | join), <code>slug</code></td><td>A button inside a card or listing was clicked; the host opens it.</td></tr>
+            <tr><td><code>rsvp:submitted</code> / <code>rsvp:waitlisted</code></td><td><code>slug</code>, <code>response</code>, <code>status</code></td><td>A guest RSVP'd.</td></tr>
+            <tr><td><code>close</code></td><td>-</td><td>The page asked for its pop-up to close.</td></tr>
+          </tbody>
+        </table></div>
+        <p>The loader only accepts a message when the origin is PlanIt's, the sender is the exact iframe it created, and the <code>id</code> matches. Frames post only to the <code>origin</code> parameter when present.</p>
+
+        <h2 id="status">Status endpoint</h2>
+        <p><code>GET /embed/status/:id?origin=https://your-site.com</code> is CORS-open and cached for 30 seconds. It returns <code>embeddable</code>, <code>frameAncestors</code>, basic event info, <code>rsvp.state</code> (open | waitlist | full | closed | ended | unavailable), <code>join.state</code> and counts. The loader uses it to label buttons and to fall back to a plain link when embedding isn't allowed.</p>
+
+        <h2 id="security">Security model</h2>
+        <div class="callout tip">
+          <div class="callout-icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round"><path d="M8 2l5 2.5V9c0 2.5-2 4.5-5 5-3-1-5-2.5-5-5V4.5L8 2z"/></svg></div>
+          <div class="callout-body">
+            <div class="callout-title">Embedding is controlled per event</div>
+            <p>In <strong>Embed on your website</strong> you can switch embedding off, or limit it to specific sites such as <code>https://example.com</code> or <code>https://*.example.com</code>. The list is enforced by the browser through the <code>Content-Security-Policy: frame-ancestors</code> header on that event's <code>/embed/*</code> pages. A wildcard covers subdomains, not the bare domain.</p>
+          </div>
+        </div>
+        <ul>
+          <li>Only <code>/embed/*</code> pages can be framed. Every other PlanIt page sends <code>frame-ancestors 'self'</code> and <code>X-Frame-Options: SAMEORIGIN</code>.</li>
+          <li>Embeds are <code>noindex</code>. No analytics banners, install prompts or referral pop-ups load inside them.</li>
+          <li>Only public events appear in the event card and listing. Draft and table-service events are not embeddable.</li>
+          <li>Messages to the host contain no personal data. The edit link and ticket for a guest are only shown inside the frame.</li>
+          <li>Join opens in its own tab or pop-up because the Event Space is a full app that needs its own window.</li>
+          <li>If embedding is not allowed on a site, buttons turn into plain links and a console warning explains why.</li>
+        </ul>
+
+        <div class="page-nav">
+          <a href="integrations.html" class="page-nav-link">
+            <span class="page-nav-label">← Previous</span>
+            <span class="page-nav-title">Integrations &amp; QR</span>
+          </a>
+          <a href="admin.html" class="page-nav-link page-nav-next">
+            <span class="page-nav-label">Next →</span>
+            <span class="page-nav-title">Admin Panel</span>
+          </a>
+        </div>
+        </div>
+        <div class="toc-right"></div>
+      </div><!-- inner-layout -->
+    </div><!-- main -->
+  </div>
+  <script src="nav.js"></script>
+</body>
+</html>

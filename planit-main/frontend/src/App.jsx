@@ -5,6 +5,7 @@ import { usePageTracker } from './hooks/usePageTracker';
 import ConsentBanner from './components/ConsentBanner';
 import ReferralWelcome from './components/ReferralWelcome';
 import BetaLabsTeaser from './components/BetaLabsTeaser';
+import { isEmbedPath } from './utils/embed';
 import BrandedLoader from './components/BrandedLoader';
 import { parseEventPath, brandedTitle, getPreload, getCachedBrand, fetchBrand } from './utils/eventBrand';
 
@@ -60,6 +61,10 @@ const SetupFeeSuccess   = lazy(() => import('./pages/SetupFeeSuccess'));
 const ClientPortal      = lazy(() => import('./pages/ClientPortal'));
 const Blog              = lazy(() => import('./pages/Blog'));
 const RSVPPage          = lazy(() => import('./pages/RSVPPage'));
+// Website embeds (iframe pages the host site loads via /embed.js) — see utils/embed.js
+const EmbedRsvp         = lazy(() => import('./pages/embed/EmbedRsvp'));
+const EmbedEvent        = lazy(() => import('./pages/embed/EmbedEvent'));
+const EmbedDiscover     = lazy(() => import('./pages/embed/EmbedDiscover'));
 const RSVPManage        = lazy(() => import('./pages/RSVPManage'));
 const RSVPPageBuilder   = lazy(() => import('./pages/RSVPPageBuilder'));
 const Credits           = lazy(() => import('./pages/Credits'));
@@ -499,6 +504,7 @@ const PATTERN_TITLES = [
   [/^\/invite\//,                            'You Were Personally Invited · PlanIt'],
   [/^\/badge\//,                             'Your Event Entry Badge · PlanIt'],
   [/^\/card\//,                              'Your Invitation Card · PlanIt'],
+  [/^\/embed\//,                             null],   // embedded widgets set their own title (or none)
   [/^\/blog\//,                              null],
   [/^\/help\//,                              null],   // Help.jsx sets the article's own title
   [/^\/careers\//,                           null],   // Careers.jsx sets the role's own title
@@ -577,6 +583,22 @@ function RouteFade() {
   return null;
 }
 
+// Site chrome that must never appear inside someone else's website: analytics tracker,
+// cookie banner, referral/beta pop-ups. Embedded widgets render bare.
+function GlobalOverlays() {
+  const { pathname } = useLocation();
+  if (isEmbedPath(pathname)) return null;
+  return (
+    <>
+      <PageTrackerMount />
+      <ConsentBanner />
+      <ReferralWelcome />
+      {/* One rare, rotating PlanIt Labs promo — rules live in utils/betaTeaserRotation.js. */}
+      <BetaLabsTeaser />
+    </>
+  );
+}
+
 function App() {
   return (
     <WhiteLabelProvider>
@@ -585,18 +607,18 @@ function App() {
           <Router>
             <PageTitle />
             <RouteFade />
-            <PageTrackerMount />
-            <ConsentBanner />
-            <ReferralWelcome />
-            {/* One rare, rotating PlanIt Labs promo — rules live in
-                utils/betaTeaserRotation.js. */}
-            <BetaLabsTeaser />
+            <GlobalOverlays />
             <Suspense fallback={<PageLoader />}>
             <Routes>
         <Route path="/" element={<HomeRoute />} />
 
         {/* ── RSVP pages — the primary shared link goes here ── */}
         <Route path="/rsvp/:slug"                element={<RSVPPage />} />
+
+        {/* ── Website embeds (chromeless; framed by host sites — headers set in frontend/server.js) ── */}
+        <Route path="/embed/rsvp/:slug"          element={<EmbedRsvp />} />
+        <Route path="/embed/event/:slug"         element={<EmbedEvent />} />
+        <Route path="/embed/discover"            element={<EmbedDiscover />} />
         <Route path="/rsvp/manage/:editToken"    element={<RSVPManage />} />
 
         {/* ── RSVP Page Builder ── */}

@@ -56,12 +56,13 @@
  */
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, LayoutTemplate, ChevronRight, Sparkles, Users, BarChart3 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, LayoutTemplate, ChevronRight, Sparkles, Users, BarChart3, Code2 } from 'lucide-react';
 import toast from '../utils/toast';
 import { eventAPI } from '../services/api';
 import RSVPDashboard from '../components/RSVPDashboard';
 import RSVPAnalytics from '../components/RSVPAnalytics';
 import CloneEventButton from '../components/CloneEventButton';
+import EmbedSettings from '../components/EmbedSettings';
 import BrandedLoader from '../components/BrandedLoader';
 import { JoinGate } from './EventSpace';
 import FeatureTour from '../components/tour/FeatureTour';
@@ -77,7 +78,7 @@ export default function RSVPEventDashboard() {
   const [event, setEvent]         = useState(null);
   const [loading, setLoading]     = useState(true);
   const [showTour, setShowTour]   = useState(false);
-  const [tab, setTab]             = useState('guests'); // 'guests' | 'analytics'
+  const [tab, setTab]             = useState('guests'); // 'guests' | 'analytics' | 'embed'
 
   // First-run tour — same `?new=1` + localStorage convention as EventSpace.jsx
   useEffect(() => {
@@ -269,11 +270,23 @@ export default function RSVPEventDashboard() {
             >
               <BarChart3 className="w-3.5 h-3.5" /> Analytics
             </button>
+            <button
+              onClick={() => setTab('embed')}
+              className={`flex items-center gap-1.5 px-3 py-3 text-xs font-semibold border-b-2 transition-colors ${
+                tab === 'embed'
+                  ? 'border-neutral-900 text-neutral-900'
+                  : 'border-transparent text-neutral-400 hover:text-neutral-600'
+              }`}
+            >
+              <Code2 className="w-3.5 h-3.5" /> Embed
+            </button>
           </div>
           <div className="p-4 sm:p-5">
-            {tab === 'guests'
-              ? <RSVPDashboard event={event} eventId={eventId} />
-              : <RSVPAnalytics eventId={eventId} />}
+            {tab === 'guests' && <RSVPDashboard event={event} eventId={eventId} />}
+            {tab === 'analytics' && <RSVPAnalytics eventId={eventId} />}
+            {tab === 'embed' && (
+              <EmbedSettings eventId={eventId} slug={event?.subdomain || subdomain || eventId} isPublic={event?.settings?.isPublic === true} eventType={event?.eventType} />
+            )}
           </div>
         </div>
       </div>

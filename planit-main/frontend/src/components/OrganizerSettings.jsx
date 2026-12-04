@@ -10,6 +10,7 @@ import { eventAPI, fileAPI, rsvpAPI } from '../services/api';
 import RSVPSettings from './RSVPSettings';
 import { TicketOption, BrandingOption } from './RsvpOptions';
 import LandingPageEditor, { normalizeLanding } from './LandingPageEditor';
+import EmbedSettings from './EmbedSettings';
 import RSVPDashboard from './RSVPDashboard';
 import CloneEventButton from './CloneEventButton';
 import { SkeletonList } from './ui/Feedback';
@@ -344,6 +345,7 @@ if (rsvpOptsDirty) {
 { id: 'theme', label: 'Look & feel', icon: Palette },
 { heading: 'Public page' },
 { id: 'public-page', label: 'Landing page', icon: Globe },
+{ id: 'embed', label: 'Embed on your website', icon: Globe },
 { heading: 'RSVPs & guests' },
 { id: 'rsvp-page', label: 'RSVP page & tickets', icon: FileText },
 { id: 'rsvp-guests', label: 'RSVP guest list', icon: Users },
@@ -720,6 +722,11 @@ const Icon = tab.icon;
 eventType={event?.eventType} rsvpEnabled={event?.rsvpPage?.enabled === true} rsvpAccess={event?.rsvpPage?.accessMode}
 isEnterprise={isEnterprise} issueTicket={issueTicket} onIssueTicketChange={changeIssueTicket}
 hideBranding={hideBranding} onHideBrandingChange={changeHideBranding} />
+ )}
+
+ {/* ── Embed tab ── */}
+ {activeTab === 'embed' && (
+ <EmbedSettings eventId={event?._id || event?.id || eventId} slug={event?.subdomain || eventId} isPublic={isPublic} eventType={event?.eventType} />
  )}
 
  {/* ── Theme tab ── */}

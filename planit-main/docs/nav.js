@@ -19,6 +19,7 @@
     ]},
     { section: 'Reference', links: [
         { id: 'integrations',    href: 'integrations.html',    label: 'Integrations & QR' },
+        { id: 'embedding',       href: 'embedding.html',       label: 'Embedding' },
         { id: 'admin',           href: 'admin.html',           label: 'Admin Panel' },
         { id: 'troubleshooting', href: 'troubleshooting.html', label: 'Troubleshooting' },
         { id: 'faq',             href: 'faq.html',             label: 'FAQ' },
@@ -36,6 +37,7 @@
     'table-service':  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3v4M3 7c0 2 2 3 2 5v3M11 3v3a3 3 0 01-3 3v8"/></svg>',
     'security':       '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2l5 2.5V9c0 2.5-2 4.5-5 5-3-1-5-2.5-5-5V4.5L8 2z"/></svg>',
     'infrastructure': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="3" width="12" height="4" rx="1"/><rect x="2" y="9" width="12" height="4" rx="1"/></svg>',
+    'embedding':      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2 8l3.5 3.5"/><path d="M10.5 4.5L14 8l-3.5 3.5"/></svg>',
     'integrations':   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9.5 6.5l-4 4"/><path d="M7 4.5L9 2.5a3 3 0 114.2 4.2L11 8.5"/></svg>',
     'admin':          '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="6" r="2.5"/><path d="M3 14s1-4 5-4 5 4 5 4"/></svg>',
     'troubleshooting':'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2L2 13h12L8 2z"/><line x1="8" y1="7" x2="8" y2="10"/><circle cx="8" cy="12" r=".6" fill="currentColor" stroke="none"/></svg>',
