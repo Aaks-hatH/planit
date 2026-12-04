@@ -518,4 +518,4 @@ async function unbanIp(ip) {
 // ─── Exports ──────────────────────────────────────────────────────────────────
 // ban and isBanned are now exported so honeypot.js can call them directly
 // without duplicating the ban logic.
-module.exports = { trafficGuard, scanUpload, unbanIp, listActiveBans, ban, isBanned };
+module.exports = { trafficGuard, scanUpload, unbanIp, listActiveBans, ban, isBanned, addWarn };
