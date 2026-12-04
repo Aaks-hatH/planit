@@ -1,8 +1,7 @@
-import { useState, useEffect, useCallback, useMemo, useRef, useId, memo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, ArrowUp, Search, X, Share2, Check, Clock, List, Moon, Sun, Link2,
-  CalendarDays, UtensilsCrossed, ListChecks, Heart, Users, BookOpen, Newspaper,
 } from 'lucide-react';
 import { blogAPI } from '../services/api';
 import PublicNav from '../components/ui/PublicNav';
@@ -191,20 +190,11 @@ const CAT_COLORS = {
   'Resources':             '#2a9aa0',
 };
 
-const CAT_ICONS = {
-  'Event Planning': CalendarDays,
-  'Restaurant Management': UtensilsCrossed,
-  'How-To Guides': ListChecks,
-  'Wedding Planning': Heart,
-  'Team Collaboration': Users,
-  'Resources': BookOpen,
-};
-
 const BLOG_CSS = `
 .b-root, .b-root *, .b-root *::before, .b-root *::after { box-sizing: border-box; }
 .b-root {
-  --b-ink: #14151a; --b-body: #2c2e36; --b-muted: #5f626d; --b-faint: #858893;
-  --b-line: #e2e4e8; --b-soft: #eceef1; --b-bg: #f6f7f9; --b-card: #ffffff; --b-accent: #2f5bff;
+  --b-ink: #0f0f14; --b-body: #2c2c34; --b-muted: #6a6a76; --b-faint: #8a8a96;
+  --b-line: #e3e0d9; --b-soft: #efede7; --b-bg: #f7f6f2; --b-card: #ffffff; --b-accent: #2f5bff;
   --accent: var(--b-accent);
   --b-sans: var(--font-body, system-ui, -apple-system, 'Segoe UI', sans-serif);
   --b-display: var(--font-display, var(--font-body, system-ui, sans-serif));
@@ -277,35 +267,20 @@ const BLOG_CSS = `
 .b-avatar { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); color: #fff; font-size: 15px; font-weight: 700; }
 .b-avatar.sm { width: 24px; height: 24px; font-size: 10px; }
 
-/* cover art */
-.b-cover { position: absolute; inset: 0; overflow: hidden; background: var(--c, #2f5bff); transition: transform .7s cubic-bezier(.22,1,.36,1); }
-.b-cover::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 88% 0%, rgba(255,255,255,.3), transparent 55%), radial-gradient(90% 80% at 0% 100%, rgba(0,0,0,.3), transparent 60%); }
-.b-pat { position: absolute; inset: 0; width: 100%; height: 100%; }
-.b-glyph { position: absolute; right: -3%; bottom: -10%; width: min(46%, 320px); height: auto; aspect-ratio: 1; color: #fff; opacity: .26; }
-
 /* lead story */
-.b-lead { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 56px; min-height: clamp(400px, 52vw, 540px); margin-top: 28px; padding: clamp(24px, 4vw, 48px); border-radius: 28px; }
-.b-root a.b-lead:not(.btn) { color: #fff; }
-.b-lead > .b-cover { z-index: -1; }
-.b-lead::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(0,0,0,.45), transparent 65%); }
-.b-lead:hover > .b-cover { transform: scale(1.03); }
+.b-lead { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; min-height: 320px; margin-top: 28px; padding: clamp(26px, 5vw, 52px); border: 1px solid var(--b-line); border-radius: 24px; background: var(--b-card); transition: background .25s; }
+.b-lead:hover { background: var(--b-soft); }
 .b-lead-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.b-pill { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 14px; font-weight: 600; }
-.b-lead-flag { font-size: 14px; font-weight: 600; opacity: .92; }
-.b-lead h2 { font-family: var(--b-display); max-width: 15em; margin: 0 0 16px; font-size: clamp(32px, 5.4vw, 62px); font-weight: 700; line-height: 1.03; letter-spacing: -.04em; text-wrap: balance; }
-.b-lead-excerpt { max-width: 36em; margin: 0 0 24px; color: rgba(255,255,255,.88); font-size: clamp(16px, 1.8vw, 19px); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.b-lead .b-meta, .b-lead .b-meta .b-byline { color: rgba(255,255,255,.85); }
-.b-lead .b-avatar.sm { background: rgba(255,255,255,.22); }
+.b-lead-flag { color: var(--b-accent); font-size: 14px; font-weight: 600; }
+.b-lead h2 { font-family: var(--b-display); max-width: 16em; margin: 0 0 16px; font-size: clamp(30px, 4.8vw, 54px); font-weight: 700; line-height: 1.05; letter-spacing: -.04em; text-wrap: balance; }
+.b-lead-excerpt { max-width: 36em; margin: 0 0 24px; color: var(--b-muted); font-size: clamp(16px, 1.8vw, 19px); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* feed grid */
 .b-section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 56px 0 0; }
 .b-section-head h2 { margin: 0; font-family: var(--b-display); font-size: 24px; font-weight: 700; letter-spacing: -.03em; }
-.b-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 48px 28px; margin-top: 28px; scroll-margin-top: 100px; }
-.b-card { grid-column: span 2; display: flex; flex-direction: column; gap: 18px; }
+.b-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 40px 28px; margin-top: 28px; scroll-margin-top: 100px; }
+.b-card { grid-column: span 2; display: flex; flex-direction: column; gap: 14px; padding-top: 22px; border-top: 1px solid var(--b-line); }
 .b-card.wide { grid-column: span 3; }
-.b-card-media { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 20px; }
-.b-card.wide .b-card-media { aspect-ratio: 16 / 9; }
-.b-card:hover .b-cover { transform: scale(1.05); }
 .b-card-text { display: grid; gap: 10px; }
 .b-card-title { margin: 0; font-family: var(--b-display); font-size: clamp(21px, 2.2vw, 26px); font-weight: 650; line-height: 1.18; letter-spacing: -.03em; text-wrap: balance; }
 .b-card-title span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size .3s; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -323,7 +298,7 @@ const BLOG_CSS = `
 .b-page-btn.current { background: var(--b-ink); color: var(--b-bg); }
 
 /* CTA */
-.b-cta { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 72px 0 80px; padding: clamp(28px, 4.5vw, 52px); border-radius: 28px; background: var(--accent); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #fff; }
+.b-cta { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 72px 0 80px; padding: clamp(28px, 4.5vw, 52px); border-radius: 28px; background: #0f0f14; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #fff; }
 .b-cta h2 { font-family: var(--b-display); margin: 0; max-width: 14em; font-size: clamp(26px, 3.4vw, 38px); font-weight: 700; line-height: 1.08; letter-spacing: -.04em; }
 .b-cta-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .b-cta-button { padding: 13px 22px; border-radius: 999px; background: #fff; color: #14151a !important; font-size: 15px; font-weight: 600; white-space: nowrap; transition: transform .15s; }
@@ -341,7 +316,7 @@ const BLOG_CSS = `
 .b-copyright { color: var(--b-faint); }
 
 /* article header */
-.b-article-head { width: min(800px, 100%); margin: 0 auto; padding: calc(clamp(32px, 6vw, 64px) + 4.5rem + var(--safe-top, 0px)) 24px 36px; }
+.b-article-head { width: min(800px, 100%); margin: 0 auto; padding: calc(clamp(32px, 6vw, 64px) + 4.5rem + var(--safe-top, 0px)) 24px 8px; }
 .b-article-cats { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .b-flag { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 13px; font-weight: 600; }
 .b-article-title { font-family: var(--b-display); margin: 22px 0 20px; font-size: clamp(36px, 6.4vw, 68px); font-weight: 700; line-height: 1.02; letter-spacing: -.045em; text-wrap: balance; }
@@ -351,10 +326,9 @@ const BLOG_CSS = `
 .b-author-name { color: var(--b-ink); font-size: 15px; font-weight: 600; }
 .b-share-button { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border: 1px solid var(--b-line); border-radius: 999px; background: var(--b-card); color: var(--b-ink); font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s; }
 .b-share-button:hover { background: var(--b-soft); }
-.b-article-cover { position: relative; isolation: isolate; overflow: hidden; width: min(1120px, calc(100% - 48px)); height: clamp(200px, 32vw, 400px); margin: 0 auto; border-radius: 28px; }
 
 /* article layout */
-.b-layout { width: min(1120px, 100%); margin: 56px auto 0; padding: 0 24px; }
+.b-layout { width: min(1120px, 100%); margin: 40px auto 0; padding: 0 24px; }
 .b-article-body { width: min(700px, 100%); margin: 0 auto; }
 .b-toc { display: none; }
 @media (min-width: 1120px) {
@@ -425,8 +399,7 @@ const BLOG_CSS = `
   .b-tools { order: -1; width: 100%; padding: 0 0 8px; }
   .b-search-wrap { flex: 1; }
   .b-kbd { display: none; }
-  .b-lead, .b-article-cover, .b-cta { border-radius: 22px; }
-  .b-article-cover { width: calc(100% - 40px); }
+  .b-lead, .b-cta { border-radius: 22px; }
   .b-grid { grid-template-columns: 1fr; gap: 40px; }
   .b-card, .b-card.wide, .b-more .b-card, .b-more .b-card.wide { grid-column: auto; }
   .b-cta { flex-direction: column; align-items: flex-start; }
@@ -443,7 +416,6 @@ const SITE = 'https://planitapp.onrender.com';
 let lastIndexSearch = '';
 
 /* ─── helpers ─────────────────────────────────────────────────────────────── */
-const postColor = post => post.heroColor || CAT_COLORS[post.category] || '#2f5bff';
 const hashStr = text => [...String(text)].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 const initials = name => (name || 'PlanIt').split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase();
 const readMins = post => post.readTime || Math.max(1, Math.round((post.content || '').split(/\s+/).filter(Boolean).length / 220));
@@ -602,24 +574,6 @@ function InjectCSS() {
 }
 
 /* ─── building blocks ─────────────────────────────────────────────────────── */
-function Cover({ post }) {
-  const uid = useId().replace(/:/g, '');
-  const Icon = CAT_ICONS[post.category] || Newspaper;
-  const variant = hashStr(post.slug || post._id || post.title || '') % 4;
-  return <div className="b-cover" style={{ '--c': postColor(post) }} aria-hidden="true">
-    <svg className="b-pat" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        {variant === 0 && <pattern id={uid} width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#fff" fillOpacity=".35" /></pattern>}
-        {variant === 1 && <pattern id={uid} width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#fff" strokeOpacity=".2" /></pattern>}
-        {variant === 2 && <pattern id={uid} width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="26" fill="#fff" fillOpacity=".11" /></pattern>}
-        {variant === 3 && <pattern id={uid} width="90" height="90" patternUnits="userSpaceOnUse"><circle cx="45" cy="45" r="36" fill="none" stroke="#fff" strokeOpacity=".18" /><circle cx="45" cy="45" r="18" fill="none" stroke="#fff" strokeOpacity=".18" /></pattern>}
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${uid})`} />
-    </svg>
-    <Icon className="b-glyph" strokeWidth={0.75} />
-  </div>;
-}
-
 function CatLabel({ cat }) {
   return <span className="b-cat">
     <span className="b-cat-dot" style={{ background: CAT_COLORS[cat] || '#9a9aa1' }} />{cat || 'Notes'}
@@ -650,7 +604,6 @@ function postLink(post, onRead) {
 
 function StoryCard({ post, onRead, wide = false }) {
   return <a className={`b-card${wide ? ' wide' : ''}`} {...postLink(post, onRead)}>
-    <div className="b-card-media"><Cover post={post} /></div>
     <div className="b-card-text">
       <CatLabel cat={post.category} />
       <h3 className="b-card-title"><span>{post.title}</span></h3>
@@ -733,7 +686,6 @@ function ArticleView({ post, allPosts, onBack, onTag, prefs }) {
   const ids = useMemo(() => headings.map(heading => heading.id), [headings]);
   const { progress, active, past } = useArticleScroll(articleRef, ids);
   const tags = getTags(post);
-  const color = postColor(post);
   const minsLeft = Math.max(1, Math.ceil(readMins(post) * (1 - progress)));
 
   const keepReading = useMemo(() => {
@@ -809,7 +761,7 @@ function ArticleView({ post, allPosts, onBack, onTag, prefs }) {
   const shareUrl = encodeURIComponent(`${SITE}/blog/${post.slug}`);
   const shareText = encodeURIComponent(post.title);
 
-  return <div className="b-root" data-theme={prefs.theme} data-size={prefs.size} style={{ '--accent': color }}>
+  return <div className="b-root" data-theme={prefs.theme} data-size={prefs.size} >
     <div className="b-progress" aria-hidden="true"><div className="b-bar" style={{ transform: `scaleX(${progress})` }} /></div>
     <PublicNav showCta={false} actions={<button className="pi-nav-link" onClick={() => onBack()}><ArrowLeft size={15} /> All stories</button>} />
 
@@ -833,8 +785,6 @@ function ArticleView({ post, allPosts, onBack, onTag, prefs }) {
         </button>
       </div>
     </header>
-
-    <div className="b-article-cover"><Cover post={post} /></div>
 
     <div className="b-layout">
       {headings.length > 1 && <nav className="b-toc" aria-label="In this article">
@@ -971,8 +921,7 @@ function BlogIndex({ posts, loading, onRead, prefs }) {
       <p className="b-count" aria-live="polite">{countText}</p>
 
       {showFeature && featuredPost && <a className="b-lead" aria-label={`Featured story: ${featuredPost.title}`} {...postLink(featuredPost, onRead)}>
-        <Cover post={featuredPost} />
-        <div className="b-lead-top"><span className="b-pill">{featuredPost.category || 'Notes'}</span><span className="b-lead-flag">Editor’s pick</span></div>
+        <div className="b-lead-top"><CatLabel cat={featuredPost.category} /><span className="b-lead-flag">Editor’s pick</span></div>
         <div>
           <h2>{featuredPost.title}</h2>
           {featuredPost.excerpt && <p className="b-lead-excerpt">{featuredPost.excerpt}</p>}
