@@ -1016,10 +1016,12 @@ verified via $w=s^{-1}$, $u_1=H(m)w$, $u_2=rw$, and $r\overset{?}{=}(g^{u_1}y^{u
 **The nonce catastrophe.** For DSA and ECDSA, the per-signature secret $k$ is *as sensitive as the private key*:
 
 - **Reuse.** Two signatures $(r,s_1),(r,s_2)$ on $z_1,z_2$ under the same $k$ give
-$$
-k=\frac{z_1-z_2}{s_1-s_2}\bmod q,\qquad x=\frac{s_1k-z_1}{r}\bmod q .
-$$
-This recovered the PlayStation 3 code-signing key (fail0verflow, 2010) and many Bitcoin keys on weak mobile RNGs.
+
+  $$
+  k=\frac{z_1-z_2}{s_1-s_2}\bmod q,\qquad x=\frac{s_1k-z_1}{r}\bmod q .
+  $$
+
+  This recovered the PlayStation 3 code-signing key (fail0verflow, 2010) and many Bitcoin keys on weak mobile RNGs.
 - **Bias.** Even a bias of a few bits per nonce leaks the key via the **Hidden Number Problem**, solved by lattice reduction (Howgrave-Graham and Smart; Nguyen and Shparlinski). With $\ge 4$ known bits across tens to hundreds of signatures the private key falls.
 
 The architectural cure is **deterministic nonces** (RFC 6979: $k=\mathrm{HMAC\text{-}DRBG}(x,H(m))$) or the EdDSA construction of Section 14.5.
@@ -1247,12 +1249,14 @@ A scheme is **homomorphic** over an operation if $\mathsf{Dec}(\mathsf{Enc}(m_1)
 
 - **Textbook RSA / ElGamal** are multiplicatively homomorphic.
 - **Paillier** (1999) is additively homomorphic. With $n=pq$, $g=n+1$ and $r\xleftarrow{R}\mathbb{Z}_n^{*}$:
-$$
-c=g^{m}r^{n}\bmod n^{2},\qquad
-\mathsf{Enc}(m_1)\cdot\mathsf{Enc}(m_2)=\mathsf{Enc}(m_1+m_2),\qquad
-\mathsf{Enc}(m)^{k}=\mathsf{Enc}(km).
-$$
-Security rests on the **Decisional Composite Residuosity** assumption. It is used in e-voting tallies and privacy-preserving aggregation, though it falls to Shor's algorithm.
+
+  $$
+  c=g^{m}r^{n}\bmod n^{2},\qquad
+  \mathsf{Enc}(m_1)\cdot\mathsf{Enc}(m_2)=\mathsf{Enc}(m_1+m_2),\qquad
+  \mathsf{Enc}(m)^{k}=\mathsf{Enc}(km).
+  $$
+
+  Security rests on the **Decisional Composite Residuosity** assumption. It is used in e-voting tallies and privacy-preserving aggregation, though it falls to Shor's algorithm.
 
 ### 17.3 Fully homomorphic encryption
 
