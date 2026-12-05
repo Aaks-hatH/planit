@@ -15,7 +15,7 @@
 
 ## Abstract
 
-Cryptography is the discipline that converts computational asymmetry into security guarantees. A defender who can perform an operation in time $`\mathrm{poly}(\lambda)`$ forces an adversary to expend time $`2^{\Omega(\lambda)}`$, or to solve a problem believed to be intractable, in order to violate a stated property. This treatise develops that idea from first principles. It begins with the epistemology of the field and the algebraic substrate on which it rests (Part I), proceeds through the symmetric toolkit of block ciphers, authenticated encryption, hash functions, message authentication, key derivation and randomness (Part II), then through the public-key apparatus built on factoring, discrete logarithms, elliptic curves and bilinear pairings (Part III). Part IV treats the advanced constructions that define the modern frontier: zero-knowledge proofs, secure multiparty computation and homomorphic encryption. Part V assembles these into protocols (authenticated key exchange, TLS 1.3, the Signal protocol, and authentication mechanisms). Part VI catalogues the implementation pathologies that have historically undone mathematically sound designs. Part VII treats quantum cryptanalysis and the post-quantum migration. Part VIII applies the entire apparatus to PlanIt. This revision extends the treatise with Parts IX through XIII, covering deep cryptanalysis, operational key custody, compliance, advanced protocols, and an expanded PlanIt security review, followed by worked examples and reference appendices.
+Cryptography is the discipline that converts computational asymmetry into security guarantees. A defender who can perform an operation in time `poly(λ)` forces an adversary to expend time `2^(Ω(λ))`, or to solve a problem believed to be intractable, in order to violate a stated property. This treatise develops that idea from first principles. It begins with the epistemology of the field and the algebraic substrate on which it rests (Part I), proceeds through the symmetric toolkit of block ciphers, authenticated encryption, hash functions, message authentication, key derivation and randomness (Part II), then through the public-key apparatus built on factoring, discrete logarithms, elliptic curves and bilinear pairings (Part III). Part IV treats the advanced constructions that define the modern frontier: zero-knowledge proofs, secure multiparty computation and homomorphic encryption. Part V assembles these into protocols (authenticated key exchange, TLS 1.3, the Signal protocol, and authentication mechanisms). Part VI catalogues the implementation pathologies that have historically undone mathematically sound designs. Part VII treats quantum cryptanalysis and the post-quantum migration. Part VIII applies the entire apparatus to PlanIt. This revision extends the treatise with Parts IX through XIII, covering deep cryptanalysis, operational key custody, compliance, advanced protocols, and an expanded PlanIt security review, followed by worked examples and reference appendices.
 
 The unifying thesis is that **security is a relation between a construction, an adversary model, and a computational hardness assumption, and never a property of a construction alone.** Every claim in this document is therefore stated with its adversary and its assumption made explicit.
 
@@ -150,7 +150,7 @@ Two further objectives appear in modern practice: **forward secrecy** (compromis
 
 The history of the discipline is a sequence of paradigm shifts, each triggered by the collapse of an overly optimistic assumption.
 
-1. **Classical era (antiquity to 1900).** Monoalphabetic substitution (the Caesar shift $`c = m + 3 \bmod 26`$), polyalphabetic substitution (Vigenere), and transposition. The Kasiski examination and the index of coincidence $`\mathrm{IC} = \sum_i f_i(f_i-1)/(N(N-1))`$ dismantled polyalphabetic systems by exploiting statistical regularities of natural language.
+1. **Classical era (antiquity to 1900).** Monoalphabetic substitution (the Caesar shift `c = m + 3 mod 26`), polyalphabetic substitution (Vigenere), and transposition. The Kasiski examination and the index of coincidence `IC = Σᵢ fᵢ(fᵢ−1)/(N(N−1))` dismantled polyalphabetic systems by exploiting statistical regularities of natural language.
 2. **Mechanical era (1900 to 1945).** Rotor machines such as Enigma implemented extraordinarily large key spaces but were defeated through operator error, structural weaknesses (a letter never encrypts to itself) and industrial-scale cryptanalysis.
 3. **Information-theoretic era (1945 to 1976).** Shannon's *Communication Theory of Secrecy Systems* (1949) established the vocabulary of perfect secrecy, confusion and diffusion.
 4. **Public-key revolution (1976 to 1985).** Diffie and Hellman introduced the notion of key agreement over a public channel (1976). Rivest, Shamir and Adleman supplied a trapdoor permutation (1977). Goldwasser and Micali formalized semantic security (1982), and the reductionist paradigm was born.
@@ -159,7 +159,7 @@ The history of the discipline is a sequence of paradigm shifts, each triggered b
 
 ### 1.3 Kerckhoffs's principle and the doctrine of open design
 
-Kerckhoffs (1883) stated that a cryptosystem must remain secure even if everything about it, except the key, is public knowledge. Formally, the adversary is granted full descriptions of the algorithms $`(\mathsf{Gen}, \mathsf{Enc}, \mathsf{Dec})`$ and is denied only the coin tosses of $`\mathsf{Gen}`$. The doctrine has three engineering corollaries:
+Kerckhoffs (1883) stated that a cryptosystem must remain secure even if everything about it, except the key, is public knowledge. Formally, the adversary is granted full descriptions of the algorithms `(Gen, Enc, Dec)` and is denied only the coin tosses of `Gen`. The doctrine has three engineering corollaries:
 
 - **Secrets should be small and replaceable.** A 256-bit key is rotatable; an algorithm embedded in firmware is not.
 - **Public scrutiny is a security mechanism.** The AES and SHA-3 competitions subjected candidates to years of adversarial review.
@@ -184,106 +184,106 @@ Kerckhoffs (1883) stated that a cryptosystem must remain secure even if everythi
 
 ### 2.1 Asymptotic conventions and negligibility
 
-A function $`\varepsilon:\mathbb{N}\to\mathbb{R}_{\ge 0}`$ is **negligible** if for every polynomial $`p`$ there exists $`N`$ such that $`\varepsilon(\lambda) < 1/p(\lambda)`$ for all $`\lambda > N`$. We write $`\varepsilon = \mathrm{negl}(\lambda)`$. Negligible functions are closed under addition and under multiplication by any polynomial, which is precisely what makes the notion robust under composition of reductions.
+A function `ε:ℕ → ℝ_(≥0)` is **negligible** if for every polynomial `p` there exists `N` such that `ε(λ) < 1/p(λ)` for all `λ > N`. We write `ε = negl(λ)`. Negligible functions are closed under addition and under multiplication by any polynomial, which is precisely what makes the notion robust under composition of reductions.
 
-An algorithm is **efficient** if it is a probabilistic polynomial-time (PPT) Turing machine in the security parameter $`\lambda`$, supplied as $`1^\lambda`$.
+An algorithm is **efficient** if it is a probabilistic polynomial-time (PPT) Turing machine in the security parameter `λ`, supplied as `1^λ`.
 
-### 2.2 Modular arithmetic and the ring $`\mathbb{Z}_n`$
+### 2.2 Modular arithmetic and the ring `ℤₙ`
 
-For $`n \ge 2`$ the set $`\mathbb{Z}_n = \lbrace 0,1,\dots,n-1\rbrace`$ with addition and multiplication modulo $`n`$ forms a commutative ring. The **group of units** is
+For `n ≥ 2` the set `ℤₙ = {0,1,…,n−1}` with addition and multiplication modulo `n` forms a commutative ring. The **group of units** is
 
-```math
-\mathbb{Z}_n^{*} = \{\, a \in \mathbb{Z}_n : \gcd(a,n) = 1 \,\}, \qquad \lvert \mathbb{Z}_n^{*} \rvert = \varphi(n) = n \prod_{p \mid n}\left(1 - \frac{1}{p}\right).
+```text
+ℤₙ* = {a ∈ ℤₙ : gcd(a,n) = 1},       | ℤₙ* | = φ(n) = n Π_(p ∣ n)(1 − 1/p).
 ```
 
-**Euler's theorem.** For $`a \in \mathbb{Z}_n^{*}`$, $`a^{\varphi(n)} \equiv 1 \pmod n`$. For prime $`p`$ this specializes to Fermat's little theorem, $`a^{p-1} \equiv 1 \pmod p`$.
+**Euler's theorem.** For `a ∈ ℤₙ*`, `a^(φ(n)) ≡ 1 (mod n)`. For prime `p` this specializes to Fermat's little theorem, `aᵖ⁻¹ ≡ 1 (mod p)`.
 
-**Chinese Remainder Theorem.** If $`n = n_1 n_2 \cdots n_k`$ with pairwise coprime factors, the map
+**Chinese Remainder Theorem.** If `n = n₁ n₂ ⋯ nₖ` with pairwise coprime factors, the map
 
-```math
-\mathbb{Z}_n \;\xrightarrow{\ \sim\ }\; \mathbb{Z}_{n_1} \times \cdots \times \mathbb{Z}_{n_k}, \qquad x \mapsto (x \bmod n_1, \dots, x \bmod n_k)
+```text
+ℤₙ   −[∼]→   ℤ_(n₁) × ⋯ × ℤ_(nₖ),       x ↦ (x mod n₁, …, x mod nₖ)
 ```
 
-is a ring isomorphism. The inverse is computed by $`x = \sum_i a_i N_i (N_i^{-1} \bmod n_i) \bmod n`$ with $`N_i = n/n_i`$. CRT underlies fast RSA decryption, Garner's algorithm, and, adversarially, the Bellcore fault attack of Section 22.
+is a ring isomorphism. The inverse is computed by `x = Σᵢ aᵢ Nᵢ (Nᵢ⁻¹ mod nᵢ) mod n` with `Nᵢ = n/nᵢ`. CRT underlies fast RSA decryption, Garner's algorithm, and, adversarially, the Bellcore fault attack of Section 22.
 
-**Extended Euclidean algorithm.** For integers $`a,b`$ it computes $`u,v`$ with $`ua + vb = \gcd(a,b)`$ in $`\mathcal{O}(\log^2 \max(a,b))`$ bit operations, yielding modular inverses.
+**Extended Euclidean algorithm.** For integers `a,b` it computes `u,v` with `ua + vb =   gcd(a,b)` in `𝒪(log² max(a,b))` bit operations, yielding modular inverses.
 
 ### 2.3 Algebraic structures
 
-- A **group** $`(G,\cdot)`$ has closure, associativity, an identity and inverses. A group of order $`n`$ is **cyclic** if it is generated by a single element $`g`$, giving $`G \cong \mathbb{Z}_n`$.
-- **Lagrange's theorem** states that the order of any subgroup divides $`\lvert G \rvert`$. Consequently $`\mathrm{ord}(g) \mid \lvert G \rvert`$ for every $`g\in G`$.
-- A **finite field** $`\mathbb{F}_q`$ exists iff $`q = p^k`$ for a prime $`p`$. Its multiplicative group $`\mathbb{F}_q^{*}`$ is cyclic of order $`q-1`$.
-- **Extension fields** are constructed as $`\mathbb{F}_{p^k} \cong \mathbb{F}_p[X]/(f(X))`$ for an irreducible $`f`$ of degree $`k`$. AES operates in $`\mathbb{F}_{2^8} = \mathbb{F}_2[X]/(X^8+X^4+X^3+X+1)`$, and GCM in $`\mathbb{F}_{2^{128}} = \mathbb{F}_2[X]/(X^{128}+X^7+X^2+X+1)`$.
+- A **group** `(G, ·)` has closure, associativity, an identity and inverses. A group of order `n` is **cyclic** if it is generated by a single element `g`, giving `G ≅ ℤₙ`.
+- **Lagrange's theorem** states that the order of any subgroup divides `| G |`. Consequently `ord(g) ∣ | G |` for every `g ∈ G`.
+- A **finite field** `𝔽_q` exists iff `q = pᵏ` for a prime `p`. Its multiplicative group `𝔽_q*` is cyclic of order `q−1`.
+- **Extension fields** are constructed as `𝔽_(pᵏ) ≅ 𝔽ₚ[X]/(f(X))` for an irreducible `f` of degree `k`. AES operates in `𝔽_(2⁸) = 𝔽₂[X]/(X⁸+X⁴+X³+X+1)`, and GCM in `𝔽_(2¹²⁸) = 𝔽₂[X]/(X¹²⁸+X⁷+X²+X+1)`.
 
-**Quadratic residuosity.** For an odd prime $`p`$ the Legendre symbol $`\left(\tfrac{a}{p}\right) \equiv a^{(p-1)/2} \pmod p`$ equals $`+1`$ for residues, $`-1`$ for non-residues. The Jacobi symbol extends this to composite moduli and is efficiently computable without the factorization, whereas deciding residuosity modulo $`n=pq`$ is the believed-hard **Quadratic Residuosity Problem** that underlies Goldwasser-Micali encryption.
+**Quadratic residuosity.** For an odd prime `p` the Legendre symbol `(a/p) ≡ a^((p−1)/2) (mod p)` equals `+1` for residues, `−1` for non-residues. The Jacobi symbol extends this to composite moduli and is efficiently computable without the factorization, whereas deciding residuosity modulo `n = pq` is the believed-hard **Quadratic Residuosity Problem** that underlies Goldwasser-Micali encryption.
 
 ### 2.4 Probability tools used throughout
 
-**Union bound.** $`\Pr[\bigcup_i A_i] \le \sum_i \Pr[A_i]`$. Nearly every concrete security bound is a union bound over bad events.
+**Union bound.** `Pr[⋃ᵢ Aᵢ] ≤ Σᵢ Pr[Aᵢ]`. Nearly every concrete security bound is a union bound over bad events.
 
-**Birthday bound.** Drawing $`q`$ samples uniformly from a set of size $`N`$, the probability of at least one collision satisfies
+**Birthday bound.** Drawing `q` samples uniformly from a set of size `N`, the probability of at least one collision satisfies
 
-```math
-\Pr[\mathsf{coll}] \;\le\; \binom{q}{2}\frac{1}{N} \;=\; \frac{q(q-1)}{2N}, \qquad \Pr[\mathsf{coll}] \;\ge\; 1 - e^{-q(q-1)/2N}.
+```text
+Pr[coll]   ≤   C(q, 2) 1/N    =    (q(q−1))/(2N),        Pr[coll]   ≥   1 − e^(−q(q−1)/2N).
 ```
 
-A collision occurs with probability $`1/2`$ after approximately $`q \approx 1.1774\sqrt{N}`$ draws. For $`N=2^{n}`$ this is $`\approx 2^{n/2}`$, which is why an $`n`$-bit hash offers only $`n/2`$ bits of collision resistance.
+A collision occurs with probability `1/2` after approximately `q ≈ 1.1774√N` draws. For `N = 2ⁿ` this is `≈ 2^(n/2)`, which is why an `n`-bit hash offers only `n/2` bits of collision resistance.
 
-**Statistical distance.** For distributions $`X,Y`$ over a finite set $`\mathcal{S}`$,
+**Statistical distance.** For distributions `X,Y` over a finite set `𝒮`,
 
-```math
-\Delta(X,Y) = \tfrac{1}{2}\sum_{s\in\mathcal{S}} \bigl\lvert \Pr[X=s] - \Pr[Y=s]\bigr\rvert .
+```text
+Δ(X,Y) =   1/2 Σ_(s∈𝒮) | Pr[X = s] − Pr[Y = s]| .
 ```
 
-Any (even unbounded) distinguisher has advantage at most $`\Delta(X,Y)`$.
+Any (even unbounded) distinguisher has advantage at most `Δ(X,Y)`.
 
-**Computational indistinguishability.** Ensembles $`\lbrace X_\lambda\rbrace`$ and $`\lbrace Y_\lambda\rbrace`$ are computationally indistinguishable, written $`X \approx_c Y`$, if for every PPT distinguisher $`\mathcal{D}`$
+**Computational indistinguishability.** Ensembles `{X_λ}` and `{Y_λ}` are computationally indistinguishable, written `X ≈_c Y`, if for every PPT distinguisher `𝒟`
 
-```math
-\bigl\lvert \Pr[\mathcal{D}(X_\lambda)=1] - \Pr[\mathcal{D}(Y_\lambda)=1] \bigr\rvert = \mathrm{negl}(\lambda).
+```text
+| Pr[𝒟(X_λ) = 1] − Pr[𝒟(Y_λ) = 1] | = negl(λ).
 ```
 
 ### 2.5 One-way functions and the hardness hierarchy
 
-A function $`f:\lbrace 0,1\rbrace ^* \to \lbrace 0,1\rbrace ^*`$ is **one-way** if it is computable in polynomial time yet, for every PPT inverter $`\mathcal{A}`$,
+A function `f:{0,1} * → {0,1} *` is **one-way** if it is computable in polynomial time yet, for every PPT inverter `𝒜`,
 
-```math
-\Pr_{x \leftarrow \{0,1\}^\lambda}\bigl[f(\mathcal{A}(1^\lambda, f(x))) = f(x)\bigr] = \mathrm{negl}(\lambda).
+```text
+Pr_(x←{0,1}^λ)[f(𝒜(1^λ, f(x))) = f(x)] = negl(λ).
 ```
 
-The existence of one-way functions implies $`\mathrm{P} \neq \mathrm{NP}`$, so the hypothesis is unconditional-proof-resistant with present mathematics. It is nonetheless **necessary and sufficient** for private-key cryptography: pseudorandom generators (Hastad, Impagliazzo, Levin, Luby), pseudorandom functions (Goldreich, Goldwasser, Micali) and pseudorandom permutations (Luby and Rackoff) are all constructible from it. Public-key encryption seems to demand stronger, structured assumptions (trapdoor functions or lattice problems).
+The existence of one-way functions implies `P ≠ NP`, so the hypothesis is unconditional-proof-resistant with present mathematics. It is nonetheless **necessary and sufficient** for private-key cryptography: pseudorandom generators (Hastad, Impagliazzo, Levin, Luby), pseudorandom functions (Goldreich, Goldwasser, Micali) and pseudorandom permutations (Luby and Rackoff) are all constructible from it. Public-key encryption seems to demand stronger, structured assumptions (trapdoor functions or lattice problems).
 
-The principal structured assumptions used in practice are collected below, ordered roughly by decreasing strength of the problem (a reduction arrow $`A \Rightarrow B`$ means that solving $`A`$ solves $`B`$).
+The principal structured assumptions used in practice are collected below, ordered roughly by decreasing strength of the problem (a reduction arrow `A ⇒ B` means that solving `A` solves `B`).
 
 | Assumption | Statement | Used by |
 |---|---|---|
-| **Factoring** | Given $`n=pq`$, find $`p,q`$ | Rabin, RSA (via RSA problem) |
-| **RSA problem** | Given $`(n,e,c)`$, find $`m`$ with $`m^e \equiv c`$ | RSA |
-| **DLP** | Given $`(g, g^x)`$, find $`x`$ | DSA, Schnorr |
-| **CDH** | Given $`(g, g^a, g^b)`$, compute $`g^{ab}`$ | Diffie-Hellman |
-| **DDH** | Distinguish $`(g^a,g^b,g^{ab})`$ from $`(g^a,g^b,g^c)`$ | ElGamal IND-CPA |
+| **Factoring** | Given `n = pq`, find `p,q` | Rabin, RSA (via RSA problem) |
+| **RSA problem** | Given `(n,e,c)`, find `m` with `mᵉ ≡ c` | RSA |
+| **DLP** | Given `(g, gˣ)`, find `x` | DSA, Schnorr |
+| **CDH** | Given `(g, gᵃ, gᵇ)`, compute `gᵃᵇ` | Diffie-Hellman |
+| **DDH** | Distinguish `(gᵃ,gᵇ,gᵃᵇ)` from `(gᵃ,gᵇ,gᶜ)` | ElGamal IND-CPA |
 | **ECDLP** | DLP in an elliptic curve group | ECDH, ECDSA, EdDSA |
-| **LWE / M-LWE** | Distinguish $`(\mathbf{A},\mathbf{As}+\mathbf{e})`$ from uniform | ML-KEM, ML-DSA |
-| **SIS / M-SIS** | Find short $`\mathbf{x}\neq 0`$ with $`\mathbf{Ax}=0 \bmod q`$ | Lattice signatures |
+| **LWE / M-LWE** | Distinguish `(𝐀,𝐀𝐬+𝐞)` from uniform | ML-KEM, ML-DSA |
+| **SIS / M-SIS** | Find short `𝐱 ≠ 0` with `𝐀𝐱 = 0 mod q` | Lattice signatures |
 
-The chain $`\mathrm{DLP} \Leftarrow \mathrm{CDH} \Leftarrow \mathrm{DDH}`$ (in terms of what is solved) shows that DDH is the strongest assumption of the three.
+The chain `DLP ⇐ CDH ⇐ DDH` (in terms of what is solved) shows that DDH is the strongest assumption of the three.
 
 ### 2.6 Computational complexity of the key algorithms
 
 | Operation | Complexity (bit operations) |
 |---|---|
-| Schoolbook multiplication of $`k`$-bit integers | $`\mathcal{O}(k^2)`$ |
-| Karatsuba | $`\mathcal{O}(k^{\log_2 3})`$ |
-| Modular exponentiation $`a^e \bmod n`$, square-and-multiply | $`\mathcal{O}(k^3)`$ schoolbook |
-| Primality, Miller-Rabin with $`t`$ rounds | $`\mathcal{O}(t k^3)`$, error $`\le 4^{-t}`$ |
-| Primality, AKS (deterministic) | $`\tilde{\mathcal{O}}(k^{6})`$ |
-| Generic DLP in group of order $`n`$ (BSGS, Pollard rho) | $`\mathcal{O}(\sqrt{n})`$ |
-| Factoring by the General Number Field Sieve | $`L_n[\tfrac13,\, (64/9)^{1/3}]`$ |
+| Schoolbook multiplication of `k`-bit integers | `𝒪(k²)` |
+| Karatsuba | `𝒪(k^(log₂ 3))` |
+| Modular exponentiation `aᵉ mod n`, square-and-multiply | `𝒪(k³)` schoolbook |
+| Primality, Miller-Rabin with `t` rounds | `𝒪(t k³)`, error `≤ 4⁻ᵗ` |
+| Primality, AKS (deterministic) | `𝒪̃(k⁶)` |
+| Generic DLP in group of order `n` (BSGS, Pollard rho) | `𝒪(√n)` |
+| Factoring by the General Number Field Sieve | `Lₙ[1/3, (64/9)^(1/3)]` |
 
 where the subexponential function is defined as
 
-```math
-L_n[\alpha, c] = \exp\!\Bigl((c+o(1))\,(\ln n)^{\alpha}\,(\ln\ln n)^{1-\alpha}\Bigr).
+```text
+Lₙ[α, c] =   exp((c+o(1)) (ln n)^α (ln ln n)^(1−α)).
 ```
 
 ---
@@ -294,93 +294,93 @@ Information-theoretic (unconditional) security makes no assumption about adversa
 
 ### 3.1 Entropy measures
 
-For a discrete random variable $`X`$ with mass function $`p`$:
+For a discrete random variable `X` with mass function `p`:
 
-```math
-H(X) = -\sum_x p(x)\log_2 p(x), \qquad
-H_\infty(X) = -\log_2 \max_x p(x), \qquad
-G(X) = \sum_{i\ge 1} i\, p_{(i)} .
+```text
+H(X) = −Σₓ p(x) log₂ p(x),
+H_∞(X) = − log₂ maxₓ p(x),
+G(X) = Σ_(i≥1) i p₍ᵢ₎ .
 ```
 
-These are Shannon entropy, **min-entropy**, and **guessing entropy** (with probabilities sorted so that $`p_{(1)}\ge p_{(2)}\ge\cdots`$). They satisfy $`H_\infty(X) \le H(X) \le \log_2\lvert \mathcal{X}\rvert`$. Cryptographic security is governed by **min-entropy**, because an adversary guesses the most likely value first. Massey's inequality relates guessing to Shannon entropy when $`H(X)\ge 2`$:
+These are Shannon entropy, **min-entropy**, and **guessing entropy** (with probabilities sorted so that `p₍₁₎ ≥ p₍₂₎ ≥ ⋯`). They satisfy `H_∞(X) ≤ H(X) ≤   log₂| 𝒳|`. Cryptographic security is governed by **min-entropy**, because an adversary guesses the most likely value first. Massey's inequality relates guessing to Shannon entropy when `H(X) ≥ 2`:
 
-```math
-G(X) \;\ge\; 2^{H(X)-2} + 1.
+```text
+G(X)   ≥   2^(H(X)−2) + 1.
 ```
 
-For a uniformly random string over an alphabet of size $`a`$ and length $`n`$, all three measures coincide at $`n\log_2 a`$ bits (with $`G = (a^n+1)/2`$).
+For a uniformly random string over an alphabet of size `a` and length `n`, all three measures coincide at `n log₂ a` bits (with `G = (aⁿ+1)/2`).
 
 ### 3.2 Perfect secrecy
 
-An encryption scheme $`(\mathsf{Gen},\mathsf{Enc},\mathsf{Dec})`$ over message space $`\mathcal{M}`$ has **perfect secrecy** if for every distribution on $`\mathcal{M}`$, every $`m \in\mathcal{M}`$ and every ciphertext $`c`$ with $`\Pr[C=c]>0`$,
+An encryption scheme `(Gen,Enc,Dec)` over message space `ℳ` has **perfect secrecy** if for every distribution on `ℳ`, every `m ∈ ℳ` and every ciphertext `c` with `Pr[C = c] > 0`,
 
-```math
-\Pr[M=m \mid C=c] = \Pr[M=m].
+```text
+Pr[M = m ∣ C = c] =   Pr[M = m].
 ```
 
-Equivalently, $`I(M;C)=0`$, i.e. the mutual information vanishes.
+Equivalently, `I(M;C) = 0`, i.e. the mutual information vanishes.
 
-**Theorem (Shannon, 1949).** Perfect secrecy implies $`\lvert\mathcal{K}\rvert \ge \lvert\mathcal{M}\rvert`$.
+**Theorem (Shannon, 1949).** Perfect secrecy implies `|𝒦| ≥ |ℳ|`.
 
-*Proof sketch.* Fix a ciphertext $`c`$ with positive probability and let $`\mathcal{M}(c)=\lbrace \mathsf{Dec}_k(c):k\in\mathcal{K}\rbrace`$. If $`\lvert\mathcal{K}\rvert<\lvert\mathcal{M}\rvert`$ then $`\lvert\mathcal{M}(c)\rvert<\lvert\mathcal{M}\rvert`$, so some $`m'\notin\mathcal{M}(c)`$ has $`\Pr[M=m'\mid C=c]=0\neq\Pr[M=m']`$, a contradiction. $`\square`$
+*Proof sketch.* Fix a ciphertext `c` with positive probability and let `ℳ(c) = {Decₖ(c):k ∈ 𝒦}`. If `|𝒦| < |ℳ|` then `|ℳ(c)| < |ℳ|`, so some `m′ ∉ ℳ(c)` has `Pr[M = m′ ∣ C = c] = 0 ≠ Pr[M = m′]`, a contradiction. `□`
 
 ### 3.3 The one-time pad
 
-For $`\mathcal{M}=\mathcal{K}=\mathcal{C}=\lbrace 0,1\rbrace ^\ell`$ define $`\mathsf{Enc}_k(m)=m\oplus k`$. For any $`m,c`$ exactly one key ($`k=m\oplus c`$) maps $`m`$ to $`c`$, so
+For `ℳ = 𝒦 = 𝒞 = {0,1}^ℓ` define `Encₖ(m) = m ⊕ k`. For any `m,c` exactly one key (`k = m ⊕ c`) maps `m` to `c`, so
 
-```math
-\Pr[C=c\mid M=m] = \Pr[K=m\oplus c] = 2^{-\ell},
+```text
+Pr[C = c ∣ M = m] =   Pr[K = m ⊕ c] = 2^(−ℓ),
 ```
 
-independent of $`m`$. The scheme is perfectly secret. Its limitations are structural: the key must be as long as the message, uniformly random, and used **once**. Reuse yields $`c_1\oplus c_2=m_1\oplus m_2`$, the exact failure mode exploited in the Venona decrypts and, in a modern guise, in nonce reuse for stream-cipher-based AEAD.
+independent of `m`. The scheme is perfectly secret. Its limitations are structural: the key must be as long as the message, uniformly random, and used **once**. Reuse yields `c₁ ⊕ c₂ = m₁ ⊕ m₂`, the exact failure mode exploited in the Venona decrypts and, in a modern guise, in nonce reuse for stream-cipher-based AEAD.
 
 ### 3.4 Unicity distance
 
-Shannon quantified how much ciphertext an adversary requires before the key is, in principle, uniquely determined. With key entropy $`H(K)`$ and per-character language redundancy $`D=\log_2\lvert\Sigma\rvert - H_L`$,
+Shannon quantified how much ciphertext an adversary requires before the key is, in principle, uniquely determined. With key entropy `H(K)` and per-character language redundancy `D = log₂|Σ| − H_L`,
 
-```math
-U \;=\; \frac{H(K)}{D}.
+```text
+U   =    (H(K))/D .
 ```
 
-For a monoalphabetic substitution over English ($`\lvert\Sigma\rvert=26`$, $`H_L\approx 1.5`$ bits/char so $`D\approx 3.2`$), $`H(K)=\log_2(26!)\approx 88.4`$ bits, hence $`U\approx 27.6`$ characters. This explains why short cryptograms are ambiguous and longer ones are trivially solved, and it illustrates the broader lesson that **a large key space does not imply security when the plaintext is redundant**.
+For a monoalphabetic substitution over English (`|Σ| = 26`, `H_L ≈ 1.5` bits/char so `D ≈ 3.2`), `H(K) = log₂(26!) ≈ 88.4` bits, hence `U ≈ 27.6` characters. This explains why short cryptograms are ambiguous and longer ones are trivially solved, and it illustrates the broader lesson that **a large key space does not imply security when the plaintext is redundant**.
 
 ### 3.5 Randomness extraction and the leftover hash lemma
 
-Real entropy sources are imperfect. A **strong randomness extractor** converts a weak source into near-uniform bits. Let $`\mathcal{H}`$ be a 2-universal family of hash functions $`h:\lbrace 0,1\rbrace ^n\to\lbrace 0,1\rbrace ^m`$, i.e. $`\Pr_{h}[h(x)=h(x')]\le 2^{-m}`$ for $`x\neq x'`$.
+Real entropy sources are imperfect. A **strong randomness extractor** converts a weak source into near-uniform bits. Let `ℋ` be a 2-universal family of hash functions `h:{0,1}ⁿ → {0,1}ᵐ`, i.e. `Prₕ[h(x) = h(x′)] ≤ 2⁻ᵐ` for `x ≠ x′`.
 
-**Leftover Hash Lemma.** If $`H_\infty(X)\ge k`$ then
+**Leftover Hash Lemma.** If `H_∞(X) ≥ k` then
 
-```math
-\Delta\bigl((h, h(X)),\ (h, U_m)\bigr) \;\le\; \tfrac12\sqrt{2^{\,m-k}} .
+```text
+Δ((h, h(X)), (h, Uₘ))   ≤    1/2 √(2ᵐ⁻ᵏ) .
 ```
 
-Choosing $`m = k - 2\log_2(1/\varepsilon)`$ guarantees statistical distance at most $`\varepsilon/2`$. This is the theoretical justification for the *Extract* step of HKDF and for conditioning raw hardware entropy through a hash before use.
+Choosing `m = k − 2 log₂(1/ε)` guarantees statistical distance at most `ε/2`. This is the theoretical justification for the *Extract* step of HKDF and for conditioning raw hardware entropy through a hash before use.
 
 ### 3.6 Secret sharing
 
-Shamir's $`(t,n)`$ threshold scheme embeds a secret $`s\in\mathbb{F}_p`$ in a random polynomial of degree $`t-1`$:
+Shamir's `(t,n)` threshold scheme embeds a secret `s ∈ 𝔽ₚ` in a random polynomial of degree `t−1`:
 
-```math
-f(x) = s + a_1x + \cdots + a_{t-1}x^{t-1}, \qquad a_i \xleftarrow{R}\mathbb{F}_p,
+```text
+f(x) = s + a₁x + ⋯ + aₜ₋₁xᵗ⁻¹,       aᵢ ←[R]− 𝔽ₚ,
 ```
 
-and issues shares $`(x_i, f(x_i))`$ for distinct nonzero $`x_i`$. Any $`t`$ shares recover $`s`$ by Lagrange interpolation,
+and issues shares `(xᵢ, f(xᵢ))` for distinct nonzero `xᵢ`. Any `t` shares recover `s` by Lagrange interpolation,
 
-```math
-s = f(0) = \sum_{i\in S} y_i \prod_{\substack{j\in S\\ j\neq i}} \frac{x_j}{x_j - x_i} \pmod p,
+```text
+s = f(0) = Σ_(i∈S) yᵢ Π_(j∈S; j≠i) (xⱼ)/(xⱼ − xᵢ)   (mod p),
 ```
 
-whereas any $`t-1`$ shares are statistically independent of $`s`$ (each candidate secret is consistent with exactly one completion polynomial). The scheme is perfectly secret, linear, and homomorphic under share addition, properties exploited by threshold signatures and multiparty computation.
+whereas any `t−1` shares are statistically independent of `s` (each candidate secret is consistent with exactly one completion polynomial). The scheme is perfectly secret, linear, and homomorphic under share addition, properties exploited by threshold signatures and multiparty computation.
 
 ### 3.7 Unconditionally secure authentication
 
-Wegman and Carter (1981) showed that authentication also admits an information-theoretic treatment. With an $`\varepsilon`$-almost-strongly-universal family $`\lbrace h_k\rbrace`$ and a one-time pad $`r`$ for the tag,
+Wegman and Carter (1981) showed that authentication also admits an information-theoretic treatment. With an `ε`-almost-strongly-universal family `{hₖ}` and a one-time pad `r` for the tag,
 
-```math
-\tau = h_k(m)\oplus r
+```text
+τ = hₖ(m) ⊕ r
 ```
 
-is forgery-resistant with probability at most $`\varepsilon`$ against even a computationally unbounded adversary, provided $`(k,r)`$ is used once. **Poly1305 and GMAC are direct descendants**: they instantiate $`h_k`$ as polynomial evaluation over a large field and derive $`r`$ from a block cipher or stream cipher, trading unconditional security for key reuse under a computational assumption.
+is forgery-resistant with probability at most `ε` against even a computationally unbounded adversary, provided `(k,r)` is used once. **Poly1305 and GMAC are direct descendants**: they instantiate `hₖ` as polynomial evaluation over a large field and derive `r` from a block cipher or stream cipher, trading unconditional security for key reuse under a computational assumption.
 
 ---
 
@@ -388,89 +388,89 @@ is forgery-resistant with probability at most $`\varepsilon`$ against even a com
 
 ### 4.1 The reductionist paradigm
 
-Modern cryptography replaces the question *"is this scheme secure?"* with *"is this scheme at least as hard to break as a well-studied problem $`\Pi`$?"* A **security reduction** transforms any adversary $`\mathcal{A}`$ against scheme $`S`$ into an algorithm $`\mathcal{B}`$ against problem $`\Pi`$ such that
+Modern cryptography replaces the question *"is this scheme secure?"* with *"is this scheme at least as hard to break as a well-studied problem `Π`?"* A **security reduction** transforms any adversary `𝒜` against scheme `S` into an algorithm `ℬ` against problem `Π` such that
 
-```math
-\mathrm{Adv}^{\Pi}(\mathcal{B}) \;\ge\; \frac{1}{\ell}\,\mathrm{Adv}^{S}(\mathcal{A}) - \delta,
+```text
+Adv^Π(ℬ)   ≥    1/ℓ Adv^S(𝒜) − δ,
 ```
 
-with $`\mathcal{B}`$'s running time $`t' \approx t + \mathrm{poly}`$. The factor $`\ell`$ is the **tightness loss**. A reduction with large $`\ell`$ is formally valid but forces larger parameters to compensate, a phenomenon that explains certain disagreements between theoretical and recommended key sizes.
+with `ℬ`'s running time `t′ ≈ t + poly`. The factor `ℓ` is the **tightness loss**. A reduction with large `ℓ` is formally valid but forces larger parameters to compensate, a phenomenon that explains certain disagreements between theoretical and recommended key sizes.
 
 ### 4.2 Security games
 
 Properties are defined by experiments played between a challenger and an adversary. The two most consequential are:
 
-**IND-CPA.** The challenger samples $`k\leftarrow\mathsf{Gen}`$ and a bit $`b\xleftarrow{R}\lbrace 0,1\rbrace`$. The adversary submits pairs $`(m_0,m_1)`$ of equal length, receives $`\mathsf{Enc}_k(m_b)`$, may repeat, and outputs a guess $`b'`$. The advantage is
+**IND-CPA.** The challenger samples `k ← Gen` and a bit `b ←[R]− {0,1}`. The adversary submits pairs `(m₀,m₁)` of equal length, receives `Encₖ(m_b)`, may repeat, and outputs a guess `b′`. The advantage is
 
-```math
-\mathrm{Adv}^{\text{ind-cpa}}_\Pi(\mathcal{A}) = \Bigl\lvert \Pr[b'=b] - \tfrac12 \Bigr\rvert \cdot 2 .
+```text
+Advⁱⁿᵈ⁻ᶜᵖᵃ_Π(𝒜) = | Pr[b′ = b] − 1/2 | · 2 .
 ```
 
 **IND-CCA2.** As above, with additional access to a decryption oracle on any ciphertext except the challenge. This is the standard target for modern encryption because it captures active attackers and rules out malleability.
 
 **EUF-CMA.** For signatures and MACs: after adaptively obtaining tags on messages of its choice, the adversary must output a valid tag for a **new** message. The strong variant (**sEUF-CMA**) additionally forbids a new tag on an old message.
 
-**Authenticated encryption** is characterized by the conjunction IND-CPA $`\wedge`$ INT-CTXT (ciphertext integrity), which implies IND-CCA2.
+**Authenticated encryption** is characterized by the conjunction IND-CPA `∧` INT-CTXT (ciphertext integrity), which implies IND-CCA2.
 
 ### 4.3 PRFs, PRPs and the switching lemma
 
-A **pseudorandom function** family $`\lbrace F_k\rbrace`$ is secure if no efficient adversary distinguishes $`F_k`$ from a uniformly random function $`f`$:
+A **pseudorandom function** family `{Fₖ}` is secure if no efficient adversary distinguishes `Fₖ` from a uniformly random function `f`:
 
-```math
-\mathrm{Adv}^{\text{prf}}_F(\mathcal{A}) = \Bigl\lvert \Pr[\mathcal{A}^{F_k}=1] - \Pr[\mathcal{A}^{f}=1]\Bigr\rvert .
+```text
+Advᵖʳᶠ_F(𝒜) = | Pr[𝒜^(Fₖ) = 1] − Pr[𝒜ᶠ = 1]| .
 ```
 
-A **pseudorandom permutation** replaces $`f`$ by a random permutation $`\pi`$. A block cipher is modelled as a PRP. The **PRP/PRF switching lemma** bounds the cost of treating a PRP as a PRF: for an $`n`$-bit block and $`q`$ queries,
+A **pseudorandom permutation** replaces `f` by a random permutation `π`. A block cipher is modelled as a PRP. The **PRP/PRF switching lemma** bounds the cost of treating a PRP as a PRF: for an `n`-bit block and `q` queries,
 
-```math
-\bigl\lvert \Pr[\mathcal{A}^{\pi}=1]-\Pr[\mathcal{A}^{f}=1]\bigr\rvert \;\le\; \frac{q(q-1)}{2^{n+1}} .
+```text
+| Pr[𝒜^π = 1]− Pr[𝒜ᶠ = 1]|   ≤    (q(q−1))/(2ⁿ⁺¹) .
 ```
 
-This is the origin of the **birthday-bound limit** on all block-cipher modes: with $`n=128`$, security erodes meaningfully only near $`q\approx 2^{64}`$ blocks, whereas with $`n=64`$ (3DES, Blowfish) it erodes near $`2^{32}`$ blocks, which is the Sweet32 attack.
+This is the origin of the **birthday-bound limit** on all block-cipher modes: with `n = 128`, security erodes meaningfully only near `q ≈ 2⁶⁴` blocks, whereas with `n = 64` (3DES, Blowfish) it erodes near `2³²` blocks, which is the Sweet32 attack.
 
 ### 4.4 Hybrid arguments
 
-To prove $`X_0\approx_c X_m`$ it suffices to exhibit a chain $`X_0\approx_c X_1\approx_c\cdots\approx_c X_m`$, whence
+To prove `X₀ ≈_c Xₘ` it suffices to exhibit a chain `X₀ ≈_c X₁ ≈_c⋯ ≈_c Xₘ`, whence
 
-```math
-\mathrm{Adv}(X_0,X_m) \;\le\; \sum_{i=1}^{m}\mathrm{Adv}(X_{i-1},X_i).
+```text
+Adv(X₀,Xₘ)   ≤   Σᵢ₌₁ᵐAdv(Xᵢ₋₁,Xᵢ).
 ```
 
-The hybrid argument is the workhorse for proving that multi-message security follows from single-message security, at a loss of a factor $`m`$. Its *concrete* consequence is that using one key for $`2^{40}`$ messages costs forty bits of security margin in the worst case.
+The hybrid argument is the workhorse for proving that multi-message security follows from single-message security, at a loss of a factor `m`. Its *concrete* consequence is that using one key for `2⁴⁰` messages costs forty bits of security margin in the worst case.
 
 ### 4.5 Idealized models
 
 | Model | Idealization | Strength | Criticism |
 |---|---|---|---|
 | **Standard model** | No idealization | Strongest guarantee | Efficient constructions are often unavailable |
-| **Random Oracle Model (ROM)** | $`H`$ is a truly random function accessible by oracle | Enables tight, efficient proofs (OAEP, PSS, Fiat-Shamir) | Canetti, Goldreich and Halevi (1998) exhibit contrived schemes secure in ROM and insecure under every instantiation |
-| **Ideal Cipher Model** | $`E_k`$ is an independent random permutation per key | Analysis of Even-Mansour, hash constructions | Same style of criticism |
-| **Generic Group Model** | Group elements are opaque handles | Lower bounds of $`\Omega(\sqrt{n})`$ for DLP | Real groups have structure (index calculus on $`\mathbb{F}_p^*`$) |
+| **Random Oracle Model (ROM)** | `H` is a truly random function accessible by oracle | Enables tight, efficient proofs (OAEP, PSS, Fiat-Shamir) | Canetti, Goldreich and Halevi (1998) exhibit contrived schemes secure in ROM and insecure under every instantiation |
+| **Ideal Cipher Model** | `Eₖ` is an independent random permutation per key | Analysis of Even-Mansour, hash constructions | Same style of criticism |
+| **Generic Group Model** | Group elements are opaque handles | Lower bounds of `Ω(√n)` for DLP | Real groups have structure (index calculus on `𝔽ₚ*`) |
 | **Algebraic Group Model** | Adversary outputs group elements with explicit representations | Proofs for SNARKs, BLS | Stronger than generic group model assumptions |
 
 In practice, ROM proofs are widely accepted heuristics: a scheme provably secure in ROM and instantiated with a well-designed hash has, to date, never been broken solely through the instantiation.
 
 ### 4.6 Universal composability
 
-The **UC framework** (Canetti, 2001) defines security by indistinguishability between a real protocol execution and an interaction with an *ideal functionality* $`\mathcal{F}`$, in the presence of an environment $`\mathcal{Z}`$ that orchestrates everything. A protocol $`\pi`$ UC-realizes $`\mathcal{F}`$ if for every real adversary $`\mathcal{A}`$ there exists a simulator $`\mathcal{S}`$ with
+The **UC framework** (Canetti, 2001) defines security by indistinguishability between a real protocol execution and an interaction with an *ideal functionality* `ℱ`, in the presence of an environment `𝒵` that orchestrates everything. A protocol `π` UC-realizes `ℱ` if for every real adversary `𝒜` there exists a simulator `𝒮` with
 
-```math
-\mathrm{EXEC}_{\pi,\mathcal{A},\mathcal{Z}} \;\approx_c\; \mathrm{EXEC}_{\mathcal{F},\mathcal{S},\mathcal{Z}} \quad \text{for all PPT } \mathcal{Z}.
+```text
+EXEC_(π,𝒜,𝒵)   ≈_c EXEC_(ℱ,𝒮,𝒵)     for all PPT 𝒵.
 ```
 
 The **composition theorem** then guarantees that a UC-secure subprotocol can be substituted for its ideal functionality inside a larger protocol without loss. This is the formal justification for modular protocol design and, equally, a warning: **security proofs for primitives do not compose automatically into secure protocols** unless the composition is itself analysed.
 
 ### 4.7 Concrete versus asymptotic security
 
-Asymptotic statements ("negligible in $`\lambda`$") do not prescribe parameters. Engineering requires **concrete bounds** of the form
+Asymptotic statements ("negligible in `λ`") do not prescribe parameters. Engineering requires **concrete bounds** of the form
 
-```math
-\mathrm{Adv}(\mathcal{A}) \;\le\; \frac{t}{2^{\lambda}} + \frac{q^2}{2^{n}} + \cdots,
+```text
+Adv(𝒜)   ≤    t/(2^λ) + q²/(2ⁿ) + ⋯,
 ```
 
-where $`t`$ is adversarial work and $`q`$ the number of oracle queries. The standard convention defines a primitive to have **$`\lambda`$ bits of security** if the best known attack requires $`\approx 2^{\lambda}`$ elementary operations. Appendix B tabulates equivalences across families.
+where `t` is adversarial work and `q` the number of oracle queries. The standard convention defines a primitive to have **`λ` bits of security** if the best known attack requires `≈ 2^λ` elementary operations. Appendix B tabulates equivalences across families.
 
-> **Relation to PlanIt.** Concrete security is how PlanIt's AES-256-GCM usage is judged in Section 26. The relevant bound is the random-IV collision probability $`q^2/2^{97}`$ (96-bit IVs) derived from the birthday inequality of Section 2.4, together with the switching-lemma term above.
+> **Relation to PlanIt.** Concrete security is how PlanIt's AES-256-GCM usage is judged in Section 26. The relevant bound is the random-IV collision probability `q²/2⁹⁷` (96-bit IVs) derived from the birthday inequality of Section 2.4, together with the switching-lemma term above.
 
 ---
 
@@ -480,84 +480,76 @@ where $`t`$ is adversarial work and $`q`$ the number of oracle queries. The stan
 
 ### 5.1 Definition and design philosophy
 
-A **block cipher** is a keyed family of permutations $`E:\lbrace 0,1\rbrace ^{\kappa}\times\lbrace 0,1\rbrace ^{n}\to\lbrace 0,1\rbrace ^{n}`$ such that each $`E_K=E(K,\cdot)`$ is a bijection with efficiently computable inverse $`E_K^{-1}`$. Shannon's heuristics of **confusion** (a complex relationship between key and ciphertext) and **diffusion** (dissipation of plaintext statistics across the ciphertext) govern all practical designs, which iterate a *round function* $`R`$ with independent *round keys* $`K_1,\dots,K_r`$ derived by a key schedule:
+A **block cipher** is a keyed family of permutations `E:{0,1}^κ × {0,1}ⁿ → {0,1}ⁿ` such that each `E_K = E(K, ·)` is a bijection with efficiently computable inverse `E_K⁻¹`. Shannon's heuristics of **confusion** (a complex relationship between key and ciphertext) and **diffusion** (dissipation of plaintext statistics across the ciphertext) govern all practical designs, which iterate a *round function* `R` with independent *round keys* `K₁,…,Kᵣ` derived by a key schedule:
 
-```math
-E_K(P) = R_{K_r}\circ R_{K_{r-1}}\circ\cdots\circ R_{K_1}(P).
+```text
+E_K(P) = R_(Kᵣ) ∘ R_(Kᵣ₋₁) ∘ ⋯ ∘ R_(K₁)(P).
 ```
 
 Two structural templates dominate.
 
-**Feistel networks.** The state is split into halves $`(L_i,R_i)`$ and updated by
+**Feistel networks.** The state is split into halves `(Lᵢ,Rᵢ)` and updated by
 
-```math
-L_{i} = R_{i-1}, \qquad R_{i} = L_{i-1}\oplus F(R_{i-1},K_i).
+```text
+Lᵢ = Rᵢ₋₁,       Rᵢ = Lᵢ₋₁ ⊕ F(Rᵢ₋₁,Kᵢ).
 ```
 
-Invertibility holds for *arbitrary* $`F`$, since $`L_{i-1}=R_i\oplus F(L_i,K_i)`$. Luby and Rackoff proved that three rounds with independent random round functions yield a secure PRP against chosen-plaintext adversaries, and four rounds yield a strong PRP secure against chosen-ciphertext adversaries. DES, Blowfish and Camellia are Feistel designs.
+Invertibility holds for *arbitrary* `F`, since `Lᵢ₋₁ = Rᵢ ⊕ F(Lᵢ,Kᵢ)`. Luby and Rackoff proved that three rounds with independent random round functions yield a secure PRP against chosen-plaintext adversaries, and four rounds yield a strong PRP secure against chosen-ciphertext adversaries. DES, Blowfish and Camellia are Feistel designs.
 
 **Substitution-permutation networks (SPN).** Each round applies a layer of nonlinear substitution boxes followed by a linear diffusion layer and key addition. SPNs are inherently parallel and underlie AES.
 
 ### 5.2 The Data Encryption Standard
 
-DES has a 64-bit block, 56-bit key and 16 Feistel rounds with an expansion, eight 6-to-4-bit S-boxes and a permutation inside $`F`$. Its principal liabilities are quantitative:
+DES has a 64-bit block, 56-bit key and 16 Feistel rounds with an expansion, eight 6-to-4-bit S-boxes and a permutation inside `F`. Its principal liabilities are quantitative:
 
-- **Key size.** Exhaustive search costs $`2^{55}`$ expected trials, practical since the late 1990s.
-- **Block size.** With $`n=64`$ the birthday bound reaches $`2^{32}`$ blocks (about 32 GiB), enabling the *Sweet32* plaintext-recovery attack against CBC.
-- **Meet-in-the-middle on double encryption.** For $`E_{K_2}(E_{K_1}(P))`$ the adversary tabulates $`E_{k}(P)`$ for all $`k`$ and matches against $`E^{-1}_{k'}(C)`$. Time $`\approx 2^{\kappa}`$ and memory $`\approx 2^{\kappa}`$ replace the naive $`2^{2\kappa}`$, so 2DES offers only about 57 bits. Triple DES (EDE) retains an effective strength of $`2^{112}`$ at best, and is deprecated.
+- **Key size.** Exhaustive search costs `2⁵⁵` expected trials, practical since the late 1990s.
+- **Block size.** With `n = 64` the birthday bound reaches `2³²` blocks (about 32 GiB), enabling the *Sweet32* plaintext-recovery attack against CBC.
+- **Meet-in-the-middle on double encryption.** For `E_(K₂)(E_(K₁)(P))` the adversary tabulates `Eₖ(P)` for all `k` and matches against `E⁻¹_(k′)(C)`. Time `≈ 2^κ` and memory `≈ 2^κ` replace the naive `2^(2κ)`, so 2DES offers only about 57 bits. Triple DES (EDE) retains an effective strength of `2¹¹²` at best, and is deprecated.
 
 ### 5.3 The Advanced Encryption Standard
 
-AES (Rijndael, Daemen and Rijmen) is an SPN with block size $`n=128`$ and key size $`\kappa\in\lbrace 128,192,256\rbrace`$ giving $`r\in\lbrace 10,12,14\rbrace`$ rounds. The 16-byte state is a $`4\times4`$ matrix over $`\mathbb{F}_{2^8}=\mathbb{F}_2[X]/(X^8+X^4+X^3+X+1)`$. One round comprises four operations.
+AES (Rijndael, Daemen and Rijmen) is an SPN with block size `n = 128` and key size `κ ∈ {128,192,256}` giving `r ∈ {10,12,14}` rounds. The 16-byte state is a `4 × 4` matrix over `𝔽_(2⁸) = 𝔽₂[X]/(X⁸+X⁴+X³+X+1)`. One round comprises four operations.
 
-**SubBytes.** Each byte $`x`$ is replaced by
+**SubBytes.** Each byte `x` is replaced by
 
-```math
-S(x) = A\cdot x^{-1} \oplus \mathtt{0x63}, \qquad x^{-1}:=x^{254}\ \text{in}\ \mathbb{F}_{2^8}\ (0^{-1}:=0),
+```text
+S(x) = A · x⁻¹ ⊕ 0x63,       x⁻¹ := x²⁵⁴ in 𝔽_(2⁸) (0⁻¹ := 0),
 ```
 
-where $`A`$ is a fixed $`8\times8`$ circulant matrix over $`\mathbb{F}_2`$. The field-inversion core was chosen for its optimal resistance to differential and linear attacks: the maximum differential probability is $`4/256=2^{-6}`$ and the maximum absolute linear correlation is $`2^{-3}`$.
+where `A` is a fixed `8 × 8` circulant matrix over `𝔽₂`. The field-inversion core was chosen for its optimal resistance to differential and linear attacks: the maximum differential probability is `4/256 = 2⁻⁶` and the maximum absolute linear correlation is `2⁻³`.
 
-**ShiftRows.** Row $`i`$ of the state is cyclically rotated left by $`i`$ positions, ensuring that the four bytes of a column are spread across four distinct columns after one round.
+**ShiftRows.** Row `i` of the state is cyclically rotated left by `i` positions, ensuring that the four bytes of a column are spread across four distinct columns after one round.
 
-**MixColumns.** Each column $`(s_0,s_1,s_2,s_3)^{\top}`$ is multiplied by a fixed Maximum Distance Separable (MDS) matrix:
+**MixColumns.** Each column `(s₀,s₁,s₂,s₃)ᵀ` is multiplied by a fixed Maximum Distance Separable (MDS) matrix:
 
-```math
-\begin{pmatrix} s_0'\\ s_1'\\ s_2'\\ s_3' \end{pmatrix}
-=
-\begin{pmatrix}
-2 & 3 & 1 & 1\\
-1 & 2 & 3 & 1\\
-1 & 1 & 2 & 3\\
-3 & 1 & 1 & 2
-\end{pmatrix}
-\begin{pmatrix} s_0\\ s_1\\ s_2\\ s_3 \end{pmatrix}
-\quad\text{over }\mathbb{F}_{2^8}.
+```text
+[ s₀′ ]     [ 2  3  1  1 ] [ s₀ ]
+[ s₁′ ]  =  [ 1  2  3  1 ] [ s₁ ]    over 𝔽_(2⁸).
+[ s₂′ ]     [ 1  1  2  3 ] [ s₂ ]
+[ s₃′ ]     [ 3  1  1  2 ] [ s₃ ]
 ```
 
 The MDS property gives a **branch number** of 5: the sum of active bytes at the input and output of MixColumns is at least five whenever the input is nonzero.
 
 **AddRoundKey.** The state is XORed with the round key.
 
-**Key schedule.** Words $`w_i\in\mathbb{F}_2^{32}`$ are produced by $`w_i = w_{i-N_k}\oplus T(w_{i-1})`$ at positions divisible by $`N_k`$ (where $`T=\mathrm{SubWord}\circ\mathrm{RotWord}\ \oplus\ \mathrm{Rcon}_{i/N_k}`$ and $`\mathrm{Rcon}_j = X^{\,j-1}\in\mathbb{F}_{2^8}`$), and by $`w_i=w_{i-N_k}\oplus w_{i-1}`$ otherwise.
+**Key schedule.** Words `wᵢ ∈ 𝔽₂³²` are produced by `wᵢ = w_(i−Nₖ) ⊕ T(wᵢ₋₁)` at positions divisible by `Nₖ` (where `T = SubWord ∘ RotWord ⊕ Rcon_(i/Nₖ)` and `Rconⱼ = Xʲ⁻¹ ∈ 𝔽_(2⁸)`), and by `wᵢ = w_(i−Nₖ) ⊕ wᵢ₋₁` otherwise.
 
-**Wide-trail strategy.** The branch number bound implies that any four-round trail contains at least $`25`$ active S-boxes. Combining with the S-box bounds yields
+**Wide-trail strategy.** The branch number bound implies that any four-round trail contains at least `25` active S-boxes. Combining with the S-box bounds yields
 
-```math
-\mathrm{DP}_{\max}^{(4\text{ rounds})} \le (2^{-6})^{25} = 2^{-150},
-\qquad
-\lvert \mathrm{LC}\rvert_{\max}^{(4\text{ rounds})}\le (2^{-3})^{25} = 2^{-75},
+```text
+DP_(max)⁽⁴ʳᵒᵘⁿᵈˢ⁾ ≤ (2⁻⁶)²⁵ = 2⁻¹⁵⁰,       | LC|_(max)⁽⁴ʳᵒᵘⁿᵈˢ⁾ ≤ (2⁻³)²⁵ = 2⁻⁷⁵,
 ```
 
-which is why AES is provably resistant to classical differential and linear cryptanalysis already after a small number of rounds. The best published single-key attacks (biclique, Bogdanov, Khovratovich and Rechberger, 2011) reduce the complexity of full AES-256 only marginally (to about $`2^{254.4}`$), which is of no practical relevance.
+which is why AES is provably resistant to classical differential and linear cryptanalysis already after a small number of rounds. The best published single-key attacks (biclique, Bogdanov, Khovratovich and Rechberger, 2011) reduce the complexity of full AES-256 only marginally (to about `2^(254.4)`), which is of no practical relevance.
 
 ### 5.4 Cryptanalytic techniques
 
 | Technique | Principle | Data requirement |
 |---|---|---|
-| **Exhaustive search** | Enumerate $`2^{\kappa}`$ keys | Negligible |
-| **Differential** (Biham-Shamir) | Track $`\Pr[\Delta_{\text{out}}\mid\Delta_{\text{in}}]`$ through rounds | DES: $`\approx 2^{47}`$ chosen plaintexts |
-| **Linear** (Matsui) | Exploit biased parity relations $`\bigoplus_i P_i\oplus\bigoplus_j C_j = \bigoplus_k K_k`$ with bias $`\varepsilon`$ | DES: $`\approx 2^{43}`$ known plaintexts, data $`\propto \varepsilon^{-2}`$ |
+| **Exhaustive search** | Enumerate `2^κ` keys | Negligible |
+| **Differential** (Biham-Shamir) | Track `Pr[Δₒᵤₜ ∣ Δᵢₙ]` through rounds | DES: `≈ 2⁴⁷` chosen plaintexts |
+| **Linear** (Matsui) | Exploit biased parity relations `⨁ᵢ Pᵢ ⊕ ⨁ⱼ Cⱼ = ⨁ₖ Kₖ` with bias `ε` | DES: `≈ 2⁴³` known plaintexts, data `∝ ε⁻²` |
 | **Integral / Square** | Track balanced multisets | Few rounds |
 | **Related-key** | Exploit structured key relations | Not relevant to correctly used keys |
 | **Algebraic** | Solve multivariate quadratic systems | Not effective on full AES |
@@ -574,113 +566,111 @@ A block cipher encrypts exactly one block. A **mode of operation** extends it to
 
 | Mode | Equation | Principal pathologies |
 |---|---|---|
-| **ECB** | $`C_i=E_K(P_i)`$ | Deterministic: equal blocks leak equality (the "ECB penguin"). Never IND-CPA. |
-| **CBC** | $`C_i=E_K(P_i\oplus C_{i-1}),\ C_0=\mathrm{IV}`$ | Requires unpredictable IV. Malleable. Padding-oracle attacks (Vaudenay, 2002). Birthday-bound $`\approx \sigma^2/2^{n}`$ in $`\sigma`$ blocks. |
-| **CTR** | $`C_i=P_i\oplus E_K(N\,\Vert\, i)`$ | Nonce reuse is catastrophic: $`C\oplus C'=P\oplus P'`$. Malleable at bit level. |
+| **ECB** | `Cᵢ = E_K(Pᵢ)` | Deterministic: equal blocks leak equality (the "ECB penguin"). Never IND-CPA. |
+| **CBC** | `Cᵢ = E_K(Pᵢ ⊕ Cᵢ₋₁), C₀ = IV` | Requires unpredictable IV. Malleable. Padding-oracle attacks (Vaudenay, 2002). Birthday-bound `≈ σ²/2ⁿ` in `σ` blocks. |
+| **CTR** | `Cᵢ = Pᵢ ⊕ E_K(N ‖ i)` | Nonce reuse is catastrophic: `C ⊕ C′ = P ⊕ P′`. Malleable at bit level. |
 | **CFB / OFB** | Feedback of ciphertext / keystream | Largely superseded. |
-| **XTS** | $`C_i = E_K(P_i\oplus T_i)\oplus T_i,\ T_i=E_{K'}(\text{sector})\cdot\alpha^i`$ | Narrow-block tweakable mode for disks. No authentication. |
+| **XTS** | `Cᵢ = E_K(Pᵢ ⊕ Tᵢ) ⊕ Tᵢ, Tᵢ = E_(K′)(sector) · αⁱ` | Narrow-block tweakable mode for disks. No authentication. |
 
 All of the above provide **no integrity**. Applying them without a MAC is the defining anti-pattern of historical cryptographic engineering.
 
 ### 6.2 The generic composition problem
 
-Bellare and Namprempre (2000) analysed three ways of combining an encryption scheme $`\mathsf{Enc}`$ with a MAC $`\mathsf{Mac}`$:
+Bellare and Namprempre (2000) analysed three ways of combining an encryption scheme `Enc` with a MAC `Mac`:
 
 | Composition | Construction | Verdict |
 |---|---|---|
-| Encrypt-and-MAC | $`\mathsf{Enc}(m)\,\Vert\,\mathsf{Mac}(m)`$ | Insecure in general (tag may leak plaintext, as in early SSH). |
-| MAC-then-Encrypt | $`\mathsf{Enc}(m\,\Vert\,\mathsf{Mac}(m))`$ | Fragile; enables padding-oracle classes (TLS 1.0 to 1.2 CBC suites). |
-| **Encrypt-then-MAC** | $`c=\mathsf{Enc}(m),\ \mathsf{Mac}(c)`$ | **Generically secure** (IND-CCA2 and INT-CTXT). |
+| Encrypt-and-MAC | `Enc(m) ‖ Mac(m)` | Insecure in general (tag may leak plaintext, as in early SSH). |
+| MAC-then-Encrypt | `Enc(m ‖ Mac(m))` | Fragile; enables padding-oracle classes (TLS 1.0 to 1.2 CBC suites). |
+| **Encrypt-then-MAC** | `c = Enc(m), Mac(c)` | **Generically secure** (IND-CCA2 and INT-CTXT). |
 
 ### 6.3 Authenticated Encryption with Associated Data (AEAD)
 
-An AEAD scheme is a pair $`(\mathsf{Enc},\mathsf{Dec})`$ with the syntax
+An AEAD scheme is a pair `(Enc,Dec)` with the syntax
 
-```math
-(C,T)=\mathsf{Enc}_K(N,A,P),\qquad P\ \text{or}\ \bot=\mathsf{Dec}_K(N,A,C,T),
+```text
+(C,T) = Enc_K(N,A,P),      P or ⊥ = Dec_K(N,A,C,T),
 ```
 
-where $`N`$ is a nonce and $`A`$ is **associated data**: information authenticated but not encrypted (headers, record identifiers). Security is the conjunction of IND-CPA (with nonce-respecting adversaries) and INT-CTXT. Modern standardized AEADs include AES-GCM, ChaCha20-Poly1305, AES-CCM, OCB3 and the nonce-misuse-resistant AES-GCM-SIV.
+where `N` is a nonce and `A` is **associated data**: information authenticated but not encrypted (headers, record identifiers). Security is the conjunction of IND-CPA (with nonce-respecting adversaries) and INT-CTXT. Modern standardized AEADs include AES-GCM, ChaCha20-Poly1305, AES-CCM, OCB3 and the nonce-misuse-resistant AES-GCM-SIV.
 
 ### 6.4 Galois/Counter Mode in full
 
-For key $`K\in\lbrace 0,1\rbrace ^{256}`$, 96-bit nonce $`N`$, associated data $`A`$ and plaintext $`P=P_1\Vert\cdots\Vert P_m`$:
+For key `K ∈ {0,1}²⁵⁶`, 96-bit nonce `N`, associated data `A` and plaintext `P = P₁‖⋯‖ Pₘ`:
 
-```math
-H = E_K(0^{128}), \qquad J_0 = N\,\Vert\,0^{31}1, \qquad C_i = P_i\oplus E_K\bigl(\mathrm{inc}_{32}^{\,i}(J_0)\bigr).
+```text
+H = E_K(0¹²⁸),       J₀ = N ‖ 0³¹1,       Cᵢ = Pᵢ ⊕ E_K(inc₃₂ⁱ(J₀)).
 ```
 
-Authentication evaluates a polynomial in the secret point $`H`$ over $`\mathbb{F}_{2^{128}}=\mathbb{F}_2[X]/(X^{128}+X^7+X^2+X+1)`$:
+Authentication evaluates a polynomial in the secret point `H` over `𝔽_(2¹²⁸) = 𝔽₂[X]/(X¹²⁸+X⁷+X²+X+1)`:
 
-```math
-\mathrm{GHASH}_H(A,C)=\sum_{i=1}^{\ell} X_i\cdot H^{\ell-i+1}, \qquad T = E_K(J_0)\oplus \mathrm{GHASH}_H(A,C),
+```text
+GHASH_H(A,C) = Σᵢ₌₁^ℓ Xᵢ · H^(ℓ−i+1),       T = E_K(J₀) ⊕ GHASH_H(A,C),
 ```
 
-where $`X_1,\dots,X_\ell`$ are the 128-bit blocks of $`A\Vert\mathrm{pad}\Vert C\Vert\mathrm{pad}\Vert[\lvert A\rvert]_{64}\Vert[\lvert C\rvert]_{64}`$. When the IV is not 96 bits, $`J_0`$ is instead defined as $`\mathrm{GHASH}_H(\mathrm{IV}\,\Vert\,\mathrm{pad}\,\Vert\,[\lvert\mathrm{IV}\rvert]_{128})`$.
+where `X₁,…,X_ℓ` are the 128-bit blocks of `A‖pad‖ C‖pad‖[| A|]₆₄‖[| C|]₆₄`. When the IV is not 96 bits, `J₀` is instead defined as `GHASH_H(IV ‖ pad ‖ [|IV|]₁₂₈)`.
 
-**Concrete security (McGrew and Viega; Iwata, Ohashi, Minematsu).** For an adversary making $`q_e`$ encryption queries and $`q_v`$ forgery attempts, with $`\sigma`$ total blocks and $`\ell`$ the maximum message length in blocks,
+**Concrete security (McGrew and Viega; Iwata, Ohashi, Minematsu).** For an adversary making `qₑ` encryption queries and `qᵥ` forgery attempts, with `σ` total blocks and `ℓ` the maximum message length in blocks,
 
-```math
-\mathrm{Adv}^{\text{ind-cpa}}_{\text{GCM}}\ \lesssim\ \frac{\sigma^2}{2^{129}}+\mathrm{Adv}^{\text{prp}}_{E},\qquad
-\mathrm{Adv}^{\text{auth}}_{\text{GCM}}\ \lesssim\ \frac{q_v\,\ell}{2^{128}}+\mathrm{Adv}^{\text{prp}}_{E}.
+```text
+Advⁱⁿᵈ⁻ᶜᵖᵃ_GCM ≲   σ²/(2¹²⁹) +Advᵖʳᵖ_E,
+Advᵃᵘᵗʰ_GCM ≲   (qᵥ ℓ)/(2¹²⁸) +Advᵖʳᵖ_E.
 ```
 
-**Nonce misuse.** If a nonce repeats under one key, two consequences follow. First, $`C\oplus C'=P\oplus P'`$ leaks plaintext relationships. Second, the forgery polynomial $`\mathrm{GHASH}`$ difference has $`H`$ as a root, so $`H`$ is recoverable by factoring a degree-$`\ell`$ polynomial over $`\mathbb{F}_{2^{128}}`$ (Joux's "forbidden attack"), after which arbitrary forgeries are possible. NIST SP 800-38D therefore limits random 96-bit IV usage to $`2^{32}`$ invocations per key, giving collision probability
+**Nonce misuse.** If a nonce repeats under one key, two consequences follow. First, `C ⊕ C′ = P ⊕ P′` leaks plaintext relationships. Second, the forgery polynomial `GHASH` difference has `H` as a root, so `H` is recoverable by factoring a degree-`ℓ` polynomial over `𝔽_(2¹²⁸)` (Joux's "forbidden attack"), after which arbitrary forgeries are possible. NIST SP 800-38D therefore limits random 96-bit IV usage to `2³²` invocations per key, giving collision probability
 
-```math
-\Pr[\text{IV collision}]\ \le\ \binom{2^{32}}{2}2^{-96}\ \approx\ 2^{-33}.
+```text
+Pr[IV collision] ≤ C(2³², 2)2⁻⁹⁶ ≈ 2⁻³³.
 ```
 
 ### 6.5 ChaCha20-Poly1305 and misuse-resistant designs
 
-ChaCha20-Poly1305 (RFC 8439) pairs a 256-bit-key stream cipher (Section 7) with a one-time authenticator. Its principal virtue is constant-time performance on hardware lacking AES acceleration. **AES-GCM-SIV** (RFC 8452) derives a synthetic IV from the message through a POLYVAL hash, so a nonce repetition leaks only the equality of identical $`(A,P)`$ pairs rather than collapsing authentication. This is the **deterministic AEAD** security notion (DAE, Rogaway and Shrimpton, 2006) generalized to nonce-misuse resistance.
+ChaCha20-Poly1305 (RFC 8439) pairs a 256-bit-key stream cipher (Section 7) with a one-time authenticator. Its principal virtue is constant-time performance on hardware lacking AES acceleration. **AES-GCM-SIV** (RFC 8452) derives a synthetic IV from the message through a POLYVAL hash, so a nonce repetition leaks only the equality of identical `(A,P)` pairs rather than collapsing authentication. This is the **deterministic AEAD** security notion (DAE, Rogaway and Shrimpton, 2006) generalized to nonce-misuse resistance.
 
 ### 6.6 Key wrapping, deterministic encryption and format preservation
 
 - **Key wrap** (AES-KW, AES-KWP) provides deterministic authenticated encryption for key material, where nonce management would be a liability.
 - **Format-preserving encryption** (FF1, FF3-1) encrypts, say, a 16-digit number to a 16-digit number. It leaks equality for fixed tweaks and carries domain-size restrictions, so it should be employed only where schema constraints demand it.
-- **Blind indices.** Deterministic keyed hashing $`\mathrm{HMAC}_{K_{\text{idx}}}(x)`$ enables equality search over encrypted fields at the price of leaking equality patterns.
+- **Blind indices.** Deterministic keyed hashing `HMAC_(K_idx)(x)` enables equality search over encrypted fields at the price of leaking equality patterns.
 
-> **Relation to PlanIt.** `backend/services/payments/fieldCrypto.js` is a textbook AEAD deployment: 96-bit random IV, 128-bit tag, and a record identifier bound through the associated data $`A`$. `backend/models/PlatformAnalytics.js` uses a blind-index construction in precisely the sense above. Both are analysed quantitatively in Section 26.
+> **Relation to PlanIt.** `backend/services/payments/fieldCrypto.js` is a textbook AEAD deployment: 96-bit random IV, 128-bit tag, and a record identifier bound through the associated data `A`. `backend/models/PlatformAnalytics.js` uses a blind-index construction in precisely the sense above. Both are analysed quantitatively in Section 26.
 
 ---
 
 ## 7. Stream Ciphers
 
-A **stream cipher** expands a short key (and nonce) into a long keystream $`Z`$ and encrypts by $`C=P\oplus Z`$. Its security notion is that $`Z`$ be computationally indistinguishable from uniform bits, i.e. that the generator be a **pseudorandom generator** (PRG).
+A **stream cipher** expands a short key (and nonce) into a long keystream `Z` and encrypts by `C = P ⊕ Z`. Its security notion is that `Z` be computationally indistinguishable from uniform bits, i.e. that the generator be a **pseudorandom generator** (PRG).
 
 ### 7.1 Linear feedback shift registers
 
-An LFSR of length $`L`$ with connection polynomial $`c(X)=1+c_1X+\cdots+c_LX^L`$ produces $`s_{t}=\bigoplus_{i=1}^{L}c_i s_{t-i}`$. With a primitive connection polynomial the period is $`2^L-1`$. LFSRs are **linearly predictable**: the Berlekamp-Massey algorithm recovers the entire register from $`2L`$ output bits in $`\mathcal{O}(L^2)`$ operations. Secure designs must therefore inject nonlinearity (filter generators, combiners, NLFSRs), though correlation attacks (Siegenthaler) and algebraic attacks have broken many such designs (A5/1, E0, Crypto1).
+An LFSR of length `L` with connection polynomial `c(X) = 1+c₁X+⋯+c_L Xᴸ` produces `sₜ = ⨁ᵢ₌₁ᴸcᵢ sₜ₋ᵢ`. With a primitive connection polynomial the period is `2ᴸ−1`. LFSRs are **linearly predictable**: the Berlekamp-Massey algorithm recovers the entire register from `2L` output bits in `𝒪(L²)` operations. Secure designs must therefore inject nonlinearity (filter generators, combiners, NLFSRs), though correlation attacks (Siegenthaler) and algebraic attacks have broken many such designs (A5/1, E0, Crypto1).
 
 ### 7.2 RC4 and its legacy
 
-RC4 maintains a 256-byte permutation. The first output bytes are statistically biased (Mantin and Shamir: $`\Pr[Z_2=0]\approx 2/256`$, twice the uniform value), and the Fluhrer-Mantin-Shamir attack destroyed WEP. RC4 was prohibited in TLS in 2015 (RFC 7465).
+RC4 maintains a 256-byte permutation. The first output bytes are statistically biased (Mantin and Shamir: `Pr[Z₂ = 0] ≈ 2/256`, twice the uniform value), and the Fluhrer-Mantin-Shamir attack destroyed WEP. RC4 was prohibited in TLS in 2015 (RFC 7465).
 
 ### 7.3 ChaCha20
 
-ChaCha20 (Bernstein, 2008) is an **ARX** design (addition, rotation, XOR), which yields inherently constant-time implementations. The 512-bit state is a $`4\times4`$ matrix of 32-bit words: four constants, eight key words, a block counter and a nonce. The quarter-round on words $`(a,b,c,d)`$ is
+ChaCha20 (Bernstein, 2008) is an **ARX** design (addition, rotation, XOR), which yields inherently constant-time implementations. The 512-bit state is a `4 × 4` matrix of 32-bit words: four constants, eight key words, a block counter and a nonce. The quarter-round on words `(a,b,c,d)` is
 
-```math
-\begin{aligned}
-a &\leftarrow a+b, & d &\leftarrow (d\oplus a)\lll 16,\\
-c &\leftarrow c+d, & b &\leftarrow (b\oplus c)\lll 12,\\
-a &\leftarrow a+b, & d &\leftarrow (d\oplus a)\lll 8,\\
-c &\leftarrow c+d, & b &\leftarrow (b\oplus c)\lll 7.
-\end{aligned}
+```text
+a ← a+b, d ← (d ⊕ a) ⋘ 16,
+c ← c+d, b ← (b ⊕ c) ⋘ 12,
+a ← a+b, d ← (d ⊕ a) ⋘ 8,
+c ← c+d, b ← (b ⊕ c) ⋘ 7.
 ```
 
 Twenty rounds consist of ten *double rounds* alternating column and diagonal quarter-rounds; the keystream block is the final state added word-wise to the initial state (the feed-forward that renders the transform non-invertible).
 
 ### 7.4 Poly1305
 
-Poly1305 is a Wegman-Carter authenticator over the prime field $`\mathbb{F}_p`$, $`p=2^{130}-5`$. Given a clamped 128-bit evaluation point $`r`$ and pad $`s`$, message blocks $`c_1,\dots,c_q`$ (each with a $`2^{8\cdot\text{len}}`$ marker bit appended) yield
+Poly1305 is a Wegman-Carter authenticator over the prime field `𝔽ₚ`, `p = 2¹³⁰−5`. Given a clamped 128-bit evaluation point `r` and pad `s`, message blocks `c₁,…,c_q` (each with a `2^(8 · len)` marker bit appended) yield
 
-```math
-\tau = \Bigl(\sum_{i=1}^{q} c_i\, r^{\,q-i+1}\bmod p\Bigr)+s \pmod{2^{128}}.
+```text
+τ = (Σᵢ₌₁^q cᵢ r^(q−i+1) mod p)+s (mod 2¹²⁸).
 ```
 
-The forgery probability for a message of $`q`$ blocks is at most $`8q/2^{106}`$ per attempt, and $`(r,s)`$ **must be unique per message**. This is guaranteed in ChaCha20-Poly1305 by deriving $`(r,s)`$ from the first keystream block (counter $`0`$) under a fresh nonce.
+The forgery probability for a message of `q` blocks is at most `8q/2¹⁰⁶` per attempt, and `(r,s)` **must be unique per message**. This is guaranteed in ChaCha20-Poly1305 by deriving `(r,s)` from the first keystream block (counter `0`) under a fresh nonce.
 
 ---
 
@@ -688,67 +678,65 @@ The forgery probability for a message of $`q`$ blocks is at most $`8q/2^{106}`$ 
 
 ### 8.1 Security properties
 
-A hash $`H:\lbrace 0,1\rbrace ^*\to\lbrace 0,1\rbrace ^n`$ should satisfy, with the best generic attack costs shown:
+A hash `H:{0,1} * → {0,1}ⁿ` should satisfy, with the best generic attack costs shown:
 
 | Property | Requirement | Generic classical cost | Generic quantum cost |
 |---|---|---|---|
-| **Preimage resistance** | Given $`y`$, finding $`x`$ with $`H(x)=y`$ is hard | $`2^{n}`$ | $`2^{n/2}`$ (Grover) |
-| **Second-preimage resistance** | Given $`x`$, finding $`x'\neq x`$ with $`H(x)=H(x')`$ is hard | $`2^{n}`$ | $`2^{n/2}`$ |
-| **Collision resistance** | Finding any $`x\neq x'`$ with $`H(x)=H(x')`$ is hard | $`2^{n/2}`$ (birthday) | $`2^{n/3}`$ (Brassard-Hoyer-Tapp, with large memory) |
+| **Preimage resistance** | Given `y`, finding `x` with `H(x) = y` is hard | `2ⁿ` | `2^(n/2)` (Grover) |
+| **Second-preimage resistance** | Given `x`, finding `x′ ≠ x` with `H(x) = H(x′)` is hard | `2ⁿ` | `2^(n/2)` |
+| **Collision resistance** | Finding any `x ≠ x′` with `H(x) = H(x′)` is hard | `2^(n/2)` (birthday) | `2^(n/3)` (Brassard-Hoyer-Tapp, with large memory) |
 
 Collision resistance implies second-preimage resistance, which in turn implies preimage resistance *for functions with sufficient compression*. The converse implications fail.
 
 ### 8.2 Merkle-Damgard construction
 
-Pad the message $`M`$ with a single $`1`$ bit, zeros, and a 64- or 128-bit encoding of $`\lvert M\rvert`$ (**Merkle-Damgard strengthening**). Split into blocks $`M_1,\dots,M_k`$ and iterate a compression function $`f`$:
+Pad the message `M` with a single `1` bit, zeros, and a 64- or 128-bit encoding of `| M|` (**Merkle-Damgard strengthening**). Split into blocks `M₁,…,Mₖ` and iterate a compression function `f`:
 
-```math
-h_0=\mathrm{IV},\qquad h_i=f(h_{i-1},M_i),\qquad H(M)=h_k.
+```text
+h₀ = IV,      hᵢ = f(hᵢ₋₁,Mᵢ),      H(M) = hₖ.
 ```
 
-**Theorem (Merkle; Damgard).** If $`f`$ is collision resistant then $`H`$ is collision resistant.
+**Theorem (Merkle; Damgard).** If `f` is collision resistant then `H` is collision resistant.
 
 **Structural weaknesses.**
-- **Length extension.** Given $`H(M)`$ and $`\lvert M\rvert`$ but not $`M`$, one may compute $`H(M\,\Vert\,\mathrm{pad}\,\Vert\,M')`$ by resuming iteration from $`h_k`$. Hence the naive MAC $`H(K\Vert M)`$ is forgeable, which motivated HMAC.
-- **Multicollisions (Joux, 2004).** Finding $`2^{t}`$ colliding messages costs only $`t\cdot 2^{n/2}`$, undermining the cascade $`H_1\Vert H_2`$ as a means of amplifying security.
+- **Length extension.** Given `H(M)` and `| M|` but not `M`, one may compute `H(M ‖ pad ‖ M′)` by resuming iteration from `hₖ`. Hence the naive MAC `H(K‖ M)` is forgeable, which motivated HMAC.
+- **Multicollisions (Joux, 2004).** Finding `2ᵗ` colliding messages costs only `t · 2^(n/2)`, undermining the cascade `H₁‖ H₂` as a means of amplifying security.
 
 ### 8.3 SHA-2
 
-SHA-256 processes 512-bit blocks through 64 rounds over eight 32-bit words $`(a,b,\dots,h)`$. With schedule words $`W_t`$ and round constants $`K_t`$:
+SHA-256 processes 512-bit blocks through 64 rounds over eight 32-bit words `(a,b,…,h)`. With schedule words `Wₜ` and round constants `Kₜ`:
 
-```math
-\begin{aligned}
-T_1 &= h + \Sigma_1(e) + \mathrm{Ch}(e,f,g) + K_t + W_t,\\
-T_2 &= \Sigma_0(a)+\mathrm{Maj}(a,b,c),
-\end{aligned}
+```text
+T₁ = h + Σ₁(e) + Ch(e,f,g) + Kₜ + Wₜ,
+T₂ = Σ₀(a)+Maj(a,b,c),
 ```
 
 with
 
-```math
-\mathrm{Ch}(x,y,z)=(x\wedge y)\oplus(\lnot x\wedge z),\quad
-\mathrm{Maj}(x,y,z)=(x\wedge y)\oplus(x\wedge z)\oplus(y\wedge z),
+```text
+Ch(x,y,z) = (x ∧ y) ⊕ (¬ x ∧ z),
+Maj(x,y,z) = (x ∧ y) ⊕ (x ∧ z) ⊕ (y ∧ z),
 ```
 
-```math
-\Sigma_0(x)=\mathrm{ROTR}^{2}(x)\oplus\mathrm{ROTR}^{13}(x)\oplus\mathrm{ROTR}^{22}(x),\quad
-\Sigma_1(x)=\mathrm{ROTR}^{6}(x)\oplus\mathrm{ROTR}^{11}(x)\oplus\mathrm{ROTR}^{25}(x).
+```text
+Σ₀(x) = ROTR²(x) ⊕ ROTR¹³(x) ⊕ ROTR²²(x),
+Σ₁(x) = ROTR⁶(x) ⊕ ROTR¹¹(x) ⊕ ROTR²⁵(x).
 ```
 
-SHA-256 offers $`128`$ bits of collision resistance. SHA-512/256 and SHA-384 are *truncated-output* variants that, by hiding part of the chaining value, **are immune to length extension**.
+SHA-256 offers `128` bits of collision resistance. SHA-512/256 and SHA-384 are *truncated-output* variants that, by hiding part of the chaining value, **are immune to length extension**.
 
 ### 8.4 SHA-3 and the sponge construction
 
-Keccak (Bertoni, Daemen, Peeters, Van Assche) abandons Merkle-Damgard in favour of a **sponge** operating on a permutation $`f`$ of $`b=r+c`$ bits, where $`r`$ is the **rate** and $`c`$ the **capacity**. The *absorbing* phase XORs $`r`$-bit message blocks into the state and applies $`f`$; the *squeezing* phase extracts $`r`$ bits at a time. For the standardized SHA3-256, $`b=1600`$, $`r=1088`$, $`c=512`$ and $`f=\text{Keccak-}f[1600]`$.
+Keccak (Bertoni, Daemen, Peeters, Van Assche) abandons Merkle-Damgard in favour of a **sponge** operating on a permutation `f` of `b = r+c` bits, where `r` is the **rate** and `c` the **capacity**. The *absorbing* phase XORs `r`-bit message blocks into the state and applies `f`; the *squeezing* phase extracts `r` bits at a time. For the standardized SHA3-256, `b = 1600`, `r = 1088`, `c = 512` and `f = Keccak-f[1600]`.
 
 **Security (flat sponge claim).** Against generic attacks,
 
-```math
-\text{collision resistance}\ \approx\ 2^{\min(n/2,\ c/2)},\qquad
-\text{preimage resistance}\ \approx\ 2^{\min(n,\ c/2)},
+```text
+collision resistance ≈ 2^(min(n/2, c/2)),
+preimage resistance ≈ 2^(min(n, c/2)),
 ```
 
-and indifferentiability from a random oracle holds up to roughly $`q^2/2^{c+1}`$ queries. Because the capacity is never output, **length extension is structurally impossible**. The same permutation yields the extendable-output functions SHAKE128 and SHAKE256, and keyed constructions KMAC and cSHAKE.
+and indifferentiability from a random oracle holds up to roughly `q²/2ᶜ⁺¹` queries. Because the capacity is never output, **length extension is structurally impossible**. The same permutation yields the extendable-output functions SHAKE128 and SHAKE256, and keyed constructions KMAC and cSHAKE.
 
 ### 8.5 Other modern designs
 
@@ -756,14 +744,14 @@ and indifferentiability from a random oracle holds up to roughly $`q^2/2^{c+1}`$
 
 ### 8.6 Merkle trees and authenticated data structures
 
-For leaves $`\ell_1,\dots,\ell_{2^d}`$ define node values $`v_{i}^{(0)}=H(0x00\Vert\ell_i)`$ and $`v^{(j+1)}_i=H(0x01\Vert v^{(j)}_{2i-1}\Vert v^{(j)}_{2i})`$ (domain separation between leaves and interior nodes forecloses second-preimage attacks on the tree). The root commits to all leaves, and a membership proof is the $`d`$ sibling hashes along the root path, of size $`\mathcal{O}(\log N)`$. Merkle trees underlie certificate transparency, Bitcoin's block headers, and hash-based signatures.
+For leaves `ℓ₁,…,ℓ_(2ᵈ)` define node values `vᵢ⁽⁰⁾ = H(0x00‖ℓᵢ)` and `v⁽ʲ⁺¹⁾ᵢ = H(0x01‖ v⁽ʲ⁾₂ᵢ₋₁‖ v⁽ʲ⁾₂ᵢ)` (domain separation between leaves and interior nodes forecloses second-preimage attacks on the tree). The root commits to all leaves, and a membership proof is the `d` sibling hashes along the root path, of size `𝒪(log N)`. Merkle trees underlie certificate transparency, Bitcoin's block headers, and hash-based signatures.
 
 ### 8.7 Broken and deprecated functions
 
 | Function | Collision cost | Status |
 |---|---|---|
 | MD5 | Seconds (Wang, 2004; chosen-prefix by Stevens et al.) | Broken. Used in the forged-CA-certificate attack of 2008. |
-| SHA-1 | $`\approx 2^{63.1}`$ (SHAttered, 2017); chosen-prefix $`\approx 2^{63.4}`$ (Leurent and Peyrin, 2019) | Broken for collision resistance. Acceptable only for non-adversarial identifiers. |
+| SHA-1 | `≈ 2^(63.1)` (SHAttered, 2017); chosen-prefix `≈ 2^(63.4)` (Leurent and Peyrin, 2019) | Broken for collision resistance. Acceptable only for non-adversarial identifiers. |
 
 ---
 
@@ -771,23 +759,23 @@ For leaves $`\ell_1,\dots,\ell_{2^d}`$ define node values $`v_{i}^{(0)}=H(0x00\V
 
 ### 9.1 HMAC
 
-With block size $`B`$ (64 bytes for SHA-256), $`K'`$ the key padded or hashed to $`B`$ bytes, $`\mathrm{ipad}=\mathtt{0x36}^B`$ and $`\mathrm{opad}=\mathtt{0x5c}^B`$:
+With block size `B` (64 bytes for SHA-256), `K′` the key padded or hashed to `B` bytes, `ipad = 0x36ᴮ` and `opad = 0x5cᴮ`:
 
-```math
-\mathrm{HMAC}_K(m)=H\bigl((K'\oplus\mathrm{opad})\,\Vert\,H((K'\oplus\mathrm{ipad})\,\Vert\,m)\bigr).
+```text
+HMAC_K(m) = H((K′ ⊕ opad) ‖ H((K′ ⊕ ipad) ‖ m)).
 ```
 
-**Theorem (Bellare, 2006).** If the compression function $`f`$ is a PRF, then HMAC is a PRF, with
+**Theorem (Bellare, 2006).** If the compression function `f` is a PRF, then HMAC is a PRF, with
 
-```math
-\mathrm{Adv}^{\text{prf}}_{\mathrm{HMAC}}(q,t)\ \le\ \mathrm{Adv}^{\text{prf}}_{f}(q,t')+\frac{q^2}{2^{c}}\cdot\text{(small constant)}.
+```text
+Advᵖʳᶠ_HMAC(q,t) ≤ Advᵖʳᶠ_f(q,t′)+ q²/(2ᶜ) · (small constant).
 ```
 
-Crucially, the proof **does not require collision resistance** of $`H`$. This is why HMAC-MD5 and HMAC-SHA-1 remained unbroken long after their underlying hashes fell. A PRF is automatically an EUF-CMA MAC, with forgery probability at most $`q_v/2^{t}`$ plus the PRF advantage for a $`t`$-bit tag.
+Crucially, the proof **does not require collision resistance** of `H`. This is why HMAC-MD5 and HMAC-SHA-1 remained unbroken long after their underlying hashes fell. A PRF is automatically an EUF-CMA MAC, with forgery probability at most `qᵥ/2ᵗ` plus the PRF advantage for a `t`-bit tag.
 
 ### 9.2 CMAC, KMAC and Wegman-Carter-style MACs
 
-- **CMAC** (OMAC1) is a block-cipher-based PRF using CBC chaining with subkeys derived by doubling in $`\mathbb{F}_{2^{n}}`$.
+- **CMAC** (OMAC1) is a block-cipher-based PRF using CBC chaining with subkeys derived by doubling in `𝔽_(2ⁿ)`.
 - **KMAC** is the native keyed sponge MAC from the SHA-3 family.
 - **GMAC / Poly1305** are polynomial-evaluation MACs: very fast, but **one-time-key** MACs unless masked by a nonce-dependent pad.
 
@@ -795,16 +783,16 @@ Crucially, the proof **does not require collision resistance** of $`H`$. This is
 
 The **extract-then-expand** paradigm (Krawczyk) of **HKDF** (RFC 5869) separates two functions:
 
-```math
-\mathrm{PRK}=\mathrm{HMAC}(\text{salt},\mathrm{IKM}),\qquad
-\mathrm{OKM}=T_1\,\Vert\,T_2\,\Vert\cdots,\quad T_i=\mathrm{HMAC}(\mathrm{PRK},\ T_{i-1}\,\Vert\,\mathrm{info}\,\Vert\,i).
+```text
+PRK = HMAC(salt,IKM),
+OKM = T₁ ‖ T₂ ‖⋯,    Tᵢ = HMAC(PRK, Tᵢ₋₁ ‖ info ‖ i).
 ```
 
 *Extract* (justified by the leftover hash lemma of Section 3.5) concentrates the entropy of a non-uniform input into a uniform pseudorandom key. *Expand* generates multiple independent keys, with the context string `info` providing **domain separation**. When the input is already uniform (e.g. a random 256-bit master key), Extract may be omitted and a single HMAC call with a purpose label suffices, which is exactly the pattern in PlanIt's `deriveKey`.
 
-**Domain separation** is a first-class design principle: any key used with more than one primitive or purpose should be separated by a derivation step, as otherwise cross-protocol attacks become possible. Formally, the derived keys $`K_{p_1},K_{p_2}`$ are jointly pseudorandom whenever the underlying MAC is a PRF.
+**Domain separation** is a first-class design principle: any key used with more than one primitive or purpose should be separated by a derivation step, as otherwise cross-protocol attacks become possible. Formally, the derived keys `K_(p₁),K_(p₂)` are jointly pseudorandom whenever the underlying MAC is a PRF.
 
-> **Relation to PlanIt.** `backend/keys.js` computes $`K_p=\mathrm{HMAC}_{K_m}(\texttt{"planit::"}\Vert p)`$ for $`p\in\lbrace \texttt{jwt-signing-secret},\texttt{socket-auth-secret},\texttt{db-field-encryption},\texttt{response-signing}\rbrace`$. This is a single-block HKDF-Expand with Extract elided, sound because $`K_m`$ is a uniform 256-bit value.
+> **Relation to PlanIt.** `backend/keys.js` computes `Kₚ = HMAC_(Kₘ)("planit::"‖ p)` for `p ∈ {jwt-signing-secret,socket-auth-secret,db-field-encryption,response-signing}`. This is a single-block HKDF-Expand with Extract elided, sound because `Kₘ` is a uniform 256-bit value.
 
 ### 9.4 Timing-safe verification
 
@@ -816,37 +804,37 @@ Tag comparison must be **constant time** in the position of the first differing 
 
 ### 10.1 The structural problem
 
-Human-chosen secrets have low min-entropy. A fast hash such as SHA-256 allows modern GPUs and ASICs to test billions of candidates per second. The defender's goal is to render each guess **expensive** while remaining affordable for a single legitimate verification, and to defeat precomputation with a **per-user salt** $`s`$.
+Human-chosen secrets have low min-entropy. A fast hash such as SHA-256 allows modern GPUs and ASICs to test billions of candidates per second. The defender's goal is to render each guess **expensive** while remaining affordable for a single legitimate verification, and to defeat precomputation with a **per-user salt** `s`.
 
-For a password distribution with guessing entropy $`G`$ and a verification cost of $`W`$ elementary operations, expected offline attack work is
+For a password distribution with guessing entropy `G` and a verification cost of `W` elementary operations, expected offline attack work is
 
-```math
-\mathbb{E}[\text{work}] \;=\; G\cdot W .
+```text
+𝔼[work]   =   G · W .
 ```
 
 ### 10.2 PBKDF2
 
-```math
-\mathrm{DK}=T_1\Vert T_2\Vert\cdots,\qquad T_i=U_1\oplus U_2\oplus\cdots\oplus U_c,\quad U_1=\mathrm{PRF}(P,\ S\,\Vert\,\mathrm{INT}(i)),\ U_j=\mathrm{PRF}(P,U_{j-1}).
+```text
+DK = T₁‖ T₂‖⋯,      Tᵢ = U₁ ⊕ U₂ ⊕ ⋯ ⊕ U_c,    U₁ = PRF(P, S ‖ INT(i)), Uⱼ = PRF(P,Uⱼ₋₁).
 ```
 
-The iteration count $`c`$ linearly scales cost, but PBKDF2 is **not memory-hard**, so GPU and ASIC adversaries retain a large advantage.
+The iteration count `c` linearly scales cost, but PBKDF2 is **not memory-hard**, so GPU and ASIC adversaries retain a large advantage.
 
 ### 10.3 bcrypt
 
-bcrypt (Provos and Mazieres, 1999) runs the Blowfish key schedule in an expensive mode. For cost parameter $`c`$ it performs $`2^{c}`$ iterations of alternating `ExpandKey(salt)` and `ExpandKey(key)`, then encrypts a fixed magic string 64 times. It takes a 128-bit salt, outputs 184 bits of hash, **truncates input at 72 bytes**, and requires $`4\,\mathrm{KiB}`$ of working memory, which hinders GPU parallelism but not FPGA or ASIC implementations. Increasing $`c`$ by one doubles the work, so moving from $`c=10`$ to $`c=12`$ multiplies attacker cost by $`4`$.
+bcrypt (Provos and Mazieres, 1999) runs the Blowfish key schedule in an expensive mode. For cost parameter `c` it performs `2ᶜ` iterations of alternating `ExpandKey(salt)` and `ExpandKey(key)`, then encrypts a fixed magic string 64 times. It takes a 128-bit salt, outputs 184 bits of hash, **truncates input at 72 bytes**, and requires `4 KiB` of working memory, which hinders GPU parallelism but not FPGA or ASIC implementations. Increasing `c` by one doubles the work, so moving from `c = 10` to `c = 12` multiplies attacker cost by `4`.
 
 ### 10.4 scrypt and Argon2
 
-**scrypt** (Percival, 2009) introduces *sequential memory hardness* via the ROMix routine, which fills an array $`V[0..N-1]`$ with iterated applications of a mixing function and then reads it in a data-dependent order, so any time-memory trade-off incurs a super-linear penalty: with memory $`S=N/\alpha`$ time grows by about $`\alpha`$ for a total area-time product that is $`\Omega(N^2)`$.
+**scrypt** (Percival, 2009) introduces *sequential memory hardness* via the ROMix routine, which fills an array `V[0..N−1]` with iterated applications of a mixing function and then reads it in a data-dependent order, so any time-memory trade-off incurs a super-linear penalty: with memory `S = N/α` time grows by about `α` for a total area-time product that is `Ω(N²)`.
 
-**Argon2** (Biryukov, Dinu, Khovratovich; winner of the 2015 Password Hashing Competition) parametrizes memory $`m`$, passes $`t`$ and parallelism $`p`$. **Argon2id** combines data-independent (side-channel-resistant) first-pass addressing with data-dependent later passes. OWASP recommends configurations such as $`m=19\,\mathrm{MiB}`$, $`t=2`$, $`p=1`$ as a minimum.
+**Argon2** (Biryukov, Dinu, Khovratovich; winner of the 2015 Password Hashing Competition) parametrizes memory `m`, passes `t` and parallelism `p`. **Argon2id** combines data-independent (side-channel-resistant) first-pass addressing with data-dependent later passes. OWASP recommends configurations such as `m = 19 MiB`, `t = 2`, `p = 1` as a minimum.
 
 ### 10.5 Peppers and the real-world picture
 
 A **pepper** is a secret value mixed into the hash outside the database (for example by an HMAC under a key held in an HSM or environment secret). It protects against a database-only compromise. It is *complementary* to, and never a replacement for, salting and a slow function.
 
-**Policy dominates parameters.** No work factor repairs a password drawn from a space of $`2^{26}`$ candidates: a uniformly random four-character printable-ASCII password has $`95^4\approx 8.15\times10^{7}\approx 2^{26.3}`$ possibilities, so exhaustive search at bcrypt cost 10 costs only about $`2^{26.3}\cdot 2^{10}=2^{36.3}`$ key-schedule iterations. The correct remedy is a minimum length (or, better, a minimum *strength estimate*) and breach-list screening, as recommended by NIST SP 800-63B.
+**Policy dominates parameters.** No work factor repairs a password drawn from a space of `2²⁶` candidates: a uniformly random four-character printable-ASCII password has `95⁴ ≈ 8.15 × 10⁷ ≈ 2^(26.3)` possibilities, so exhaustive search at bcrypt cost 10 costs only about `2^(26.3) · 2¹⁰ = 2^(36.3)` key-schedule iterations. The correct remedy is a minimum length (or, better, a minimum *strength estimate*) and breach-list screening, as recommended by NIST SP 800-63B.
 
 ---
 
@@ -854,7 +842,7 @@ A **pepper** is a secret value mixed into the hash outside the database (for exa
 
 ### 11.1 Why randomness is the root of trust
 
-Every key, nonce, salt and challenge ultimately derives from a source of unpredictability. A flawless algorithm seeded poorly is broken. Historical failures include the Debian OpenSSL vulnerability of 2008 (the process ID was the only effective entropy, giving a key space of $`2^{15}`$), Android `SecureRandom` bugs that leaked Bitcoin private keys through repeated ECDSA nonces, and the Dual_EC_DRBG backdoor.
+Every key, nonce, salt and challenge ultimately derives from a source of unpredictability. A flawless algorithm seeded poorly is broken. Historical failures include the Debian OpenSSL vulnerability of 2008 (the process ID was the only effective entropy, giving a key space of `2¹⁵`), Android `SecureRandom` bugs that leaked Bitcoin private keys through repeated ECDSA nonces, and the Dual_EC_DRBG backdoor.
 
 ### 11.2 Architecture of a CSPRNG
 
@@ -868,20 +856,20 @@ NIST SP 800-90A specifies Hash_DRBG, HMAC_DRBG and CTR_DRBG. Operating systems e
 
 ### 11.3 Bias and the importance of unbiased sampling
 
-Drawing a uniform integer in $`\lbrace 0,\dots,m-1\rbrace`$ from a uniform bit stream by reduction $`x \bmod m`$ introduces **modulo bias** unless $`m`$ divides $`2^k`$. For a $`k`$-bit sample, the statistical distance from uniform is up to $`\approx m/2^{k+1}`$, which is negligible for $`k\gg\log_2 m`$ but not for small $`k`$. The correct method is **rejection sampling**: discard values $`x\ge m\lfloor 2^k/m\rfloor`$ and resample. `crypto.randomInt` implements rejection sampling, and PlanIt's team-password generator additionally uses an unbiased Fisher-Yates shuffle driven by `randomInt`.
+Drawing a uniform integer in `{0,…,m−1}` from a uniform bit stream by reduction `x mod m` introduces **modulo bias** unless `m` divides `2ᵏ`. For a `k`-bit sample, the statistical distance from uniform is up to `≈ m/2ᵏ⁺¹`, which is negligible for `k ≫ log₂ m` but not for small `k`. The correct method is **rejection sampling**: discard values `x ≥ m⌊2ᵏ/m⌋` and resample. `crypto.randomInt` implements rejection sampling, and PlanIt's team-password generator additionally uses an unbiased Fisher-Yates shuffle driven by `randomInt`.
 
 ### 11.4 Entropy accounting for secrets
 
-A string of length $`n`$ over an alphabet of size $`a`$ drawn uniformly has $`H_{\min}=n\log_2 a`$ bits. Representative values:
+A string of length `n` over an alphabet of size `a` drawn uniformly has `H_(min) = n log₂ a` bits. Representative values:
 
 | Secret | Space | Bits |
 |---|---|---|
-| 32 random bytes | $`2^{256}`$ | 256 |
-| 16 random bytes (UUIDv4 has 122 random bits) | $`2^{128}`$ | 128 |
-| 10 random bytes in hex | $`16^{20}`$ | 80 |
-| 8-character base-62 string | $`62^8`$ | 47.6 |
-| 6-digit decimal OTP | $`10^6`$ | 19.9 |
-| Diceware 6 words (7776-word list) | $`7776^6`$ | 77.5 |
+| 32 random bytes | `2²⁵⁶` | 256 |
+| 16 random bytes (UUIDv4 has 122 random bits) | `2¹²⁸` | 128 |
+| 10 random bytes in hex | `16²⁰` | 80 |
+| 8-character base-62 string | `62⁸` | 47.6 |
+| 6-digit decimal OTP | `10⁶` | 19.9 |
+| Diceware 6 words (7776-word list) | `7776⁶` | 77.5 |
 
 ---
 
@@ -893,65 +881,65 @@ Public-key (asymmetric) cryptography resolves the **key distribution problem** b
 
 ### 12.1 The RSA trapdoor permutation
 
-**Key generation.** Select distinct large primes $`p,q`$ of equal bit length, set $`n=pq`$, $`\lambda(n)=\mathrm{lcm}(p-1,q-1)`$. Choose a public exponent $`e`$ with $`\gcd(e,\lambda(n))=1`$ (customarily $`e=65537=2^{16}+1`$) and compute $`d\equiv e^{-1}\pmod{\lambda(n)}`$. The public key is $`(n,e)`$ and the private key is $`d`$ (together with $`p,q`$).
+**Key generation.** Select distinct large primes `p,q` of equal bit length, set `n = pq`, `λ(n) = lcm(p−1,q−1)`. Choose a public exponent `e` with `gcd(e,λ(n)) = 1` (customarily `e = 65537 = 2¹⁶+1`) and compute `d ≡ e⁻¹ (mod λ(n))`. The public key is `(n,e)` and the private key is `d` (together with `p,q`).
 
-**Primitive.** $`\mathsf{RSA}_{e}(m)=m^{e}\bmod n`$ and $`\mathsf{RSA}^{-1}_{d}(c)=c^{d}\bmod n`$.
+**Primitive.** `RSAₑ(m) = mᵉ mod n` and `RSA⁻¹_d(c) = cᵈ mod n`.
 
-**Correctness.** Since $`ed=1+k\lambda(n)`$, for any $`m`$ and prime $`p\mid n`$: if $`p\mid m`$ both sides vanish modulo $`p`$; otherwise Fermat gives $`m^{ed}=m\cdot(m^{p-1})^{k'}\equiv m\pmod p`$ because $`(p-1)\mid\lambda(n)`$. The same holds modulo $`q`$, and CRT lifts the congruence to modulo $`n`$. $`\square`$
+**Correctness.** Since `ed = 1+kλ(n)`, for any `m` and prime `p ∣ n`: if `p ∣ m` both sides vanish modulo `p`; otherwise Fermat gives `mᵉᵈ = m · (mᵖ⁻¹)^(k′) ≡ m (mod p)` because `(p−1) ∣ λ(n)`. The same holds modulo `q`, and CRT lifts the congruence to modulo `n`. `□`
 
-**CRT acceleration.** Decryption is performed as $`m_p=c^{d\bmod(p-1)}\bmod p`$, $`m_q=c^{d\bmod(q-1)}\bmod q`$, then Garner recombination
+**CRT acceleration.** Decryption is performed as `mₚ = cᵈᵐᵒᵈ⁽ᵖ⁻¹⁾ mod p`, `m_q = c^(d mod (q−1)) mod q`, then Garner recombination
 
-```math
-h=q^{-1}(m_p-m_q)\bmod p,\qquad m=m_q+h\,q,
+```text
+h = q⁻¹(mₚ−m_q) mod p,      m = m_q+h q,
 ```
 
 giving roughly a fourfold speed-up. This optimization is, however, the source of a notorious fault vulnerability (Section 12.4).
 
 ### 12.2 Hardness landscape
 
-Breaking RSA means solving the **RSA problem** (computing $`e`$-th roots modulo $`n`$), which reduces to factoring $`n`$, and the converse is open (though conjectured). The best classical algorithm is the General Number Field Sieve with heuristic complexity $`L_n[\tfrac13,(64/9)^{1/3}]`$, where $`(64/9)^{1/3}\approx1.923`$. Consequently:
+Breaking RSA means solving the **RSA problem** (computing `e`-th roots modulo `n`), which reduces to factoring `n`, and the converse is open (though conjectured). The best classical algorithm is the General Number Field Sieve with heuristic complexity `Lₙ[1/3,(64/9)^(1/3)]`, where `(64/9)^(1/3) ≈ 1.923`. Consequently:
 
 | Modulus | Estimated classical strength (NIST SP 800-57) |
 |---|---|
-| RSA-1024 | $`\approx 80`$ bits, deprecated |
-| RSA-2048 | $`\approx 112`$ bits |
-| RSA-3072 | $`\approx 128`$ bits |
-| RSA-7680 | $`\approx 192`$ bits |
-| RSA-15360 | $`\approx 256`$ bits |
+| RSA-1024 | `≈ 80` bits, deprecated |
+| RSA-2048 | `≈ 112` bits |
+| RSA-3072 | `≈ 128` bits |
+| RSA-7680 | `≈ 192` bits |
+| RSA-15360 | `≈ 256` bits |
 
 The super-linear growth of required modulus length for linear growth in security level is the principal engineering liability of RSA relative to elliptic curves (Section 14).
 
 ### 12.3 Padding schemes: why "textbook RSA" is never used
 
-Raw RSA is **deterministic** (hence not IND-CPA), **multiplicatively malleable** ($`\mathsf{RSA}(m_1)\mathsf{RSA}(m_2)=\mathsf{RSA}(m_1m_2)`$), and leaks the Jacobi symbol of $`m`$. Secure deployment requires randomized, structured padding.
+Raw RSA is **deterministic** (hence not IND-CPA), **multiplicatively malleable** (`RSA(m₁)RSA(m₂) = RSA(m₁m₂)`), and leaks the Jacobi symbol of `m`. Secure deployment requires randomized, structured padding.
 
-**RSAES-OAEP** (Bellare and Rogaway, 1994). With seed $`r\xleftarrow{R}\lbrace 0,1\rbrace ^{k_0}`$, label hash $`\ell\mathrm{Hash}`$, mask generation function $`\mathrm{MGF}`$ and data block $`\mathrm{DB}=\ell\mathrm{Hash}\,\Vert\,\mathrm{PS}\,\Vert\,0x01\,\Vert\,m`$:
+**RSAES-OAEP** (Bellare and Rogaway, 1994). With seed `r ←[R]− {0,1}^(k₀)`, label hash `ℓHash`, mask generation function `MGF` and data block `DB = ℓHash ‖ PS ‖ 0x01 ‖ m`:
 
-```math
-X=\mathrm{DB}\oplus\mathrm{MGF}(r),\qquad Y=r\oplus\mathrm{MGF}(X),\qquad c=(0x00\,\Vert\,Y\,\Vert\,X)^{e}\bmod n .
+```text
+X = DB ⊕ MGF(r),      Y = r ⊕ MGF(X),      c = (0x00 ‖ Y ‖ X)ᵉ mod n .
 ```
 
 OAEP is IND-CCA2 in the random oracle model under the RSA assumption (Fujisaki, Okamoto, Pointcheval, Stern).
 
 **RSASSA-PSS.** A probabilistic signature scheme with a tight reduction to the RSA problem in ROM, incorporating a random salt so that signing the same message twice produces different signatures.
 
-**PKCS#1 v1.5** remains widely deployed and is vulnerable to **Bleichenbacher's adaptive chosen-ciphertext attack** (1998). If a server leaks, through error messages or timing, whether a decrypted block begins with `0x00 0x02`, an adversary can recover a plaintext with on the order of $`10^{4}`$ to $`10^{6}`$ oracle queries. The attack has recurred repeatedly (DROWN, ROBOT 2017), so PKCS#1 v1.5 *encryption* should be treated as obsolete.
+**PKCS#1 v1.5** remains widely deployed and is vulnerable to **Bleichenbacher's adaptive chosen-ciphertext attack** (1998). If a server leaks, through error messages or timing, whether a decrypted block begins with `0x00 0x02`, an adversary can recover a plaintext with on the order of `10⁴` to `10⁶` oracle queries. The attack has recurred repeatedly (DROWN, ROBOT 2017), so PKCS#1 v1.5 *encryption* should be treated as obsolete.
 
 ### 12.4 Catalogue of attacks on RSA
 
 | Attack | Condition | Mechanism |
 |---|---|---|
-| **Hastad broadcast** | Same $`m`$ sent to $`e`$ recipients with small $`e`$ | CRT yields $`m^{e}`$ over the integers, then an ordinary real $`e`$-th root |
-| **Wiener** | $`d<\tfrac13 n^{1/4}`$ | Continued-fraction expansion of $`e/n`$ exposes $`k/d`$ |
-| **Coppersmith** | Small roots of $`f(x)\equiv0\pmod n`$ with $`\lvert x\rvert<n^{1/\delta}`$ | Lattice basis reduction (LLL) |
-| **Common modulus** | Two users sharing $`n`$ with coprime $`e_1,e_2`$ | Extended Euclid on exponents recovers plaintext |
-| **Bellcore fault attack** | A single faulty CRT computation yields $`s'`$ with $`s'\equiv s\pmod p`$ but not modulo $`q`$ | $`\gcd(s'^{\,e}-m,\ n)=p`$ reveals the factorization |
+| **Hastad broadcast** | Same `m` sent to `e` recipients with small `e` | CRT yields `mᵉ` over the integers, then an ordinary real `e`-th root |
+| **Wiener** | `d < 1/3 n^(1/4)` | Continued-fraction expansion of `e/n` exposes `k/d` |
+| **Coppersmith** | Small roots of `f(x) ≡ 0 (mod n)` with `\| x\| < n^(1/δ)` | Lattice basis reduction (LLL) |
+| **Common modulus** | Two users sharing `n` with coprime `e₁,e₂` | Extended Euclid on exponents recovers plaintext |
+| **Bellcore fault attack** | A single faulty CRT computation yields `s′` with `s′ ≡ s (mod p)` but not modulo `q` | `gcd(s′ᵉ−m, n) = p` reveals the factorization |
 | **Shared primes** | Poor entropy at key generation | Batch GCD across millions of public keys factors a measurable fraction (Heninger et al., 2012; Lenstra et al., 2012) |
-| **Fermat factoring** | $`\lvert p-q\rvert`$ small | $`n=a^2-b^2`$, search $`a\ge\lceil\sqrt n\rceil`$ |
+| **Fermat factoring** | `\| p−q\|` small | `n = a²−b²`, search `a ≥ ⌈√n⌉` |
 
 ### 12.5 The Rabin cryptosystem
 
-Rabin encryption $`c=m^2\bmod n`$ has the distinctive property that **inverting it is provably equivalent to factoring**: an oracle returning a square root $`m'`$ with $`m'\not\equiv\pm m`$ gives $`\gcd(m-m',n)`$, a nontrivial factor. The price is that decryption yields four roots, necessitating redundancy to select the correct one, and the scheme is trivially vulnerable to chosen-ciphertext attack by exactly this observation.
+Rabin encryption `c = m² mod n` has the distinctive property that **inverting it is provably equivalent to factoring**: an oracle returning a square root `m′` with `m′ ≢ ± m` gives `gcd(m−m′,n)`, a nontrivial factor. The price is that decryption yields four roots, necessitating redundancy to select the correct one, and the scheme is trivially vulnerable to chosen-ciphertext attack by exactly this observation.
 
 > **Relation to PlanIt.** PlanIt contains no RSA code. RSA appears only in the certificates and key exchange of the TLS endpoints operated by hosting and database providers, and the exposure is analysed in Sections 24 and 26.
 
@@ -961,82 +949,82 @@ Rabin encryption $`c=m^2\bmod n`$ has the distinctive property that **inverting 
 
 ### 13.1 The discrete logarithm landscape
 
-Let $`G=\langle g\rangle`$ be a cyclic group of prime order $`q`$. The **Discrete Logarithm Problem** asks for $`x\in\mathbb{Z}_q`$ given $`g^x`$. The generic and structured algorithms are:
+Let `G = ⟨g⟩` be a cyclic group of prime order `q`. The **Discrete Logarithm Problem** asks for `x ∈ ℤ_q` given `gˣ`. The generic and structured algorithms are:
 
 | Algorithm | Applies to | Time | Memory |
 |---|---|---|---|
-| **Baby-step giant-step** (Shanks) | Any group | $`\mathcal{O}(\sqrt q)`$ | $`\mathcal{O}(\sqrt q)`$ |
-| **Pollard's rho** | Any group | $`\mathcal{O}(\sqrt{q})`$, about $`\sqrt{\pi q/2}`$ steps | $`\mathcal{O}(1)`$ |
-| **Pohlig-Hellman** | Group of order $`N=\prod_i q_i^{e_i}`$ | $`\mathcal{O}\bigl(\sum_i e_i(\log N+\sqrt{q_i})\bigr)`$ | small |
-| **Index calculus / NFS-DL** | $`\mathbb{F}_p^{*}`$ | $`L_p[\tfrac13,c]`$ | large |
+| **Baby-step giant-step** (Shanks) | Any group | `𝒪(√q)` | `𝒪(√q)` |
+| **Pollard's rho** | Any group | `𝒪(√q)`, about `√(π q/2)` steps | `𝒪(1)` |
+| **Pohlig-Hellman** | Group of order `N = Πᵢ qᵢ^(eᵢ)` | `𝒪(Σᵢ eᵢ(log N+√(qᵢ)))` | small |
+| **Index calculus / NFS-DL** | `𝔽ₚ*` | `Lₚ[1/3,c]` | large |
 
-The generic-group lower bound of $`\Omega(\sqrt q)`$ (Shoup, 1997) shows that Pollard's rho is optimal for groups without exploitable structure, which is the reason **elliptic curve groups**, for which no subexponential algorithm is known in general, achieve a $`2\lambda`$-bit group order for $`\lambda`$ bits of security.
+The generic-group lower bound of `Ω(√q)` (Shoup, 1997) shows that Pollard's rho is optimal for groups without exploitable structure, which is the reason **elliptic curve groups**, for which no subexponential algorithm is known in general, achieve a `2λ`-bit group order for `λ` bits of security.
 
-**Pohlig-Hellman** dictates that the **order of the group must have a large prime factor**. Hence *safe primes* $`p=2q+1`$ or prime-order subgroups are standard.
+**Pohlig-Hellman** dictates that the **order of the group must have a large prime factor**. Hence *safe primes* `p = 2q+1` or prime-order subgroups are standard.
 
 ### 13.2 Diffie-Hellman key agreement
 
-Alice samples $`a\xleftarrow{R}\mathbb{Z}_q`$ and sends $`A=g^a`$. Bob samples $`b`$ and sends $`B=g^b`$. Both compute
+Alice samples `a ←[R]− ℤ_q` and sends `A = gᵃ`. Bob samples `b` and sends `B = gᵇ`. Both compute
 
-```math
-K=B^{a}=A^{b}=g^{ab}.
+```text
+K = Bᵃ = Aᵇ = gᵃᵇ.
 ```
 
-A passive eavesdropper sees $`(g,A,B)`$ and must solve the **computational Diffie-Hellman** problem. In practice $`K`$ is never used directly; it is fed through a KDF (HKDF) to produce symmetric keys, which also reduces the required assumption to a *hashed* DH variant.
+A passive eavesdropper sees `(g,A,B)` and must solve the **computational Diffie-Hellman** problem. In practice `K` is never used directly; it is fed through a KDF (HKDF) to produce symmetric keys, which also reduces the required assumption to a *hashed* DH variant.
 
 **Active attacks.** Unauthenticated DH is trivially vulnerable to a man-in-the-middle who runs two independent exchanges. Authentication must be added (signatures over the transcript, MACs from a PSK, or implicit authentication through static keys as in Noise and Signal).
 
 **Parameter pitfalls.**
-- **Small-subgroup confinement.** If a peer's public value $`y`$ lies in a small subgroup of order $`h`$, the shared key reveals $`x\bmod h`$. Defence: verify $`y^{q}=1`$ and $`y\neq1`$.
+- **Small-subgroup confinement.** If a peer's public value `y` lies in a small subgroup of order `h`, the shared key reveals `x mod h`. Defence: verify `y^q = 1` and `y ≠ 1`.
 - **Logjam (2015).** Downgrade to 512-bit export-grade groups, and the observation that precomputation against a few widely shared 1024-bit primes (the NFS descent can be factored into a heavy *per-prime* stage and a light *per-key* stage) places those primes within reach of state-scale resources.
-- **Weak group parameters** can embed a trapdoor (a prime $`p`$ for which the special number field sieve applies); verifiable generation or named groups (RFC 7919 `ffdhe`) are recommended.
+- **Weak group parameters** can embed a trapdoor (a prime `p` for which the special number field sieve applies); verifiable generation or named groups (RFC 7919 `ffdhe`) are recommended.
 
 ### 13.3 ElGamal encryption
 
-With public key $`y=g^x`$, encryption of $`m\in G`$ samples $`k\xleftarrow{R}\mathbb{Z}_q`$ and outputs
+With public key `y = gˣ`, encryption of `m ∈ G` samples `k ←[R]− ℤ_q` and outputs
 
-```math
-(c_1,c_2)=(g^{k},\ m\cdot y^{k}),\qquad m=c_2\cdot c_1^{-x}.
+```text
+(c₁,c₂) = (gᵏ, m · yᵏ),      m = c₂ · c₁⁻ˣ.
 ```
 
-The scheme is IND-CPA **if and only if DDH holds** in $`G`$, and is multiplicatively homomorphic: $`(c_1c_1',c_2c_2')`$ decrypts to $`mm'`$. It is also malleable, so IND-CCA2 requires a transformation (Cramer-Shoup, or the hybrid KEM-DEM paradigm of Section 18.1).
+The scheme is IND-CPA **if and only if DDH holds** in `G`, and is multiplicatively homomorphic: `(c₁c₁′,c₂c₂′)` decrypts to `mm′`. It is also malleable, so IND-CCA2 requires a transformation (Cramer-Shoup, or the hybrid KEM-DEM paradigm of Section 18.1).
 
 ### 13.4 Digital signatures from discrete logarithms
 
-**Schnorr signature.** Public key $`y=g^x`$. To sign $`m`$: sample $`k`$, set $`R=g^{k}`$, $`e=H(R\,\Vert\,m)`$, $`s=k+ex\bmod q`$. The signature is $`(e,s)`$ or $`(R,s)`$. Verification checks
+**Schnorr signature.** Public key `y = gˣ`. To sign `m`: sample `k`, set `R = gᵏ`, `e = H(R ‖ m)`, `s = k+ex mod q`. The signature is `(e,s)` or `(R,s)`. Verification checks
 
-```math
-g^{s}\overset{?}{=}R\cdot y^{e}.
+```text
+gˢ =[?] R · yᵉ.
 ```
 
-Security in ROM follows from the **forking lemma** (Pointcheval and Stern): rewinding an adversary against a different random-oracle answer on the same $`R`$ produces two forgeries $`(R,e,s)`$ and $`(R,e',s')`$ from which
+Security in ROM follows from the **forking lemma** (Pointcheval and Stern): rewinding an adversary against a different random-oracle answer on the same `R` produces two forgeries `(R,e,s)` and `(R,e′,s′)` from which
 
-```math
-x=\frac{s-s'}{e-e'}\bmod q ,
+```text
+x = (s−s′)/(e−e′) mod q,
 ```
 
-so forgery implies DLP. The reduction is **non-tight** (loss factor $`\approx q_H`$).
+so forgery implies DLP. The reduction is **non-tight** (loss factor `≈ q_H`).
 
-**DSA.** With domain parameters $`(p,q,g)`$, private $`x`$ and public $`y=g^x\bmod p`$:
+**DSA.** With domain parameters `(p,q,g)`, private `x` and public `y = gˣ mod p`:
 
-```math
-r=(g^{k}\bmod p)\bmod q,\qquad s=k^{-1}\bigl(H(m)+xr\bigr)\bmod q,
+```text
+r = (gᵏ mod p) mod q,      s = k⁻¹(H(m)+xr) mod q,
 ```
 
-verified via $`w=s^{-1}`$, $`u_1=H(m)w`$, $`u_2=rw`$, and $`r\overset{?}{=}(g^{u_1}y^{u_2}\bmod p)\bmod q`$.
+verified via `w = s⁻¹`, `u₁ = H(m)w`, `u₂ = rw`, and `r =[?] (g^(u₁)y^(u₂) mod p) mod q`.
 
-**The nonce catastrophe.** For DSA and ECDSA, the per-signature secret $`k`$ is *as sensitive as the private key*:
+**The nonce catastrophe.** For DSA and ECDSA, the per-signature secret `k` is *as sensitive as the private key*:
 
-- **Reuse.** Two signatures $`(r,s_1),(r,s_2)`$ on $`z_1,z_2`$ under the same $`k`$ give
+- **Reuse.** Two signatures `(r,s₁),(r,s₂)` on `z₁,z₂` under the same `k` give
 
-  ```math
-  k=\frac{z_1-z_2}{s_1-s_2}\bmod q,\qquad x=\frac{s_1k-z_1}{r}\bmod q .
+  ```text
+  k = (z₁−z₂)/(s₁−s₂) mod q,      x = (s₁k−z₁)/r mod q .
   ```
 
   This recovered the PlayStation 3 code-signing key (fail0verflow, 2010) and many Bitcoin keys on weak mobile RNGs.
-- **Bias.** Even a bias of a few bits per nonce leaks the key via the **Hidden Number Problem**, solved by lattice reduction (Howgrave-Graham and Smart; Nguyen and Shparlinski). With $`\ge 4`$ known bits across tens to hundreds of signatures the private key falls.
+- **Bias.** Even a bias of a few bits per nonce leaks the key via the **Hidden Number Problem**, solved by lattice reduction (Howgrave-Graham and Smart; Nguyen and Shparlinski). With `≥ 4` known bits across tens to hundreds of signatures the private key falls.
 
-The architectural cure is **deterministic nonces** (RFC 6979: $`k=\mathrm{HMAC\text{-}DRBG}(x,H(m))`$) or the EdDSA construction of Section 14.5.
+The architectural cure is **deterministic nonces** (RFC 6979: `k = HMAC-DRBG(x,H(m))`) or the EdDSA construction of Section 14.5.
 
 ---
 
@@ -1044,75 +1032,75 @@ The architectural cure is **deterministic nonces** (RFC 6979: $`k=\mathrm{HMAC\t
 
 ### 14.1 The group law
 
-Over a field $`\mathbb{F}_p`$ with $`p>3`$, a **short Weierstrass curve** is
+Over a field `𝔽ₚ` with `p > 3`, a **short Weierstrass curve** is
 
-```math
-E:\ y^2=x^3+ax+b,\qquad \Delta=-16(4a^3+27b^2)\not\equiv0 .
+```text
+E: y² = x³+ax+b,      Δ = −16(4a³+27b²) ≢ 0 .
 ```
 
-The set $`E(\mathbb{F}_p)\cup\lbrace \mathcal{O}\rbrace`$ forms an abelian group under the chord-and-tangent rule. For $`P_1=(x_1,y_1)`$, $`P_2=(x_2,y_2)`$ with $`P_1\ne\pm P_2`$:
+The set `E(𝔽ₚ) ∪ {𝒪}` forms an abelian group under the chord-and-tangent rule. For `P₁ = (x₁,y₁)`, `P₂ = (x₂,y₂)` with `P₁ ≠ ± P₂`:
 
-```math
-\lambda=\frac{y_2-y_1}{x_2-x_1},\qquad x_3=\lambda^2-x_1-x_2,\qquad y_3=\lambda(x_1-x_3)-y_1 .
+```text
+λ = (y₂−y₁)/(x₂−x₁),      x₃ = λ²−x₁−x₂,      y₃ = λ(x₁−x₃)−y₁ .
 ```
 
-For doubling, $`\lambda=\dfrac{3x_1^2+a}{2y_1}`$, with the same formulas for $`(x_3,y_3)`$. The inverse of $`(x,y)`$ is $`(x,-y)`$.
+For doubling, `λ = (3x₁²+a)/(2y₁)`, with the same formulas for `(x₃,y₃)`. The inverse of `(x,y)` is `(x,−y)`.
 
-**Hasse's theorem.** The group order satisfies $`\bigl\lvert\,\lvert E(\mathbb{F}_p)\rvert-(p+1)\bigr\rvert\le2\sqrt p`$, so curves over a 256-bit field have roughly 256-bit group order. Schoof's algorithm (with Elkies-Atkin refinements) counts points in polynomial time. The **cofactor** $`h=\lvert E\rvert/n`$ is the ratio of the group order to the prime order $`n`$ of the base point $`G`$.
+**Hasse's theorem.** The group order satisfies `| | E(𝔽ₚ)|−(p+1)| ≤ 2√p`, so curves over a 256-bit field have roughly 256-bit group order. Schoof's algorithm (with Elkies-Atkin refinements) counts points in polynomial time. The **cofactor** `h = | E|/n` is the ratio of the group order to the prime order `n` of the base point `G`.
 
 ### 14.2 Scalar multiplication and the ECDLP
 
-The core operation is $`Q=dG`$. Left-to-right **double-and-add** computes it in $`\lceil\log_2 d\rceil`$ doublings and about half as many additions, but its data-dependent branching leaks $`d`$ through timing. The **Montgomery ladder** performs one addition and one doubling per bit regardless of the bit's value, making it the basis for constant-time implementation (and for $`x`$-only arithmetic on Curve25519).
+The core operation is `Q = dG`. Left-to-right **double-and-add** computes it in `⌈log₂ d⌉` doublings and about half as many additions, but its data-dependent branching leaks `d` through timing. The **Montgomery ladder** performs one addition and one doubling per bit regardless of the bit's value, making it the basis for constant-time implementation (and for `x`-only arithmetic on Curve25519).
 
-The **Elliptic Curve Discrete Logarithm Problem** asks for $`d`$ given $`(G,Q)`$. The best known classical algorithm for well-chosen curves is Pollard's rho with expected cost
+The **Elliptic Curve Discrete Logarithm Problem** asks for `d` given `(G,Q)`. The best known classical algorithm for well-chosen curves is Pollard's rho with expected cost
 
-```math
-\sqrt{\pi n/2}\ \approx\ 1.25\cdot 2^{(\log_2 n)/2}\ \text{group operations},
+```text
+√(π n/2) ≈ 1.25 · 2^((log₂ n)/2) group operations,
 ```
 
-so a curve with $`\log_2 n\approx256`$ has about $`2^{128}`$ security. Curves are *weak* if they are supersingular or of low embedding degree (**MOV/Frey-Ruck** transfers the problem into $`\mathbb{F}_{p^k}^{*}`$), anomalous ($`\lvert E\rvert=p`$, **Smart's attack**), or have smooth group order (Pohlig-Hellman).
+so a curve with `log₂ n ≈ 256` has about `2¹²⁸` security. Curves are *weak* if they are supersingular or of low embedding degree (**MOV/Frey-Ruck** transfers the problem into `𝔽_(pᵏ)*`), anomalous (`| E| = p`, **Smart's attack**), or have smooth group order (Pohlig-Hellman).
 
 ### 14.3 Standard curves
 
 | Curve | Form | Field / order | Comment |
 |---|---|---|---|
-| **NIST P-256** (secp256r1) | Weierstrass, $`a=-3`$ | $`p=2^{256}-2^{224}+2^{192}+2^{96}-1`$ | Ubiquitous; WebPKI default |
-| **secp256k1** | Weierstrass, $`y^2=x^3+7`$ | $`p=2^{256}-2^{32}-977`$ | Koblitz curve used by Bitcoin and Ethereum |
-| **Curve25519** | Montgomery $`v^2=u^3+486662u^2+u`$ | $`p=2^{255}-19`$ | Designed for X25519 key agreement |
-| **Ed25519** | Twisted Edwards $`-x^2+y^2=1+dx^2y^2`$, $`d=-\tfrac{121665}{121666}`$ | Base-point order $`\ell=2^{252}+27742317777372353535851937790883648493`$, cofactor $`8`$ | Designed for EdDSA |
-| **Ed448 / X448** | Edwards / Montgomery | $`p=2^{448}-2^{224}-1`$ | $`\approx224`$-bit security |
+| **NIST P-256** (secp256r1) | Weierstrass, `a = −3` | `p = 2²⁵⁶−2²²⁴+2¹⁹²+2⁹⁶−1` | Ubiquitous; WebPKI default |
+| **secp256k1** | Weierstrass, `y² = x³+7` | `p = 2²⁵⁶−2³²−977` | Koblitz curve used by Bitcoin and Ethereum |
+| **Curve25519** | Montgomery `v² = u³+486662u²+u` | `p = 2²⁵⁵−19` | Designed for X25519 key agreement |
+| **Ed25519** | Twisted Edwards `−x²+y² = 1+dx²y²`, `d = − 121665/121666` | Base-point order `ℓ = 2²⁵²+27742317777372353535851937790883648493`, cofactor `8` | Designed for EdDSA |
+| **Ed448 / X448** | Edwards / Montgomery | `p = 2⁴⁴⁸−2²²⁴−1` | `≈ 224`-bit security |
 
 **Edwards curves** possess a **complete** addition law, with no exceptional points, which eliminates a class of implementation bugs and side-channel leaks:
 
-```math
-(x_1,y_1)+(x_2,y_2)=\left(\frac{x_1y_2+y_1x_2}{1+d\,x_1x_2y_1y_2},\ \frac{y_1y_2+x_1x_2}{1-d\,x_1x_2y_1y_2}\right)\quad(a=-1).
+```text
+(x₁,y₁)+(x₂,y₂) = ((x₁y₂+y₁x₂)/(1+d x₁x₂y₁y₂), (y₁y₂+x₁x₂)/(1−d x₁x₂y₁y₂))   (a = −1).
 ```
 
 ### 14.4 ECDH and ECDSA
 
-**ECDH.** With private scalars $`d_A,d_B`$ and public points $`Q_A=d_AG`$, $`Q_B=d_BG`$ the shared point is $`d_AQ_B=d_BQ_A=d_Ad_BG`$, and the $`x`$-coordinate (through a KDF) is the key. X25519 *clamps* its scalar: it clears the three low bits (forcing a multiple of the cofactor $`8`$, foreclosing small-subgroup leakage), clears bit $`255`$ and sets bit $`254`$ (fixing the ladder length).
+**ECDH.** With private scalars `d_A,d_B` and public points `Q_A = d_A G`, `Q_B = d_B G` the shared point is `d_A Q_B = d_B Q_A = d_A d_B G`, and the `x`-coordinate (through a KDF) is the key. X25519 *clamps* its scalar: it clears the three low bits (forcing a multiple of the cofactor `8`, foreclosing small-subgroup leakage), clears bit `255` and sets bit `254` (fixing the ladder length).
 
-**ECDSA.** Let $`z`$ be the leftmost $`\lceil\log_2 n\rceil`$ bits of $`H(m)`$. Sample $`k\xleftarrow{R}[1,n-1]`$, then
+**ECDSA.** Let `z` be the leftmost `⌈log₂ n⌉` bits of `H(m)`. Sample `k ←[R]− [1,n−1]`, then
 
-```math
-R=kG,\quad r=x(R)\bmod n,\quad s=k^{-1}(z+rd)\bmod n .
+```text
+R = kG,    r = x(R) mod n,    s = k⁻¹(z+rd) mod n .
 ```
 
-Verification computes $`u_1=zs^{-1}`$, $`u_2=rs^{-1}`$, $`X=u_1G+u_2Q`$, and accepts iff $`x(X)\equiv r\pmod n`$. Correctness follows from $`u_1G+u_2Q=(z+rd)s^{-1}G=kG`$. The nonce hazards of Section 13.4 apply with full force.
+Verification computes `u₁ = zs⁻¹`, `u₂ = rs⁻¹`, `X = u₁G+u₂Q`, and accepts iff `x(X) ≡ r (mod n)`. Correctness follows from `u₁G+u₂Q = (z+rd)s⁻¹G = kG`. The nonce hazards of Section 13.4 apply with full force.
 
 ### 14.5 EdDSA
 
-Ed25519 removes the nonce hazard by construction. With secret seed $`h=H(\text{seed})`$, scalar $`a`$ (clamped first half), prefix (second half) and $`A=aB`$:
+Ed25519 removes the nonce hazard by construction. With secret seed `h = H(seed)`, scalar `a` (clamped first half), prefix (second half) and `A = aB`:
 
-```math
-r=H(\mathrm{prefix}\,\Vert\,M)\bmod\ell,\quad R=rB,\quad S=r+H(R\,\Vert\,A\,\Vert\,M)\,a\bmod\ell,
+```text
+r = H(prefix ‖ M) mod ℓ,    R = rB,    S = r+H(R ‖ A ‖ M) a mod ℓ,
 ```
 
-verified by $`8SB=8R+8H(R\,\Vert\,A\,\Vert\,M)A`$. Because $`r`$ is a deterministic function of the secret and the message, RNG failure at signing time cannot leak the key, and **batch verification** is straightforward.
+verified by `8SB = 8R+8H(R ‖ A ‖ M)A`. Because `r` is a deterministic function of the secret and the message, RNG failure at signing time cannot leak the key, and **batch verification** is straightforward.
 
 ### 14.6 Invalid-curve and twist attacks
 
-If an implementation fails to check that a received point lies on the intended curve, an adversary may supply a point on a different curve $`y^2=x^3+ax+b'`$ with small-order subgroups, collecting $`d\bmod h_i`$ for successive $`h_i`$ and recombining by CRT (Biehl, Meyer, Muller, 2000). Defences: **validate** all peer points, or use $`x`$-only ladders on **twist-secure** curves such as Curve25519, which is designed so that both the curve and its quadratic twist have large prime-order subgroups.
+If an implementation fails to check that a received point lies on the intended curve, an adversary may supply a point on a different curve `y² = x³+ax+b′` with small-order subgroups, collecting `d mod hᵢ` for successive `hᵢ` and recombining by CRT (Biehl, Meyer, Muller, 2000). Defences: **validate** all peer points, or use `x`-only ladders on **twist-secure** curves such as Curve25519, which is designed so that both the curve and its quadratic twist have large prime-order subgroups.
 
 ---
 
@@ -1120,40 +1108,40 @@ If an implementation fails to check that a received point lies on the intended c
 
 ### 15.1 Bilinear maps
 
-A **pairing** is an efficiently computable map $`e:\mathbb{G}_1\times\mathbb{G}_2\to\mathbb{G}_T`$ between groups of prime order $`r`$ such that
+A **pairing** is an efficiently computable map `e:𝔾₁ × 𝔾₂ → 𝔾_T` between groups of prime order `r` such that
 
-```math
-e(aP,bQ)=e(P,Q)^{ab}\quad\forall a,b\in\mathbb{Z}_r,\qquad e(P,Q)\neq1\ \text{for generators}.
+```text
+e(aP,bQ) = e(P,Q)ᵃᵇ    ∀ a,b ∈ ℤᵣ,      e(P,Q) ≠ 1 for generators.
 ```
 
-Concrete pairings (Weil, Tate, ate) are computed through Miller's algorithm on curves with a small **embedding degree** $`k`$ (the least $`k`$ with $`r\mid p^k-1`$), so that $`\mathbb{G}_T\subset\mathbb{F}_{p^{k}}^{*}`$. Security therefore requires hardness of the DLP *both* in the elliptic-curve groups and in the extension-field target group. Barbulescu-Kim tower-NFS improvements reduced the strength of the older BN254 curve, and **BLS12-381** is the contemporary choice, with security commonly estimated at a little over 120 bits.
+Concrete pairings (Weil, Tate, ate) are computed through Miller's algorithm on curves with a small **embedding degree** `k` (the least `k` with `r ∣ pᵏ−1`), so that `𝔾_T ⊂ 𝔽_(pᵏ)*`. Security therefore requires hardness of the DLP *both* in the elliptic-curve groups and in the extension-field target group. Barbulescu-Kim tower-NFS improvements reduced the strength of the older BN254 curve, and **BLS12-381** is the contemporary choice, with security commonly estimated at a little over 120 bits.
 
 ### 15.2 BLS signatures
 
-Let $`\mathrm{H}:\lbrace 0,1\rbrace ^*\to\mathbb{G}_1`$ be a hash into the group, $`x\xleftarrow{R}\mathbb{Z}_r`$, $`\mathrm{pk}=xP_2\in\mathbb{G}_2`$:
+Let `H:{0,1} * → 𝔾₁` be a hash into the group, `x ←[R]− ℤᵣ`, `pk = xP₂ ∈ 𝔾₂`:
 
-```math
-\sigma=x\cdot\mathrm{H}(m),\qquad \text{verify: } e(\sigma,P_2)=e(\mathrm{H}(m),\mathrm{pk}).
+```text
+σ = x · H(m),      verify: e(σ,P₂) = e(H(m),pk).
 ```
 
-Correctness: both sides equal $`e(\mathrm{H}(m),P_2)^{x}`$. Signatures are **deterministic**, minimal in size, and **aggregatable**: for signers $`i=1..N`$, $`\sigma_{\text{agg}}=\sum_i\sigma_i`$ verifies against $`\prod_i e(\mathrm{H}(m_i),\mathrm{pk}_i)`$. Aggregation over a single message demands defence against **rogue-key attacks** (proofs of possession or distinct-message augmentation). BLS underpins Ethereum consensus signatures and threshold signing.
+Correctness: both sides equal `e(H(m),P₂)ˣ`. Signatures are **deterministic**, minimal in size, and **aggregatable**: for signers `i = 1..N`, `σ_agg = Σᵢσᵢ` verifies against `Πᵢ e(H(mᵢ),pkᵢ)`. Aggregation over a single message demands defence against **rogue-key attacks** (proofs of possession or distinct-message augmentation). BLS underpins Ethereum consensus signatures and threshold signing.
 
 ### 15.3 Identity-based encryption
 
-Boneh and Franklin (2001) realized the vision of Shamir (1984): an *arbitrary string* (an email address) serves as the public key. A trusted authority holds master secret $`s`$ and public $`P_{\text{pub}}=sP`$. The private key for identity $`\mathsf{ID}`$ is $`d_{\mathsf{ID}}=s\,\mathrm{H}_1(\mathsf{ID})`$. Encryption of $`m`$ under $`\mathsf{ID}`$ samples $`\rho`$ and outputs
+Boneh and Franklin (2001) realized the vision of Shamir (1984): an *arbitrary string* (an email address) serves as the public key. A trusted authority holds master secret `s` and public `P_pub = sP`. The private key for identity `ID` is `d_ID = s H₁(ID)`. Encryption of `m` under `ID` samples `ρ` and outputs
 
-```math
-\Bigl(\rho P,\ \ m\oplus \mathrm{H}_2\bigl(e(\mathrm{H}_1(\mathsf{ID}),P_{\text{pub}})^{\rho}\bigr)\Bigr),
+```text
+(ρ P, m ⊕ H₂(e(H₁(ID),P_pub)^ρ)),
 ```
 
-decrypted by $`m=V\oplus\mathrm{H}_2\bigl(e(d_{\mathsf{ID}},U)\bigr)`$ since $`e(s\mathrm{H}_1(\mathsf{ID}),\rho P)=e(\mathrm{H}_1(\mathsf{ID}),P)^{s\rho}`$. Security rests on the **Bilinear Diffie-Hellman** problem. The design has intrinsic **key escrow** (the authority can decrypt everything).
+decrypted by `m = V ⊕ H₂(e(d_ID,U))` since `e(sH₁(ID),ρ P) = e(H₁(ID),P)^(sρ)`. Security rests on the **Bilinear Diffie-Hellman** problem. The design has intrinsic **key escrow** (the authority can decrypt everything).
 
 ### 15.4 Pairings in SNARKs and KZG commitments
 
-A single pairing-product equation of the form $`e(A,B)=e(\alpha P_1,\beta P_2)\cdot e(L,\gamma P_2)\cdot e(C,\delta P_2)`$, in which $`L`$ is a linear combination of the public inputs, is the verification equation of **Groth16**; a proof comprises only three group elements $`(A,B,C)`$. The **KZG polynomial commitment** commits to $`f`$ via $`C=f(\tau)P_1`$ for a secret trapdoor $`\tau`$ (the *structured reference string*), and opens at $`z`$ with a witness $`\pi=\frac{f(\tau)-f(z)}{\tau-z}P_1`$, verified by
+A single pairing-product equation of the form `e(A,B) = e(α P₁,β P₂) · e(L,γ P₂) · e(C,δ P₂)`, in which `L` is a linear combination of the public inputs, is the verification equation of **Groth16**; a proof comprises only three group elements `(A,B,C)`. The **KZG polynomial commitment** commits to `f` via `C = f(τ)P₁` for a secret trapdoor `τ` (the *structured reference string*), and opens at `z` with a witness `π = (f(τ)−f(z))/(τ−z) P₁`, verified by
 
-```math
-e(C-f(z)P_1,\ P_2)=e(\pi,\ (\tau-z)P_2).
+```text
+e(C−f(z)P₁, P₂) = e(π, (τ−z)P₂).
 ```
 
 > **Pairing-based schemes are not post-quantum**: Shor's algorithm solves the discrete logarithm in the elliptic-curve groups (Section 23).
@@ -1166,65 +1154,62 @@ e(C-f(z)P_1,\ P_2)=e(\pi,\ (\tau-z)P_2).
 
 ### 16.1 Interactive proof systems
 
-An **interactive proof** for a language $`L`$ is a protocol between a prover $`\mathcal{P}`$ and a verifier $`\mathcal{V}`$ in which $`\mathcal{P}`$ convinces $`\mathcal{V}`$ that a statement $`x\in L`$ holds. For an $`\mathsf{NP}`$ relation $`\mathcal{R}`$ with witness $`w`$, three properties are required.
+An **interactive proof** for a language `L` is a protocol between a prover `𝒫` and a verifier `𝒱` in which `𝒫` convinces `𝒱` that a statement `x ∈ L` holds. For an `NP` relation `ℛ` with witness `w`, three properties are required.
 
 | Property | Formal statement |
 |---|---|
-| **Completeness** | $`(x,w)\in\mathcal{R}\Rightarrow\Pr[\langle\mathcal{P}(x,w),\mathcal{V}(x)\rangle=1]=1-\mathrm{negl}`$ |
-| **Soundness** | $`x\notin L\Rightarrow\forall\mathcal{P}^{*}:\ \Pr[\langle\mathcal{P}^{*},\mathcal{V}\rangle=1]\le\varepsilon`$ |
-| **Zero-knowledge** | $`\exists`$ PPT simulator $`\mathcal{S}`$ with $`\mathrm{View}_{\mathcal{V}^{*}}\langle\mathcal{P}(x,w),\mathcal{V}^{*}\rangle\approx\mathcal{S}(x)`$ |
+| **Completeness** | `(x,w) ∈ ℛ ⇒ Pr[⟨𝒫(x,w),𝒱(x)⟩ = 1] = 1−negl` |
+| **Soundness** | `x ∉ L ⇒ ∀ 𝒫*: Pr[⟨𝒫*,𝒱⟩ = 1] ≤ ε` |
+| **Zero-knowledge** | `∃` PPT simulator `𝒮` with `View_(𝒱*)⟨𝒫(x,w),𝒱*⟩ ≈ 𝒮(x)` |
 
-A stronger notion, **knowledge soundness**, demands an *extractor* $`\mathcal{E}`$ which, given rewindable black-box access to any prover that convinces $`\mathcal{V}`$ with non-negligible probability, outputs a valid witness. This captures the intuition that the prover *knows* $`w`$.
+A stronger notion, **knowledge soundness**, demands an *extractor* `ℰ` which, given rewindable black-box access to any prover that convinces `𝒱` with non-negligible probability, outputs a valid witness. This captures the intuition that the prover *knows* `w`.
 
-The celebrated theorem of Goldreich, Micali and Wigderson (1986) shows that, assuming one-way functions, **every language in $`\mathsf{NP}`$ has a zero-knowledge proof**.
+The celebrated theorem of Goldreich, Micali and Wigderson (1986) shows that, assuming one-way functions, **every language in `NP` has a zero-knowledge proof**.
 
 ### 16.2 Sigma protocols
 
-A $`\Sigma`$-protocol is a three-move public-coin protocol: *commitment* $`a`$, *challenge* $`c`$, *response* $`z`$. The canonical example is **Schnorr's identification protocol** for knowledge of $`x`$ such that $`y=g^x`$:
+A `Σ`-protocol is a three-move public-coin protocol: *commitment* `a`, *challenge* `c`, *response* `z`. The canonical example is **Schnorr's identification protocol** for knowledge of `x` such that `y = gˣ`:
 
-```math
-\mathcal{P}\to\mathcal{V}:\ a=g^{r};\qquad
-\mathcal{V}\to\mathcal{P}:\ c\xleftarrow{R}\mathbb{Z}_q;\qquad
-\mathcal{P}\to\mathcal{V}:\ z=r+cx\bmod q;\qquad
-\mathcal{V}:\ g^{z}\overset{?}{=}a\,y^{c}.
+```text
+𝒫 → 𝒱: a = gʳ;      𝒱 → 𝒫: c ←[R]− ℤ_q;      𝒫 → 𝒱: z = r+cx mod q;      𝒱: gᶻ =[?] a yᶜ.
 ```
 
-- **Special soundness.** Two accepting transcripts $`(a,c,z)`$ and $`(a,c',z')`$ with $`c\neq c'`$ yield the witness $`x=(z-z')/(c-c')\bmod q`$.
-- **Honest-verifier zero-knowledge.** A simulator chooses $`z,c`$ uniformly and sets $`a=g^{z}y^{-c}`$, producing a transcript distributed identically to a real one.
+- **Special soundness.** Two accepting transcripts `(a,c,z)` and `(a,c′,z′)` with `c ≠ c′` yield the witness `x = (z−z′)/(c−c′) mod q`.
+- **Honest-verifier zero-knowledge.** A simulator chooses `z,c` uniformly and sets `a = gᶻy⁻ᶜ`, producing a transcript distributed identically to a real one.
 
 ### 16.3 The Fiat-Shamir transformation
 
-Replace the verifier's random challenge by $`c=H(x\,\Vert\,a)`$, rendering the protocol **non-interactive** (a NIZK) in the random oracle model. Including the *statement* in the hash input is essential, as omission (the "weak" Fiat-Shamir) has enabled practical forgeries in deployed SNARK systems. Applying the transformation to Schnorr identification with a message in the hash yields precisely Schnorr signatures (Section 13.4), which clarifies that **a signature scheme is a non-interactive proof of knowledge of a secret key bound to a message**.
+Replace the verifier's random challenge by `c = H(x ‖ a)`, rendering the protocol **non-interactive** (a NIZK) in the random oracle model. Including the *statement* in the hash input is essential, as omission (the "weak" Fiat-Shamir) has enabled practical forgeries in deployed SNARK systems. Applying the transformation to Schnorr identification with a message in the hash yields precisely Schnorr signatures (Section 13.4), which clarifies that **a signature scheme is a non-interactive proof of knowledge of a secret key bound to a message**.
 
 ### 16.4 Commitment schemes
 
-A commitment scheme $`(\mathsf{Com},\mathsf{Open})`$ should be **hiding** (the commitment reveals nothing about the value) and **binding** (it cannot be opened to two values). Perfect hiding and perfect binding cannot coexist; one must be merely computational.
+A commitment scheme `(Com,Open)` should be **hiding** (the commitment reveals nothing about the value) and **binding** (it cannot be opened to two values). Perfect hiding and perfect binding cannot coexist; one must be merely computational.
 
-**Hash commitment.** $`C=H(m\,\Vert\,r)`$ is computationally hiding and binding in ROM.
+**Hash commitment.** `C = H(m ‖ r)` is computationally hiding and binding in ROM.
 
-**Pedersen commitment.** For independent generators $`g,h`$ (with $`\log_gh`$ unknown):
+**Pedersen commitment.** For independent generators `g,h` (with `log_g h` unknown):
 
-```math
-C=g^{m}h^{r},\qquad m,r\in\mathbb{Z}_q .
+```text
+C = gᵐhʳ,      m,r ∈ ℤ_q .
 ```
 
-It is **perfectly hiding** (for any $`m'`$ there exists $`r'`$ giving the same $`C`$) and **computationally binding** under DLP. It is additively homomorphic: $`\mathsf{Com}(m_1,r_1)\cdot\mathsf{Com}(m_2,r_2)=\mathsf{Com}(m_1+m_2,\,r_1+r_2)`$, the property exploited in confidential transactions and range proofs (Bulletproofs, with proof sizes $`\mathcal{O}(\log n)`$).
+It is **perfectly hiding** (for any `m′` there exists `r′` giving the same `C`) and **computationally binding** under DLP. It is additively homomorphic: `Com(m₁,r₁) · Com(m₂,r₂) = Com(m₁+m₂, r₁+r₂)`, the property exploited in confidential transactions and range proofs (Bulletproofs, with proof sizes `𝒪(log n)`).
 
 ### 16.5 SNARKs and STARKs
 
-A **zk-SNARK** (Zero-Knowledge Succinct Non-interactive ARgument of Knowledge) is a NIZK whose proofs are short (constant or polylogarithmic size) and fast to verify. The canonical pipeline compiles a program into an **arithmetic circuit**, flattens it to a **Rank-1 Constraint System** (vectors $`\mathbf{a}_i,\mathbf{b}_i,\mathbf{c}_i`$ such that $`\langle\mathbf{a}_i,\mathbf{s}\rangle\cdot\langle\mathbf{b}_i,\mathbf{s}\rangle=\langle\mathbf{c}_i,\mathbf{s}\rangle`$ for witness vector $`\mathbf{s}`$), and interpolates to a **Quadratic Arithmetic Program** in which satisfiability becomes a polynomial divisibility statement:
+A **zk-SNARK** (Zero-Knowledge Succinct Non-interactive ARgument of Knowledge) is a NIZK whose proofs are short (constant or polylogarithmic size) and fast to verify. The canonical pipeline compiles a program into an **arithmetic circuit**, flattens it to a **Rank-1 Constraint System** (vectors `𝐚ᵢ,𝐛ᵢ,𝐜ᵢ` such that `⟨𝐚ᵢ,𝐬⟩ · ⟨𝐛ᵢ,𝐬⟩ = ⟨𝐜ᵢ,𝐬⟩` for witness vector `𝐬`), and interpolates to a **Quadratic Arithmetic Program** in which satisfiability becomes a polynomial divisibility statement:
 
-```math
-A(X)\cdot B(X)-C(X)=H(X)\cdot T(X),\qquad T(X)=\prod_{i=1}^{m}(X-\omega_i).
+```text
+A(X) · B(X)−C(X) = H(X) · T(X),      T(X) = Πᵢ₌₁ᵐ(X−ωᵢ).
 ```
 
-The prover demonstrates divisibility by evaluating at a secret point hidden in the structured reference string; the Schwartz-Zippel lemma ensures that a false statement passes with probability at most $`\deg/\lvert\mathbb{F}\rvert`$.
+The prover demonstrates divisibility by evaluating at a secret point hidden in the structured reference string; the Schwartz-Zippel lemma ensures that a false statement passes with probability at most `deg /|𝔽|`.
 
 | System | Setup | Proof size | Assumption | Post-quantum |
 |---|---|---|---|---|
 | **Groth16** | Circuit-specific trusted setup | 3 group elements | Pairing assumptions | No |
-| **PLONK / KZG** | Universal trusted setup | $`\approx`$ constant | Pairings, AGM | No |
-| **Bulletproofs** | Transparent | $`\mathcal{O}(\log n)`$ | DLP | No |
+| **PLONK / KZG** | Universal trusted setup | `≈` constant | Pairings, AGM | No |
+| **Bulletproofs** | Transparent | `𝒪(log n)` | DLP | No |
 | **STARK (FRI)** | **Transparent** | polylogarithmic | Collision-resistant hashing | **Yes** |
 
 STARKs replace pairing-based commitments with a hash-based low-degree test (**FRI**) and Merkle commitments, so their security reduces to the collision resistance of a hash function, which is only quadratically affected by quantum search.
@@ -1235,37 +1220,37 @@ STARKs replace pairing-based commitments with a hash-based low-degree test (**FR
 
 ### 17.1 Secure multiparty computation
 
-In **MPC**, $`n`$ parties holding private inputs $`x_1,\dots,x_n`$ jointly compute $`f(x_1,\dots,x_n)`$ while revealing nothing beyond the output. Two adversary models are standard: **semi-honest** (follows the protocol, tries to learn more) and **malicious** (deviates arbitrarily). Feasibility results (Yao 1986; Goldreich-Micali-Wigderson 1987; Ben-Or-Goldwasser-Wigderson 1988) establish that general MPC is achievable:
+In **MPC**, `n` parties holding private inputs `x₁,…,xₙ` jointly compute `f(x₁,…,xₙ)` while revealing nothing beyond the output. Two adversary models are standard: **semi-honest** (follows the protocol, tries to learn more) and **malicious** (deviates arbitrarily). Feasibility results (Yao 1986; Goldreich-Micali-Wigderson 1987; Ben-Or-Goldwasser-Wigderson 1988) establish that general MPC is achievable:
 
 | Setting | Corruption threshold |
 |---|---|
-| Information-theoretic, semi-honest | $`t<n/2`$ |
-| Information-theoretic, malicious | $`t<n/3`$ |
-| Computational, malicious with abort | $`t<n`$ (dishonest majority) |
+| Information-theoretic, semi-honest | `t < n/2` |
+| Information-theoretic, malicious | `t < n/3` |
+| Computational, malicious with abort | `t < n` (dishonest majority) |
 
-**Oblivious transfer (OT).** The sender holds $`(m_0,m_1)`$; the receiver holds a bit $`b`$ and learns $`m_b`$ only; the sender learns nothing about $`b`$. OT is *complete* for MPC (Kilian, 1988). Extension protocols (IKNP) amplify $`\kappa`$ base OTs into millions using symmetric primitives.
+**Oblivious transfer (OT).** The sender holds `(m₀,m₁)`; the receiver holds a bit `b` and learns `m_b` only; the sender learns nothing about `b`. OT is *complete* for MPC (Kilian, 1988). Extension protocols (IKNP) amplify `κ` base OTs into millions using symmetric primitives.
 
-**Garbled circuits (Yao).** Each wire carries two random labels $`(k^0,k^1)`$. For each gate the garbler publishes four ciphertexts $`\mathsf{Enc}_{k_a^{i}\Vert k_b^{j}}(k_c^{g(i,j)})`$ in randomized order. The evaluator, holding one label per input wire (obtained by OT for its own input), decrypts exactly one row per gate. Optimizations (**free-XOR**, half-gates) reduce XOR cost to zero and AND to two ciphertexts.
+**Garbled circuits (Yao).** Each wire carries two random labels `(k⁰,k¹)`. For each gate the garbler publishes four ciphertexts `Enc_(kₐⁱ‖ k_bʲ)(k_c^(g(i,j)))` in randomized order. The evaluator, holding one label per input wire (obtained by OT for its own input), decrypts exactly one row per gate. Optimizations (**free-XOR**, half-gates) reduce XOR cost to zero and AND to two ciphertexts.
 
-**Additive secret sharing and Beaver triples.** Values are shared as $`x=x_1+x_2\pmod p`$. Addition is local. For multiplication, a preprocessed *triple* $`(a,b,c=ab)`$ allows parties to open $`d=x-a`$ and $`e=y-b`$ and compute
+**Additive secret sharing and Beaver triples.** Values are shared as `x = x₁+x₂ (mod p)`. Addition is local. For multiplication, a preprocessed *triple* `(a,b,c = ab)` allows parties to open `d = x−a` and `e = y−b` and compute
 
-```math
-xy=c+d\,b+e\,a+d\,e ,
+```text
+xy = c+d b+e a+d e,
 ```
 
-where $`d,e`$ are public and the remaining terms are linear in shares.
+where `d,e` are public and the remaining terms are linear in shares.
 
 ### 17.2 Partially homomorphic encryption
 
-A scheme is **homomorphic** over an operation if $`\mathsf{Dec}(\mathsf{Enc}(m_1)\star\mathsf{Enc}(m_2))=m_1\circ m_2`$.
+A scheme is **homomorphic** over an operation if `Dec(Enc(m₁)⋆Enc(m₂)) = m₁ ∘ m₂`.
 
 - **Textbook RSA / ElGamal** are multiplicatively homomorphic.
-- **Paillier** (1999) is additively homomorphic. With $`n=pq`$, $`g=n+1`$ and $`r\xleftarrow{R}\mathbb{Z}_n^{*}`$:
+- **Paillier** (1999) is additively homomorphic. With `n = pq`, `g = n+1` and `r ←[R]− ℤₙ*`:
 
-  ```math
-  c=g^{m}r^{n}\bmod n^{2},\qquad
-  \mathsf{Enc}(m_1)\cdot\mathsf{Enc}(m_2)=\mathsf{Enc}(m_1+m_2),\qquad
-  \mathsf{Enc}(m)^{k}=\mathsf{Enc}(km).
+  ```text
+  c = gᵐrⁿ mod n²,
+  Enc(m₁) · Enc(m₂) = Enc(m₁+m₂),
+  Enc(m)ᵏ = Enc(km).
   ```
 
   Security rests on the **Decisional Composite Residuosity** assumption. It is used in e-voting tallies and privacy-preserving aggregation, though it falls to Shor's algorithm.
@@ -1274,15 +1259,15 @@ A scheme is **homomorphic** over an operation if $`\mathsf{Dec}(\mathsf{Enc}(m_1
 
 **FHE** supports evaluation of arbitrary circuits on ciphertexts. The first construction (Gentry, 2009) introduced **bootstrapping**: homomorphically evaluating the decryption circuit to *refresh* a ciphertext whose accumulated noise approaches the decryption threshold. Contemporary schemes are lattice-based, a ciphertext being (in the simplest LWE form)
 
-```math
-\mathsf{ct}=(\mathbf{a},\,b),\qquad b=\langle\mathbf{a},\mathbf{s}\rangle+e+\lfloor q/2\rceil\,m\pmod q,
+```text
+ct = (𝐚, b),      b = ⟨𝐚,𝐬⟩+e+⌊q/2⌉ m (mod q),
 ```
 
-decryptable while the noise satisfies $`\lvert e\rvert<q/4`$. Homomorphic addition *adds* noise, whereas multiplication roughly *multiplies* it, so the noise budget governs the multiplicative depth of a circuit before bootstrapping or modulus switching is required.
+decryptable while the noise satisfies `| e| < q/4`. Homomorphic addition *adds* noise, whereas multiplication roughly *multiplies* it, so the noise budget governs the multiplicative depth of a circuit before bootstrapping or modulus switching is required.
 
 | Scheme | Message space | Typical use |
 |---|---|---|
-| **BGV / BFV** | Exact integers modulo $`t`$ | Batched integer arithmetic (SIMD packing) |
+| **BGV / BFV** | Exact integers modulo `t` | Batched integer arithmetic (SIMD packing) |
 | **CKKS** | Approximate real/complex numbers | Machine-learning inference |
 | **TFHE** | Bits, with fast programmable bootstrapping | Boolean circuits, comparisons |
 
@@ -1290,13 +1275,13 @@ Because security reduces to (ring/module) LWE, **FHE is believed to be quantum r
 
 ### 17.4 Differential privacy
 
-A randomized mechanism $`\mathcal{M}`$ is **$`(\varepsilon,\delta)`$-differentially private** if for all neighbouring datasets $`D,D'`$ and all measurable sets $`S`$,
+A randomized mechanism `ℳ` is **`(ε,δ)`-differentially private** if for all neighbouring datasets `D,D′` and all measurable sets `S`,
 
-```math
-\Pr[\mathcal{M}(D)\in S]\ \le\ e^{\varepsilon}\Pr[\mathcal{M}(D')\in S]+\delta .
+```text
+Pr[ℳ(D) ∈ S] ≤ e^ε Pr[ℳ(D′) ∈ S]+δ .
 ```
 
-The **Laplace mechanism** adds noise $`\mathrm{Lap}(\Delta f/\varepsilon)`$ to a query of $`\ell_1`$-sensitivity $`\Delta f`$. Differential privacy is a *statistical* guarantee about outputs and is complementary to, not a substitute for, encryption.
+The **Laplace mechanism** adds noise `Lap(Δ f/ε)` to a query of `ℓ₁`-sensitivity `Δ f`. Differential privacy is a *statistical* guarantee about outputs and is complementary to, not a substitute for, encryption.
 
 ---
 
@@ -1306,13 +1291,13 @@ The **Laplace mechanism** adds noise $`\mathrm{Lap}(\Delta f/\varepsilon)`$ to a
 
 ### 18.1 Key encapsulation and hybrid encryption
 
-Public-key operations are expensive and size-limited, so practical systems use the **KEM-DEM** paradigm. A **Key Encapsulation Mechanism** is a triple $`(\mathsf{KGen},\mathsf{Encaps},\mathsf{Decaps})`$ with
+Public-key operations are expensive and size-limited, so practical systems use the **KEM-DEM** paradigm. A **Key Encapsulation Mechanism** is a triple `(KGen,Encaps,Decaps)` with
 
-```math
-(\mathrm{ct},K)\leftarrow\mathsf{Encaps}(\mathrm{pk}),\qquad K=\mathsf{Decaps}(\mathrm{sk},\mathrm{ct}),
+```text
+(ct,K) ← Encaps(pk),      K = Decaps(sk,ct),
 ```
 
-and $`K`$ keys a **Data Encapsulation Mechanism** (an AEAD). If the KEM is IND-CCA2 and the DEM is an IND-CCA2 AEAD, the composition is IND-CCA2 (Cramer-Shoup). Standardized instantiations include **ECIES** and **HPKE** (RFC 9180), the latter combining a DH-based KEM, HKDF and an AEAD with explicit context binding. Under this view, Diffie-Hellman is a KEM whose ciphertext is the ephemeral public key.
+and `K` keys a **Data Encapsulation Mechanism** (an AEAD). If the KEM is IND-CCA2 and the DEM is an IND-CCA2 AEAD, the composition is IND-CCA2 (Cramer-Shoup). Standardized instantiations include **ECIES** and **HPKE** (RFC 9180), the latter combining a DH-based KEM, HKDF and an AEAD with explicit context binding. Under this view, Diffie-Hellman is a KEM whose ciphertext is the ephemeral public key.
 
 ### 18.2 Properties of authenticated key exchange
 
@@ -1325,11 +1310,11 @@ and $`K`$ keys a **Data Encapsulation Mechanism** (an AEAD). If the KEM is IND-C
 | **Unknown-key-share resistance** | A party cannot be tricked into believing it shares a key with the wrong peer |
 | **Deniability** | The transcript is simulatable by a peer, so it proves nothing to third parties |
 
-**Forward secrecy** is achieved by **ephemeral** Diffie-Hellman: session keys derive from fresh $`g^{a},g^{b}`$ that are erased after use, with long-term keys used only to *sign* (SIGMA, TLS 1.3) or authenticate. The failure of RSA key transport to provide FS is the central reason it was removed from TLS 1.3.
+**Forward secrecy** is achieved by **ephemeral** Diffie-Hellman: session keys derive from fresh `gᵃ,gᵇ` that are erased after use, with long-term keys used only to *sign* (SIGMA, TLS 1.3) or authenticate. The failure of RSA key transport to provide FS is the central reason it was removed from TLS 1.3.
 
 ### 18.3 Public-key infrastructure
 
-Authenticity of public keys is bootstrapped by **certificates**: signed bindings $`\mathrm{Cert}=\mathsf{Sign}_{\mathrm{sk}_{\text{CA}}}(\mathrm{subject},\mathrm{pk},\mathrm{validity},\mathrm{extensions})`$ in the X.509 format. Verification follows a chain $`\text{leaf}\to\text{intermediate}\to\text{root}`$ to a trust anchor in the client's store.
+Authenticity of public keys is bootstrapped by **certificates**: signed bindings `Cert = Sign_(sk_CA)(subject,pk,validity,extensions)` in the X.509 format. Verification follows a chain `leaf → intermediate → root` to a trust anchor in the client's store.
 
 | Problem | Mechanism |
 |---|---|
@@ -1338,7 +1323,7 @@ Authenticity of public keys is bootstrapped by **certificates**: signed bindings
 | **CA compromise** | DigiNotar (2011), Comodo (2011) demonstrated that any single trusted CA can mint certificates for any domain, motivating CAA records and pinning |
 | **Alternative trust models** | PGP web of trust, SSH trust-on-first-use, DANE/DNSSEC |
 
-CT log consistency is verified by **Merkle consistency proofs** of size $`\mathcal{O}(\log N)`$, so an auditor can confirm that a log of size $`N'`$ is an append-only extension of the log of size $`N`$.
+CT log consistency is verified by **Merkle consistency proofs** of size `𝒪(log N)`, so an auditor can confirm that a log of size `N′` is an append-only extension of the log of size `N`.
 
 ---
 
@@ -1368,27 +1353,25 @@ Braces denote messages encrypted under handshake traffic keys, and brackets unde
 
 ### 19.2 The key schedule
 
-The schedule is a chain of HKDF-Extract and HKDF-Expand-Label applications, where $`\mathrm{DS}(S,\ell,M)=\mathrm{HKDF\text{-}Expand\text{-}Label}(S,\ell,\mathrm{Hash}(M),\mathrm{Hash.length})`$:
+The schedule is a chain of HKDF-Extract and HKDF-Expand-Label applications, where `DS(S,ℓ,M) = HKDF-Expand-Label(S,ℓ,Hash(M),Hash.length)`:
 
-```math
-\begin{aligned}
-\mathrm{ES}&=\mathrm{HKDF\text{-}Extract}(0,\ \mathrm{PSK}\ \text{or}\ 0^{L}),\\
-\mathrm{HS}&=\mathrm{HKDF\text{-}Extract}\bigl(\mathrm{DS}(\mathrm{ES},\texttt{"derived"},\varepsilon),\ (\mathrm{EC})\mathrm{DHE}\bigr),\\
-\mathrm{MS}&=\mathrm{HKDF\text{-}Extract}\bigl(\mathrm{DS}(\mathrm{HS},\texttt{"derived"},\varepsilon),\ 0^{L}\bigr),
-\end{aligned}
+```text
+ES = HKDF-Extract(0, PSK or 0ᴸ),
+HS = HKDF-Extract(DS(ES,"derived",ε), (EC)DHE),
+MS = HKDF-Extract(DS(HS,"derived",ε), 0ᴸ),
 ```
 
-from which handshake and application traffic secrets are derived by $`\mathrm{DS}(\mathrm{HS},\texttt{"c hs traffic"},\mathrm{CH}..\mathrm{SH})`$ and its siblings, each expanded into an AEAD key and IV. The (EC)DHE input is a hybrid concatenation when a hybrid group is negotiated. **Every derived key is bound to the full transcript hash**, which prevents cross-protocol and downgrade manipulation.
+from which handshake and application traffic secrets are derived by `DS(HS,"c hs traffic",CH..SH)` and its siblings, each expanded into an AEAD key and IV. The (EC)DHE input is a hybrid concatenation when a hybrid group is negotiated. **Every derived key is bound to the full transcript hash**, which prevents cross-protocol and downgrade manipulation.
 
 ### 19.3 Record protection
 
-Each record is sealed by an AEAD (AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305). The per-record nonce is the XOR of a static IV with the 64-bit sequence number $`s`$ left-padded with zeros:
+Each record is sealed by an AEAD (AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305). The per-record nonce is the XOR of a static IV with the 64-bit sequence number `s` left-padded with zeros:
 
-```math
-N_s=\mathrm{IV}\oplus(0^{32}\,\Vert\,[s]_{64}),
+```text
+Nₛ = IV ⊕ (0³² ‖ [s]₆₄),
 ```
 
-making nonce repetition impossible within a key epoch without any additional state on the wire. Keys are further rotated by `KeyUpdate`, so the AEAD data limit $`q\lesssim2^{24.5}`$ records for AES-GCM (from the confidentiality and integrity bounds) is respected.
+making nonce repetition impossible within a key epoch without any additional state on the wire. Keys are further rotated by `KeyUpdate`, so the AEAD data limit `q ≲ 2^(24.5)` records for AES-GCM (from the confidentiality and integrity bounds) is respected.
 
 ### 19.4 What TLS 1.3 removed, and why
 
@@ -1407,7 +1390,7 @@ making nonce repetition impossible within a key epoch without any additional sta
 
 ### 19.6 Hybrid post-quantum key exchange in TLS
 
-Deployed browsers and CDNs negotiate the hybrid group `X25519MLKEM768`, whose shared secret is the concatenation $`\mathrm{ss}_{\text{ML-KEM}}\Vert\mathrm{ss}_{\text{X25519}}`$ fed into the HKDF input above, so confidentiality survives as long as **either** component holds. Authentication (certificate signatures) is a separate and slower migration. Details are in Section 24.5.
+Deployed browsers and CDNs negotiate the hybrid group `X25519MLKEM768`, whose shared secret is the concatenation `ss_(ML-KEM)‖ss_X25519` fed into the HKDF input above, so confidentiality survives as long as **either** component holds. Authentication (certificate signatures) is a separate and slower migration. Details are in Section 24.5.
 
 ---
 
@@ -1419,10 +1402,10 @@ A messaging protocol must work when the recipient is *offline*, must give **forw
 
 ### 20.2 X3DH
 
-Signal's **Extended Triple Diffie-Hellman** lets Alice initiate a session with offline Bob by combining his published identity key $`IK_B`$, signed prekey $`SPK_B`$ and one-time prekey $`OPK_B`$ with her own identity key $`IK_A`$ and ephemeral key $`EK_A`$:
+Signal's **Extended Triple Diffie-Hellman** lets Alice initiate a session with offline Bob by combining his published identity key `IK_B`, signed prekey `SPK_B` and one-time prekey `OPK_B` with her own identity key `IK_A` and ephemeral key `EK_A`:
 
-```math
-\mathrm{SK}=\mathrm{KDF}\bigl(\mathrm{DH}(IK_A,SPK_B)\,\Vert\,\mathrm{DH}(EK_A,IK_B)\,\Vert\,\mathrm{DH}(EK_A,SPK_B)\,\Vert\,\mathrm{DH}(EK_A,OPK_B)\bigr).
+```text
+SK = KDF(DH(IK_A,SPK_B) ‖ DH(EK_A,IK_B) ‖ DH(EK_A,SPK_B) ‖ DH(EK_A,OPK_B)).
 ```
 
 The first two terms provide mutual authentication, the latter two provide forward secrecy, and the construction is **deniable**. The post-quantum successor **PQXDH** adds an ML-KEM encapsulation to the concatenation.
@@ -1433,23 +1416,23 @@ Two interlocking ratchets drive per-message keys.
 
 **Symmetric (KDF) ratchet.** For each message, a chain key evolves one way and emits a message key:
 
-```math
-(CK_{i+1},\ MK_{i})=\mathrm{KDF}_{CK}(CK_{i}).
+```text
+(CKᵢ₊₁, MKᵢ) = KDF_CK(CKᵢ).
 ```
 
-Because $`\mathrm{KDF}`$ is one-way, exposure of $`CK_{i}`$ does not reveal $`MK_{j}`$ for $`j<i`$: **forward secrecy** at message granularity.
+Because `KDF` is one-way, exposure of `CKᵢ` does not reveal `MKⱼ` for `j < i`: **forward secrecy** at message granularity.
 
 **Diffie-Hellman ratchet.** Whenever a new ratchet public key is received, both parties perform a fresh DH and reset the chains:
 
-```math
-(RK',\ CK)=\mathrm{KDF}_{RK}\bigl(RK,\ \mathrm{DH}(\mathrm{sk}_{\text{self}},\mathrm{pk}_{\text{peer}})\bigr).
+```text
+(RK′, CK) = KDF_RK(RK, DH(sk_self,pkₚₑₑᵣ)).
 ```
 
 Injection of fresh entropy "heals" the session after a transient compromise: **post-compromise security** (also called *self-healing* or *future secrecy*). The combined guarantee is the strongest practical notion available to two-party messaging.
 
 ### 20.4 Group messaging
 
-Naive pairwise encryption costs $`\mathcal{O}(N)`$ per message. The **Messaging Layer Security** protocol (MLS, RFC 9420) arranges members as leaves of a **ratchet tree** (TreeKEM). A member update refreshes secrets along its leaf-to-root path, costing $`\mathcal{O}(\log N)`$ encryptions rather than $`\mathcal{O}(N)`$, while preserving forward secrecy and post-compromise security at the group level.
+Naive pairwise encryption costs `𝒪(N)` per message. The **Messaging Layer Security** protocol (MLS, RFC 9420) arranges members as leaves of a **ratchet tree** (TreeKEM). A member update refreshes secrets along its leaf-to-root path, costing `𝒪(log N)` encryptions rather than `𝒪(N)`, while preserving forward secrecy and post-compromise security at the group level.
 
 ---
 
@@ -1467,27 +1450,27 @@ Naive pairwise encryption costs $`\mathcal{O}(N)`$ per message. The **Messaging 
 
 The HMAC-based one-time password (RFC 4226) is
 
-```math
-\mathrm{HOTP}(K,C)=\mathrm{Truncate}\bigl(\mathrm{HMAC\text{-}SHA\text{-}1}(K,C)\bigr)\bmod10^{d},
+```text
+HOTP(K,C) = Truncate(HMAC-SHA-1(K,C)) mod 10ᵈ,
 ```
 
-where $`\mathrm{Truncate}`$ selects the offset $`o=\mathrm{byte}_{19}\ \land\ \mathtt{0xf}`$, reads four bytes $`B_{o..o+3}`$ and masks the top bit to produce a 31-bit integer. The time-based variant (RFC 6238) sets the counter to
+where `Truncate` selects the offset `o = byte₁₉ ∧ 0xf`, reads four bytes `B_(o..o+3)` and masks the top bit to produce a 31-bit integer. The time-based variant (RFC 6238) sets the counter to
 
-```math
-C=\left\lfloor\frac{T-T_0}{X}\right\rfloor,\qquad X=30\,\text{s}\ \text{(typical)}.
+```text
+C = ⌊(T−T₀)/X⌋,      X = 30 s (typical).
 ```
 
-A $`d`$-digit code carries only $`d\log_2 10\approx3.32\,d`$ bits ($`19.9`$ bits for $`d=6`$), so security is wholly dependent on **online rate limiting**: an adversary making $`q`$ guesses succeeds with probability about $`q/10^{6}`$, or about $`(2w+1)q/10^{6}`$ if the verifier accepts a drift window of $`\pm w`$ steps. The long-term **seed** is the true secret and must be encrypted at rest. HMAC-SHA-1 is acceptable here because HMAC needs no collision resistance (Section 9.1).
+A `d`-digit code carries only `d log₂ 10 ≈ 3.32 d` bits (`19.9` bits for `d = 6`), so security is wholly dependent on **online rate limiting**: an adversary making `q` guesses succeeds with probability about `q/10⁶`, or about `(2w+1)q/10⁶` if the verifier accepts a drift window of `± w` steps. The long-term **seed** is the true secret and must be encrypted at rest. HMAC-SHA-1 is acceptable here because HMAC needs no collision resistance (Section 9.1).
 
 ### 21.3 Phishing-resistant authentication: WebAuthn and passkeys
 
-FIDO2 replaces shared secrets with per-origin signature key pairs. At registration the authenticator creates $`(\mathrm{sk},\mathrm{pk})`$ scoped to the relying-party identifier. At login the server sends a random challenge $`\chi`$ and the authenticator returns
+FIDO2 replaces shared secrets with per-origin signature key pairs. At registration the authenticator creates `(sk,pk)` scoped to the relying-party identifier. At login the server sends a random challenge `χ` and the authenticator returns
 
-```math
-\sigma=\mathsf{Sign}_{\mathrm{sk}}\bigl(\mathrm{authData}\,\Vert\,H(\mathrm{clientData})\bigr),
+```text
+σ = Signₛₖ(authData ‖ H(clientData)),
 ```
 
-where $`\mathrm{clientData}`$ contains $`\chi`$ and the **origin** observed by the browser. A phishing site on a different origin cannot elicit a valid assertion for the genuine origin, which makes the scheme **phishing-resistant by construction**, and a server breach leaks only public keys.
+where `clientData` contains `χ` and the **origin** observed by the browser. A phishing site on a different origin cannot elicit a valid assertion for the genuine origin, which makes the scheme **phishing-resistant by construction**, and a server breach leaks only public keys.
 
 ### 21.4 Password-authenticated key exchange
 
@@ -1495,10 +1478,10 @@ where $`\mathrm{clientData}`$ contains $`\chi`$ and the **origin** observed by t
 
 ### 21.5 JSON Web Tokens
 
-A JWT is $`\mathrm{b64u}(\text{header})\,.\,\mathrm{b64u}(\text{payload})\,.\,\mathrm{b64u}(\text{sig})`$, with an HS256 signature
+A JWT is `b64u(header) . b64u(payload) . b64u(sig)`, with an HS256 signature
 
-```math
-\text{sig}=\mathrm{HMAC\text{-}SHA\text{-}256}\bigl(K,\ \mathrm{b64u}(\text{header})\,.\,\mathrm{b64u}(\text{payload})\bigr).
+```text
+sig = HMAC-SHA-256(K, b64u(header) . b64u(payload)).
 ```
 
 Well-known failure classes are: acceptance of `alg: none`; **algorithm confusion**, in which an RS256 verifier is tricked into treating its public key as an HMAC secret; weak (guessable) HMAC secrets susceptible to offline cracking; missing `exp`/`aud` validation; and `kid` injection. The defences are to **pin the accepted algorithm list**, use high-entropy keys, and always validate claims.
@@ -1509,7 +1492,7 @@ Well-known failure classes are: acceptance of `alg: none`; **algorithm confusion
 
 ## 22. Side Channels and Implementation Pathologies
 
-Most real-world cryptographic compromises arise not from breaking the mathematics but from the **leakage of secrets through the physical or logical behaviour of an implementation**. Formally, an adversary receives a leakage function $`\mathcal{L}(\text{state},\text{input})`$ in addition to input-output behaviour, and the security proofs of Sections 4 to 15 do not cover it.
+Most real-world cryptographic compromises arise not from breaking the mathematics but from the **leakage of secrets through the physical or logical behaviour of an implementation**. Formally, an adversary receives a leakage function `ℒ(state,input)` in addition to input-output behaviour, and the security proofs of Sections 4 to 15 do not cover it.
 
 ### 22.1 Taxonomy
 
@@ -1525,7 +1508,7 @@ Most real-world cryptographic compromises arise not from breaking the mathematic
 
 ### 22.2 The padding oracle in quantitative form
 
-Against CBC with PKCS#7 padding, an oracle that reveals whether padding is valid lets an adversary decrypt a block $`C_i`$ one byte at a time by manipulating the preceding block $`C_{i-1}`$: each target byte requires at most $`256`$ queries (about $`128`$ on average), so a full $`16`$-byte block costs at most $`4096`$ queries. The attack applies directly to *any* system that authenticates after decrypting.
+Against CBC with PKCS#7 padding, an oracle that reveals whether padding is valid lets an adversary decrypt a block `Cᵢ` one byte at a time by manipulating the preceding block `Cᵢ₋₁`: each target byte requires at most `256` queries (about `128` on average), so a full `16`-byte block costs at most `4096` queries. The attack applies directly to *any* system that authenticates after decrypting.
 
 ### 22.3 The cryptographic doom principle
 
@@ -1534,8 +1517,8 @@ Moxie Marlinspike's formulation states that if an implementation **performs any 
 ### 22.4 Countermeasures
 
 - **Constant-time programming**: no secret-dependent branches, array indices or variable-latency instructions. Tag and token comparison uses `timingSafeEqual`.
-- **Blinding**: randomize the operand, e.g. compute $`(c\,r^{e})^{d}\cdot r^{-1}\bmod n`$ for random $`r`$ to decorrelate timing from $`c`$.
-- **Masking**: split a secret $`s=s_1\oplus s_2`$ so that first-order power analysis fails (attacks of order $`d`$ then require a number of traces that grows exponentially with $`d`$).
+- **Blinding**: randomize the operand, e.g. compute `(c rᵉ)ᵈ · r⁻¹ mod n` for random `r` to decorrelate timing from `c`.
+- **Masking**: split a secret `s = s₁ ⊕ s₂` so that first-order power analysis fails (attacks of order `d` then require a number of traces that grows exponentially with `d`).
 - **Verification of outputs**: recompute or verify a CRT-RSA signature before release, defeating Bellcore.
 - **Memory-safe languages and vetted libraries**: Heartbleed (2014) leaked private keys through a buffer over-read in an otherwise sound protocol.
 
@@ -1559,80 +1542,80 @@ Moxie Marlinspike's formulation states that if an implementation **performs any 
 
 ### 23.1 Computational substrate
 
-A **qubit** occupies a state $`\lvert\psi\rangle=\alpha\lvert0\rangle+\beta\lvert1\rangle`$ with $`\lvert\alpha\rvert^{2}+\lvert\beta\rvert^{2}=1`$. An $`n`$-qubit register inhabits a $`2^{n}`$-dimensional Hilbert space, evolves by **unitary** operators $`U`$ (so $`U^{\dagger}U=I`$), and yields a classical outcome upon measurement with probability $`\lvert\langle x\vert\psi\rangle\rvert^{2}`$. Quantum algorithms derive their advantage from interference among exponentially many amplitudes, **not** from trying all answers in parallel, which is why the speed-ups they achieve are structurally restricted to problems with exploitable algebraic regularity.
+A **qubit** occupies a state `|ψ⟩ = α|0⟩+β|1⟩` with `|α|²+|β|² = 1`. An `n`-qubit register inhabits a `2ⁿ`-dimensional Hilbert space, evolves by **unitary** operators `U` (so `U†U = I`), and yields a classical outcome upon measurement with probability `|⟨x|ψ⟩|²`. Quantum algorithms derive their advantage from interference among exponentially many amplitudes, **not** from trying all answers in parallel, which is why the speed-ups they achieve are structurally restricted to problems with exploitable algebraic regularity.
 
 Physical qubits are noisy, so large computations require **quantum error correction**, typically the surface code, in which each *logical* qubit is composed of hundreds to thousands of *physical* qubits. Every published resource estimate for cryptanalysis therefore distinguishes logical from physical counts.
 
 ### 23.2 Shor's algorithm
 
-Shor (1994) reduces factoring to **order finding**: given $`a`$ coprime to $`n`$, find the least $`r>0`$ with $`a^{r}\equiv1\pmod n`$. The quantum core performs **quantum phase estimation** on the unitary $`U_a:\lvert x\rangle\mapsto\lvert ax\bmod n\rangle`$ using the **quantum Fourier transform**
+Shor (1994) reduces factoring to **order finding**: given `a` coprime to `n`, find the least `r > 0` with `aʳ ≡ 1 (mod n)`. The quantum core performs **quantum phase estimation** on the unitary `Uₐ:| x⟩ ↦ | ax mod n⟩` using the **quantum Fourier transform**
 
-```math
-\mathrm{QFT}_{N}\lvert x\rangle=\frac{1}{\sqrt N}\sum_{y=0}^{N-1}e^{2\pi i\,xy/N}\lvert y\rangle .
+```text
+QFT_N| x⟩ = 1/(√N) Σ_(y=0)ᴺ⁻¹e^(2π i xy/N)| y⟩ .
 ```
 
-Measuring the first register yields $`y`$ with $`y/N\approx k/r`$ for a random integer $`k`$, from which the **continued-fraction expansion** recovers $`r`$. If $`r`$ is even and $`a^{r/2}\not\equiv-1\pmod n`$, then
+Measuring the first register yields `y` with `y/N ≈ k/r` for a random integer `k`, from which the **continued-fraction expansion** recovers `r`. If `r` is even and `a^(r/2) ≢ −1 (mod n)`, then
 
-```math
-\gcd\bigl(a^{r/2}\pm1,\ n\bigr)
+```text
+gcd(a^(r/2) ± 1, n)
 ```
 
-yields a nontrivial factor, an event that occurs with probability at least $`1/2`$ for random $`a`$. The gate complexity is polynomial, $`\mathcal{O}\bigl((\log n)^{2}(\log\log n)(\log\log\log n)\bigr)`$ with fast multiplication, against the **subexponential** $`L_n[\tfrac13,1.923]`$ for the best classical method.
+yields a nontrivial factor, an event that occurs with probability at least `1/2` for random `a`. The gate complexity is polynomial, `𝒪((log n)²(log log n)(log log log n))` with fast multiplication, against the **subexponential** `Lₙ[1/3,1.923]` for the best classical method.
 
-The algorithm generalizes, via the **Hidden Subgroup Problem** over finite abelian groups, to the discrete logarithm in *any* group with efficient arithmetic, and in particular to $`\mathbb{F}_p^{*}`$ and to elliptic curves. **Every cryptosystem in Sections 12 to 15 falls**, including RSA, Diffie-Hellman, DSA, ECDH, ECDSA, EdDSA, BLS, and pairing-based encryption.
+The algorithm generalizes, via the **Hidden Subgroup Problem** over finite abelian groups, to the discrete logarithm in *any* group with efficient arithmetic, and in particular to `𝔽ₚ*` and to elliptic curves. **Every cryptosystem in Sections 12 to 15 falls**, including RSA, Diffie-Hellman, DSA, ECDH, ECDSA, EdDSA, BLS, and pairing-based encryption.
 
 **Resource estimates.** All figures below are published estimates, not forecasts of capability:
 
 | Target | Estimate | Source |
 |---|---|---|
-| RSA-2048 | Approximately $`2\times10^{7}`$ noisy physical qubits, about 8 hours | Gidney and Ekera, 2021 |
-| RSA-2048 | Fewer than $`10^{6}`$ noisy physical qubits, under a week, with improved arithmetic | Gidney, 2025 |
-| 256-bit prime-curve ECDLP | $`9n+2\lceil\log_2n\rceil+10=2330`$ logical qubits and $`\mathcal{O}(n^{3}\log n)`$ Toffoli gates | Roetteler, Naehrig, Svore, Lauter, 2017 |
+| RSA-2048 | Approximately `2 × 10⁷` noisy physical qubits, about 8 hours | Gidney and Ekera, 2021 |
+| RSA-2048 | Fewer than `10⁶` noisy physical qubits, under a week, with improved arithmetic | Gidney, 2025 |
+| 256-bit prime-curve ECDLP | `9n+2⌈log₂n⌉+10 = 2330` logical qubits and `𝒪(n³ log n)` Toffoli gates | Roetteler, Naehrig, Svore, Lauter, 2017 |
 
 Two observations temper alarm. First, the estimates assume surface-code error correction at physical error rates and gate speeds that no existing machine meets at scale. Second, the *trend* of the estimates (a decrease of roughly one to two orders of magnitude over successive papers) is itself the principal planning signal, which is why standards bodies treat migration as a multi-year engineering programme rather than a reaction to a single announcement.
 
 ### 23.3 Grover's algorithm and its limits
 
-Grover (1996) searches an unstructured space of size $`N`$ using amplitude amplification. With $`\theta=\arcsin(1/\sqrt N)`$, after $`j`$ iterations the success probability is $`\sin^{2}\bigl((2j+1)\theta\bigr)`$, maximized at
+Grover (1996) searches an unstructured space of size `N` using amplitude amplification. With `θ = arcsin(1/√N)`, after `j` iterations the success probability is `sin²((2j+1)θ)`, maximized at
 
-```math
-j^{*}=\left\lfloor\frac{\pi}{4}\sqrt N\right\rfloor ,
+```text
+j* = ⌊π/4 √N⌋,
 ```
 
-so a $`k`$-bit key search needs about $`\tfrac{\pi}{4}2^{k/2}`$ sequential oracle evaluations. The Bennett-Bernstein-Brassard-Vazirani theorem proves that **no quantum algorithm can do asymptotically better** for unstructured search, so the speed-up is exactly quadratic.
+so a `k`-bit key search needs about `π/4 2^(k/2)` sequential oracle evaluations. The Bennett-Bernstein-Brassard-Vazirani theorem proves that **no quantum algorithm can do asymptotically better** for unstructured search, so the speed-up is exactly quadratic.
 
 Three factors make Grover substantially weaker in practice than the headline suggests:
 
-1. **Poor parallelization.** Distributing across $`P`$ devices reduces depth only to $`\tfrac{\pi}{4}\sqrt{N/P}`$, so $`P`$ times the hardware buys merely a $`\sqrt P`$ speed-up. Total work *increases* to $`\sqrt{NP}`$.
-2. **Deep, fault-tolerant circuits.** Each iteration evaluates a full reversible implementation of the primitive (for AES-256, tens of thousands of logical gates), and the whole sequence must remain coherent for $`\approx2^{127}`$ iterations.
-3. **Depth limits.** NIST's security categories impose a `MAXDEPTH` constraint between $`2^{40}`$ and $`2^{96}`$ logical gates on realistic quantum computation, beyond which sequential Grover search is infeasible.
+1. **Poor parallelization.** Distributing across `P` devices reduces depth only to `π/4 √(N/P)`, so `P` times the hardware buys merely a `√P` speed-up. Total work *increases* to `√(NP)`.
+2. **Deep, fault-tolerant circuits.** Each iteration evaluates a full reversible implementation of the primitive (for AES-256, tens of thousands of logical gates), and the whole sequence must remain coherent for `≈ 2¹²⁷` iterations.
+3. **Depth limits.** NIST's security categories impose a `MAXDEPTH` constraint between `2⁴⁰` and `2⁹⁶` logical gates on realistic quantum computation, beyond which sequential Grover search is infeasible.
 
 Consequently the consensus rule is **double the symmetric key length** and **double the hash output length for preimage resistance** and no more:
 
 | Primitive | Classical strength | Post-Grover strength | NIST PQ category |
 |---|---|---|---|
-| AES-128 | 128 | $`\approx64`$ nominal | 1 |
-| AES-192 | 192 | $`\approx96`$ nominal | 3 |
-| **AES-256** | 256 | $`\approx128`$ nominal | **5** |
-| HMAC-SHA-256 (key search) | 256 | $`\approx128`$ | adequate |
-| SHA-256 preimage | 256 | $`\approx128`$ | adequate |
+| AES-128 | 128 | `≈ 64` nominal | 1 |
+| AES-192 | 192 | `≈ 96` nominal | 3 |
+| **AES-256** | 256 | `≈ 128` nominal | **5** |
+| HMAC-SHA-256 (key search) | 256 | `≈ 128` | adequate |
+| SHA-256 preimage | 256 | `≈ 128` | adequate |
 
 ### 23.4 Collision finding and other quantum algorithms
 
-The **Brassard-Hoyer-Tapp** algorithm finds collisions in an $`n`$-bit hash using $`\mathcal{O}(2^{n/3})`$ queries, but it requires $`\mathcal{O}(2^{n/3})`$ quantum-accessible memory. Bernstein's cost analysis shows that, once memory is priced realistically, a **classical parallel rho** attack matches or beats BHT, so SHA-256 retains its practical $`128`$-bit collision resistance.
+The **Brassard-Hoyer-Tapp** algorithm finds collisions in an `n`-bit hash using `𝒪(2^(n/3))` queries, but it requires `𝒪(2^(n/3))` quantum-accessible memory. Bernstein's cost analysis shows that, once memory is priced realistically, a **classical parallel rho** attack matches or beats BHT, so SHA-256 retains its practical `128`-bit collision resistance.
 
 Other relevant results:
 
-- **Simon's algorithm** (period finding over $`\mathbb{Z}_2^{n}`$) breaks Even-Mansour and several MAC and AE constructions *in the superposition-query model* (Kaplan, Leurent, Leverrier, Naya-Plasencia). This is a model-level caution for novel constructions, with no impact on standard AES-based modes in the standard classical-query setting.
+- **Simon's algorithm** (period finding over `ℤ₂ⁿ`) breaks Even-Mansour and several MAC and AE constructions *in the superposition-query model* (Kaplan, Leurent, Leverrier, Naya-Plasencia). This is a model-level caution for novel constructions, with no impact on standard AES-based modes in the standard classical-query setting.
 - **Kuperberg's algorithm** solves the dihedral hidden subgroup problem in subexponential time, determining the concrete security of isogeny-based schemes.
-- **Quantum random oracle model (QROM).** Proof techniques for ROM do not automatically carry over when an adversary can query $`H`$ in superposition. Boneh, Dagdelen, Fischlin, Lehmann, Schaffner and Zhandry (2011) established the QROM, and Fiat-Shamir-based lattice signatures are proved in it.
+- **Quantum random oracle model (QROM).** Proof techniques for ROM do not automatically carry over when an adversary can query `H` in superposition. Boneh, Dagdelen, Fischlin, Lehmann, Schaffner and Zhandry (2011) established the QROM, and Fiat-Shamir-based lattice signatures are proved in it.
 
 ### 23.5 The harvest-now-decrypt-later threat model
 
-An adversary $`\mathcal{A}_{\text{hndl}}`$ records ciphertext and handshake transcripts today for decryption once a cryptographically relevant quantum computer (CRQC) exists. Define $`X`$ as the required **confidentiality lifetime** of the data, $`Y`$ as the **migration time** to a quantum-safe replacement, and $`Z`$ as the time until a CRQC. Mosca's inequality states that exposure is possible whenever
+An adversary `𝒜_hndl` records ciphertext and handshake transcripts today for decryption once a cryptographically relevant quantum computer (CRQC) exists. Define `X` as the required **confidentiality lifetime** of the data, `Y` as the **migration time** to a quantum-safe replacement, and `Z` as the time until a CRQC. Mosca's inequality states that exposure is possible whenever
 
-```math
-X+Y>Z .
+```text
+X+Y > Z .
 ```
 
 The inequality isolates which assets warrant urgency. **Key establishment** for long-lived secrets is prioritized because the *capture* happens now. **Signatures** are comparatively less urgent for ephemeral authentication (a signature can only be forged at the moment of a live attack) yet become urgent for **long-lived trust anchors** (root CAs, firmware-signing keys, document timestamps), since their validity horizon is long and they cannot be recalled easily.
@@ -1661,73 +1644,71 @@ Related stateful hash-based signatures **XMSS** (RFC 8391) and **LMS** (RFC 8554
 
 ### 24.2 Lattice foundations
 
-A **lattice** is the discrete additive group $`\Lambda(\mathbf{B})=\lbrace \mathbf{B}\mathbf{z}:\mathbf{z}\in\mathbb{Z}^{n}\rbrace`$ for a basis $`\mathbf{B}`$. Fundamental problems are:
+A **lattice** is the discrete additive group `Λ(𝐁) = {𝐁𝐳:𝐳 ∈ ℤⁿ}` for a basis `𝐁`. Fundamental problems are:
 
-- **SVP**: find a shortest nonzero vector, of length $`\lambda_1(\Lambda)`$ (heuristically $`\approx\sqrt{n/(2\pi e)}\,\det(\Lambda)^{1/n}`$, the Gaussian heuristic).
+- **SVP**: find a shortest nonzero vector, of length `λ₁(Λ)` (heuristically `≈ √(n/(2π e)) det(Λ)^(1/n)`, the Gaussian heuristic).
 - **CVP**: find the lattice vector closest to a target point.
 
-The **LLL** algorithm approximates SVP within $`2^{\mathcal{O}(n)}`$ in polynomial time, and **BKZ** with block size $`\beta`$ achieves root Hermite factor $`\delta\approx\bigl((\pi\beta)^{1/\beta}\,\beta/(2\pi e)\bigr)^{1/(2(\beta-1))}`$ at the cost of solving SVP in dimension $`\beta`$ repeatedly. Lattice sieving costs about $`2^{0.292\beta}`$ classically and $`2^{0.265\beta}`$ with quantum speed-ups, which sets the **core-SVP** security estimates.
+The **LLL** algorithm approximates SVP within `2^(𝒪(n))` in polynomial time, and **BKZ** with block size `β` achieves root Hermite factor `δ ≈ ((πβ)^(1/β) β/(2π e))^(1/(2(β−1)))` at the cost of solving SVP in dimension `β` repeatedly. Lattice sieving costs about `2^(0.292β)` classically and `2^(0.265β)` with quantum speed-ups, which sets the **core-SVP** security estimates.
 
-**Learning With Errors (LWE)** (Regev, 2005). For secret $`\mathbf{s}\in\mathbb{Z}_q^{n}`$, error distribution $`\chi`$ over small integers and uniformly random $`\mathbf{A}\in\mathbb{Z}_q^{m\times n}`$:
+**Learning With Errors (LWE)** (Regev, 2005). For secret `𝐬 ∈ ℤ_qⁿ`, error distribution `χ` over small integers and uniformly random `𝐀 ∈ ℤ_q^(m × n)`:
 
-```math
-(\mathbf{A},\ \mathbf{b}=\mathbf{A}\mathbf{s}+\mathbf{e}\bmod q)\ \approx_c\ (\mathbf{A},\ \mathbf{u}),\qquad \mathbf{u}\xleftarrow{R}\mathbb{Z}_q^{m}.
+```text
+(𝐀, 𝐛 = 𝐀𝐬+𝐞 mod q) ≈_c (𝐀, 𝐮),      𝐮 ←[R]− ℤ_qᵐ.
 ```
 
-Regev proved a **worst-case to average-case reduction**: solving LWE on average implies a *quantum* algorithm for approximate worst-case lattice problems (GapSVP, SIVP). This is a rare example of an assumption with a worst-case foundation. Structured variants (**Ring-LWE** over $`R_q=\mathbb{Z}_q[X]/(X^{n}+1)`$, and **Module-LWE** over $`R_q^{k}`$) trade a modest loss of theoretical grounding for dramatic gains in efficiency and key size.
+Regev proved a **worst-case to average-case reduction**: solving LWE on average implies a *quantum* algorithm for approximate worst-case lattice problems (GapSVP, SIVP). This is a rare example of an assumption with a worst-case foundation. Structured variants (**Ring-LWE** over `R_q = ℤ_q[X]/(Xⁿ+1)`, and **Module-LWE** over `R_qᵏ`) trade a modest loss of theoretical grounding for dramatic gains in efficiency and key size.
 
 ### 24.3 ML-KEM in detail
 
-ML-KEM operates over $`R_q=\mathbb{Z}_{3329}[X]/(X^{256}+1)`$. The modulus satisfies $`3329=13\cdot256+1`$, so $`q\equiv1\pmod{256}`$, which supplies the roots of unity needed for a fast **number-theoretic transform** (NTT) multiplication of polynomials.
+ML-KEM operates over `R_q = ℤ₃₃₂₉[X]/(X²⁵⁶+1)`. The modulus satisfies `3329 = 13 · 256+1`, so `q ≡ 1 (mod 256)`, which supplies the roots of unity needed for a fast **number-theoretic transform** (NTT) multiplication of polynomials.
 
-**Core public-key encryption (K-PKE).** With module rank $`k`$ and small noise sampled from a centered binomial distribution $`\chi_\eta`$:
+**Core public-key encryption (K-PKE).** With module rank `k` and small noise sampled from a centered binomial distribution `χ_η`:
 
-```math
-\begin{aligned}
-\textbf{KeyGen:}\ &\ \mathbf{A}\in R_q^{k\times k},\ \mathbf{s},\mathbf{e}\leftarrow\chi_{\eta_1}^{k},\quad \mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e},\quad \mathrm{pk}=(\mathbf{t},\rho),\ \mathrm{sk}=\mathbf{s},\\
-\textbf{Enc}(m):\ &\ \mathbf{r},\mathbf{e}_1\leftarrow\chi_{\eta_1}^{k},\ e_2\leftarrow\chi_{\eta_2},\quad \mathbf{u}=\mathbf{A}^{\top}\mathbf{r}+\mathbf{e}_1,\quad v=\mathbf{t}^{\top}\mathbf{r}+e_2+\lceil q/2\rfloor\,m,\\
-\textbf{Dec}:\ &\ m=\mathrm{Round}\bigl(v-\mathbf{s}^{\top}\mathbf{u}\bigr).
-\end{aligned}
+```text
+KeyGen: 𝐀 ∈ R_q^(k × k), 𝐬,𝐞 ← χ_(η₁)ᵏ,    𝐭 = 𝐀𝐬+𝐞,    pk = (𝐭,ρ), sk = 𝐬,
+Enc(m): 𝐫,𝐞₁ ← χ_(η₁)ᵏ, e₂ ← χ_(η₂),    𝐮 = 𝐀ᵀ𝐫+𝐞₁,    v = 𝐭ᵀ𝐫+e₂+⌈q/2⌋ m,
+Dec: m = Round(v−𝐬ᵀ𝐮).
 ```
 
 Correctness follows from the identity
 
-```math
-v-\mathbf{s}^{\top}\mathbf{u}=\lceil q/2\rfloor\,m+\underbrace{\mathbf{e}^{\top}\mathbf{r}+e_2-\mathbf{s}^{\top}\mathbf{e}_1}_{\text{small noise}},
+```text
+v−𝐬ᵀ𝐮 = ⌈q/2⌋ m+𝐞ᵀ𝐫+e₂−𝐬ᵀ𝐞₁ [= small noise],
 ```
 
-and rounding recovers $`m`$ whenever the noise term has magnitude below $`q/4`$. Ciphertext components $`\mathbf{u},v`$ are additionally **compressed** by dropping low-order bits (parameters $`d_u=10`$, $`d_v=4`$ for ML-KEM-768), which adds a small controlled noise.
+and rounding recovers `m` whenever the noise term has magnitude below `q/4`. Ciphertext components `𝐮,v` are additionally **compressed** by dropping low-order bits (parameters `dᵤ = 10`, `dᵥ = 4` for ML-KEM-768), which adds a small controlled noise.
 
 **CCA security via the Fujisaki-Okamoto transform.** K-PKE is only IND-CPA. The KEM is made IND-CCA2 by deriving the encryption randomness from the message, re-encrypting during decapsulation, and comparing: on mismatch the decapsulator returns a pseudorandom value derived from a secret (**implicit rejection**), denying the adversary a distinguishable failure oracle.
 
-| Parameter set | $`k`$ | Encapsulation key | Ciphertext | Shared secret | NIST category | Failure probability $`\delta`$ |
+| Parameter set | `k` | Encapsulation key | Ciphertext | Shared secret | NIST category | Failure probability `δ` |
 |---|---|---|---|---|---|---|
-| ML-KEM-512 | 2 | 800 B | 768 B | 32 B | 1 | $`2^{-139}`$ |
-| **ML-KEM-768** | 3 | **1184 B** | **1088 B** | 32 B | **3** | $`2^{-164}`$ |
-| ML-KEM-1024 | 4 | 1568 B | 1568 B | 32 B | 5 | $`2^{-174}`$ |
+| ML-KEM-512 | 2 | 800 B | 768 B | 32 B | 1 | `2⁻¹³⁹` |
+| **ML-KEM-768** | 3 | **1184 B** | **1088 B** | 32 B | **3** | `2⁻¹⁶⁴` |
+| ML-KEM-1024 | 4 | 1568 B | 1568 B | 32 B | 5 | `2⁻¹⁷⁴` |
 
 ### 24.4 Signatures: ML-DSA, SLH-DSA and Falcon
 
-**ML-DSA** applies the **Fiat-Shamir with aborts** paradigm (Lyubashevsky) over the ring with modulus $`q=8380417=2^{23}-2^{13}+1`$. The signer samples a masking vector $`\mathbf{y}`$, computes a commitment $`\mathbf{w}=\mathbf{A}\mathbf{y}`$, derives a challenge $`c`$ from $`H(\mathrm{HighBits}(\mathbf{w})\,\Vert\,\mu)`$, and responds with $`\mathbf{z}=\mathbf{y}+c\mathbf{s}_1`$. **Rejection sampling** discards any response whose distribution would leak information about $`\mathbf{s}_1`$ (the "abort"), so the output distribution is independent of the secret. Public keys are $`1312`$ to $`2592`$ bytes and signatures $`2420`$ to $`4627`$ bytes across the three parameter sets.
+**ML-DSA** applies the **Fiat-Shamir with aborts** paradigm (Lyubashevsky) over the ring with modulus `q = 8380417 = 2²³−2¹³+1`. The signer samples a masking vector `𝐲`, computes a commitment `𝐰 = 𝐀𝐲`, derives a challenge `c` from `H(HighBits(𝐰) ‖ μ)`, and responds with `𝐳 = 𝐲+c𝐬₁`. **Rejection sampling** discards any response whose distribution would leak information about `𝐬₁` (the "abort"), so the output distribution is independent of the secret. Public keys are `1312` to `2592` bytes and signatures `2420` to `4627` bytes across the three parameter sets.
 
-**SLH-DSA** (SPHINCS+) is conservative: its security reduces **only** to properties of the underlying hash function. It builds a **hypertree** of Merkle trees whose leaves are one-time signatures (WOTS+) and few-time signatures (FORS) so that no state need be tracked. The price is size, with signatures from roughly $`7.8`$ KB to $`49`$ KB.
+**SLH-DSA** (SPHINCS+) is conservative: its security reduces **only** to properties of the underlying hash function. It builds a **hypertree** of Merkle trees whose leaves are one-time signatures (WOTS+) and few-time signatures (FORS) so that no state need be tracked. The price is size, with signatures from roughly `7.8` KB to `49` KB.
 
-**Hash-based building blocks.** The **Lamport one-time signature** signs an $`n`$-bit digest by revealing, for each bit $`i`$, the preimage $`x_{i,b_i}`$ from a secret table of $`2n`$ values whose hashes form the public key. Winternitz (WOTS) compresses this at a computational cost via hash chains of length $`w`$. In *stateful* schemes (XMSS, LMS) **reusing a one-time key is catastrophic**, which demands rigorous state management.
+**Hash-based building blocks.** The **Lamport one-time signature** signs an `n`-bit digest by revealing, for each bit `i`, the preimage `x_(i,bᵢ)` from a secret table of `2n` values whose hashes form the public key. Winternitz (WOTS) compresses this at a computational cost via hash chains of length `w`. In *stateful* schemes (XMSS, LMS) **reusing a one-time key is catastrophic**, which demands rigorous state management.
 
-**Falcon** (FN-DSA) uses NTRU lattices and Gaussian preimage sampling (GPV framework), giving signatures of about $`666`$ bytes at level 1. The sampler requires careful constant-time floating-point arithmetic, which raises implementation risk.
+**Falcon** (FN-DSA) uses NTRU lattices and Gaussian preimage sampling (GPV framework), giving signatures of about `666` bytes at level 1. The sampler requires careful constant-time floating-point arithmetic, which raises implementation risk.
 
 ### 24.5 Hybrid constructions
 
 During migration, the recommended design is a **hybrid** combiner that tolerates a latent failure of either component. A KEM combiner derives
 
-```math
-K=\mathrm{KDF}\bigl(K_{\text{classical}}\ \Vert\ K_{\text{PQ}}\ \Vert\ \mathrm{ct}_{\text{classical}}\ \Vert\ \mathrm{ct}_{\text{PQ}}\ \Vert\ \text{context}\bigr),
+```text
+K = KDF(K_classical ‖ K_PQ ‖ ct_classical ‖ ct_PQ ‖ context),
 ```
 
 with the ciphertexts included to retain IND-CCA2 security in the presence of a weak component. In TLS 1.3 the group `X25519MLKEM768` concatenates the two shared secrets before HKDF-Extract. If at least one component is secure then
 
-```math
-\mathrm{Adv}^{\text{ind-cca}}_{\text{hybrid}}\ \lesssim\ \min\bigl(\mathrm{Adv}_{\text{ML-KEM}},\ \mathrm{Adv}_{\text{X25519}}\bigr)+\mathrm{negl}(\lambda).
+```text
+Advⁱⁿᵈ⁻ᶜᶜᵃ_hybrid ≲   min(Adv_(ML-KEM), Adv_X25519)+negl(λ).
 ```
 
 ### 24.6 Cautionary history
@@ -1795,7 +1776,7 @@ Every arrow labelled TLS is an **asymmetric** exposure controlled by a third par
 | Payment PII at rest | `services/payments/fieldCrypto.js` | AES-256-GCM, 96-bit IV, AAD record binding | Section 6.4 |
 | Audit and analytics at rest | `models/AuditLog.js`, `models/PlatformAnalytics.js` | AES-256-GCM, 128-bit IV | Section 6.4 |
 | Blind indexes | `models/PlatformAnalytics.js` | Truncated HMAC-SHA-256 under a derived key | Sections 6.6, 9.3 |
-| GitHub token, TOTP seeds | `services/githubService.js`, `models/Employee.js` | AES-256-GCM, $`K=\mathrm{SHA\text{-}256}(\text{secret})`$ | Section 6.4 |
+| GitHub token, TOTP seeds | `services/githubService.js`, `models/Employee.js` | AES-256-GCM, `K = SHA-256(secret)` | Section 6.4 |
 | Organizer magic links | `services/organizerMagicLink.js` | 256-bit CSPRNG token, SHA-256 at rest | Section 11 |
 | Passwords, recovery codes | `eventCreation.js`, `routes/events.js` | bcrypt (cost 10) | Section 10.3 |
 | Sessions | `middleware/auth.js`, `eventCreation.js` | JWT HS256, 24 hour (some 7 day) lifetimes | Section 21.5 |
@@ -1818,93 +1799,93 @@ Four design decisions deserve explicit recognition because each corresponds to a
 
 ### 26.1 AES-256-GCM envelope for payment PII
 
-**Format.** `v1.<iv>.<tag>.<ct>`, each field base64url. For $`K\in\lbrace 0,1\rbrace ^{256}`$, IV $`N\xleftarrow{R}\lbrace 0,1\rbrace ^{96}`$ and AAD $`A`$ identifying the record, the construction is exactly the GCM of Section 6.4.
+**Format.** `v1.<iv>.<tag>.<ct>`, each field base64url. For `K ∈ {0,1}²⁵⁶`, IV `N ←[R]− {0,1}⁹⁶` and AAD `A` identifying the record, the construction is exactly the GCM of Section 6.4.
 
-**IV collision.** With $`q`$ messages under one key,
+**IV collision.** With `q` messages under one key,
 
-```math
-\Pr[\text{IV collision}]\ \le\ \binom{q}{2}2^{-96}\ \approx\ \frac{q^{2}}{2^{97}} .
+```text
+Pr[IV collision] ≤ C(q, 2)2⁻⁹⁶ ≈   q²/(2⁹⁷) .
 ```
 
-| Messages $`q`$ under one key | $`\Pr[\text{IV collision}]`$ |
+| Messages `q` under one key | `Pr[IV collision]` |
 |---|---|
-| $`10^{6}\ (\approx2^{19.9})`$ | $`\approx2^{-57.1}`$ |
-| $`10^{7}\ (\approx2^{23.3})`$ | $`\approx2^{-50.5}`$ |
-| $`2^{32}`$ (NIST limit for random IVs) | $`\approx2^{-33}`$ |
+| `10⁶ (≈ 2^(19.9))` | `≈ 2^(−57.1)` |
+| `10⁷ (≈ 2^(23.3))` | `≈ 2^(−50.5)` |
+| `2³²` (NIST limit for random IVs) | `≈ 2⁻³³` |
 
-A repeated IV leaks $`P_1\oplus P_2`$ and exposes the GHASH key $`H`$ (Section 6.4), so rotation well before $`2^{32}`$ invocations per key is required. At the platform's payment volumes the margin is enormous.
+A repeated IV leaks `P₁ ⊕ P₂` and exposes the GHASH key `H` (Section 6.4), so rotation well before `2³²` invocations per key is required. At the platform's payment volumes the margin is enormous.
 
-**Integrity.** The per-attempt forgery probability is at most $`\ell/2^{128}`$ for $`\ell`$ authenticated blocks, so $`q_v`$ online attempts succeed with probability at most $`q_v\ell/2^{128}`$.
+**Integrity.** The per-attempt forgery probability is at most `ℓ/2¹²⁸` for `ℓ` authenticated blocks, so `qᵥ` online attempts succeed with probability at most `qᵥℓ/2¹²⁸`.
 
-**Record binding.** Relocating a ciphertext from one invoice to another changes $`A`$, hence $`\mathrm{GHASH}`$ and the tag, and decryption fails except with probability $`\le\ell\,2^{-128}`$. This defeats the *ciphertext relocation* attack available to an adversary $`\mathcal{A}_{\text{db}}`$ who can write to the database.
+**Record binding.** Relocating a ciphertext from one invoice to another changes `A`, hence `GHASH` and the tag, and decryption fails except with probability `≤ ℓ 2⁻¹²⁸`. This defeats the *ciphertext relocation* attack available to an adversary `𝒜_db` who can write to the database.
 
 **Key rotation.** `PAYMENTS_ENC_KEY_PREV` supports dual-key decryption (Section 26.9).
 
 **Failure mode.** `decrypt()` returns the empty string on any failure rather than throwing. This is safe only if every caller treats `''` as an authentication failure, never as a legitimately empty field. It is an *API ergonomics* hazard rather than a cryptographic flaw, and the **fail-closed** behaviour of `keys()` in production (refusing to run without `PAYMENTS_ENC_KEY`) is exactly right.
 
-**Quantum.** Grover needs $`\lfloor\tfrac{\pi}{4}\sqrt{2^{256}}\rfloor\approx2^{127.65}`$ serial oracle evaluations (Section 23.3). Verdict: **resilient**.
+**Quantum.** Grover needs `⌊π/4 √(2²⁵⁶)⌋ ≈ 2^(127.65)` serial oracle evaluations (Section 23.3). Verdict: **resilient**.
 
 ### 26.2 Audit log, analytics and GitHub-token encryption
 
-`AuditLog.js` and `PlatformAnalytics.js` encrypt with AES-256-GCM under `AUDIT_ENCRYPTION_KEY` (64 hex characters, i.e. 256 bits), drawing a **128-bit** random IV. NIST SP 800-38D permits IVs other than 96 bits, in which case $`J_0=\mathrm{GHASH}_H(N\Vert\mathrm{pad}\Vert[\lvert N\rvert]_{128})`$. The collision probability for random 128-bit IVs is smaller, $`\approx q^{2}/2^{129}`$, though the non-96-bit path carries a marginally weaker analysis and 96 bits remains the recommended fast path.
+`AuditLog.js` and `PlatformAnalytics.js` encrypt with AES-256-GCM under `AUDIT_ENCRYPTION_KEY` (64 hex characters, i.e. 256 bits), drawing a **128-bit** random IV. NIST SP 800-38D permits IVs other than 96 bits, in which case `J₀ = GHASH_H(N‖pad‖[| N|]₁₂₈)`. The collision probability for random 128-bit IVs is smaller, `≈ q²/2¹²⁹`, though the non-96-bit path carries a marginally weaker analysis and 96 bits remains the recommended fast path.
 
 **Fail-open degradation.** Both modules, when the key is absent or malformed, print a warning and store the payload as **base64**, which is an *encoding* and offers no confidentiality. This contrasts with the fail-closed `fieldCrypto.js`. In a production deployment the absence of the key should abort start-up (finding F-12).
 
-`githubService.js` derives its AES key as $`K=\mathrm{SHA\text{-}256}(\texttt{secrets.db})`$ and writes `v2:<iv>:<tag>:<ct>` with a 96-bit random IV. Because `secrets.db` is itself a 256-bit HMAC output, the extra hash is harmless but redundant: it is an *unsalted, unlabelled* derivation. A labelled derivation (Section 9.3) with a rotation path is cleaner (finding F-4).
+`githubService.js` derives its AES key as `K = SHA-256(secrets.db)` and writes `v2:<iv>:<tag>:<ct>` with a 96-bit random IV. Because `secrets.db` is itself a 256-bit HMAC output, the extra hash is harmless but redundant: it is an *unsalted, unlabelled* derivation. A labelled derivation (Section 9.3) with a rotation path is cleaner (finding F-4).
 
 ### 26.3 The key hierarchy and HMAC-based authentication
 
-**Derivation.** With master $`K_m=\texttt{PLANIT\_LICENSE\_KEY}`$ (validated as exactly 64 hex characters) and purpose labels $`p`$,
+**Derivation.** With master `Kₘ = PLANIT_LICENSE_KEY` (validated as exactly 64 hex characters) and purpose labels `p`,
 
-```math
-K_p\;=\;\mathrm{HMAC}_{K_m}\bigl(\texttt{"planit::"}\,\Vert\,p\bigr),\qquad p\in\{\texttt{jwt-signing-secret},\ \texttt{socket-auth-secret},\ \texttt{db-field-encryption},\ \texttt{response-signing},\dots\}.
+```text
+Kₚ = HMAC_(Kₘ)("planit::" ‖ p),      p ∈ {jwt-signing-secret, socket-auth-secret, db-field-encryption, response-signing,…}.
 ```
 
-An implementation detail worth recording: the code passes the key to HMAC as the **64-character ASCII string**, not the 32 decoded bytes. The key is therefore exactly one SHA-256 block ($`B=64`$ bytes, so it is neither hashed nor padded) while its **entropy remains 256 bits** (4 bits per hex character). The security claim is unaffected, and the derived value is returned as a 64-character hex string which is likewise used as ASCII key material by downstream consumers. Distinct labels yield computationally independent keys, with
+An implementation detail worth recording: the code passes the key to HMAC as the **64-character ASCII string**, not the 32 decoded bytes. The key is therefore exactly one SHA-256 block (`B = 64` bytes, so it is neither hashed nor padded) while its **entropy remains 256 bits** (4 bits per hex character). The security claim is unaffected, and the derived value is returned as a 64-character hex string which is likewise used as ASCII key material by downstream consumers. Distinct labels yield computationally independent keys, with
 
-```math
-\Bigl\lvert\Pr[\mathcal{A}(K_{p_1},K_{p_2})=1]-\Pr[\mathcal{A}(U_{256},U_{256})=1]\Bigr\rvert\ \le\ \mathrm{Adv}^{\text{prf}}_{\mathrm{HMAC}} .
+```text
+| Pr[𝒜(K_(p₁),K_(p₂)) = 1]− Pr[𝒜(U₂₅₆,U₂₅₆) = 1]| ≤ Advᵖʳᶠ_HMAC .
 ```
 
-**Integrity proofs.** `verifyIntegrity()` recomputes three chained HMAC values and compares them to environment-supplied proofs with `timingSafeEqual`, re-running every four hours. This is a **deployment-consistency and licence check**, not a defence against an adversary who already holds $`K_m`$, since such an adversary can compute the proofs.
+**Integrity proofs.** `verifyIntegrity()` recomputes three chained HMAC values and compares them to environment-supplied proofs with `timingSafeEqual`, re-running every four hours. This is a **deployment-consistency and licence check**, not a defence against an adversary who already holds `Kₘ`, since such an adversary can compute the proofs.
 
-**Response signing.** `signResponse` emits $`\sigma=\mathrm{HMAC}_{K_{\text{sig}}}(\mathrm{path}\,\Vert\,\texttt{":"}\,\Vert\,\mathrm{body})`$ with a full 256-bit tag, so $`\Pr[\text{forgery}]\le q_v/2^{256}+\mathrm{Adv}^{\text{prf}}`$. The signature binds the path (context) and the exact JSON serialization, but contains **no timestamp or nonce**, so it authenticates *origin and integrity* but does not prevent **replay** of a previously signed response (finding F-15). A verifier must also reproduce the byte-exact serialization.
+**Response signing.** `signResponse` emits `σ = HMAC_(K_sig)(path ‖ ":" ‖ body)` with a full 256-bit tag, so `Pr[forgery] ≤ qᵥ/2²⁵⁶+Advᵖʳᶠ`. The signature binds the path (context) and the exact JSON serialization, but contains **no timestamp or nonce**, so it authenticates *origin and integrity* but does not prevent **replay** of a previously signed response (finding F-15). A verifier must also reproduce the byte-exact serialization.
 
 **Mesh authentication.** `mesh.js` transmits `timestamp:callerName:hmac`, enforces a freshness window against the clock and compares with `timingSafeEqual`. A freshness window converts a replayable MAC into a **time-bounded** one, with residual replay risk inside the window unless a nonce cache is kept.
 
-**JWT sessions.** Sessions are HS256 tokens signed under $`K_{\text{jwt}}`$ with 24 hour lifetimes (with some 7 day tokens). With `jsonwebtoken` version 9 and a string secret, the default accepted algorithms are restricted to the HMAC family and `none` is rejected, so algorithm confusion is already largely mitigated. Pinning `{ algorithms: ['HS256'] }` explicitly (finding F-1) makes the guarantee independent of library defaults.
+**JWT sessions.** Sessions are HS256 tokens signed under `K_jwt` with 24 hour lifetimes (with some 7 day tokens). With `jsonwebtoken` version 9 and a string secret, the default accepted algorithms are restricted to the HMAC family and `none` is rejected, so algorithm confusion is already largely mitigated. Pinning `{ algorithms: ['HS256'] }` explicitly (finding F-1) makes the guarantee independent of library defaults.
 
 ### 26.4 Magic links: a worked entropy and timing argument
 
-`organizerMagicLink.js` issues $`\tau=\texttt{base64url}(\texttt{randomBytes}(32))`$, stores $`h=\mathrm{SHA\text{-}256}(\tau)`$, sets a $`60`$ minute expiry, a $`60`$ second re-issue cooldown, atomically consumes on use (`findOneAndUpdate` on `usedAt: null`), revokes any prior link for the same event and purpose, and carries the token in the URL **fragment** (`#...`), which browsers do not transmit to servers, and so does not reach server logs or `Referer` headers.
+`organizerMagicLink.js` issues `τ = base64url(randomBytes(32))`, stores `h = SHA-256(τ)`, sets a `60` minute expiry, a `60` second re-issue cooldown, atomically consumes on use (`findOneAndUpdate` on `usedAt: null`), revokes any prior link for the same event and purpose, and carries the token in the URL **fragment** (`#...`), which browsers do not transmit to servers, and so does not reach server logs or `Referer` headers.
 
-**Guessing bound.** With a uniformly random 256-bit token, an adversary making $`q`$ online attempts succeeds with probability at most $`q/2^{256}`$.
+**Guessing bound.** With a uniformly random 256-bit token, an adversary making `q` online attempts succeeds with probability at most `q/2²⁵⁶`.
 
-**Why plain SHA-256 suffices.** Hash storage with no salt or stretching is sound *only because* $`H_\infty(\tau)=256`$: an offline preimage search costs $`2^{256}`$ classical and $`2^{128}`$ quantum evaluations (Section 8.1). Contrast with passwords (Section 10), where low entropy forces a slow salted function.
+**Why plain SHA-256 suffices.** Hash storage with no salt or stretching is sound *only because* `H_∞(τ) = 256`: an offline preimage search costs `2²⁵⁶` classical and `2¹²⁸` quantum evaluations (Section 8.1). Contrast with passwords (Section 10), where low entropy forces a slow salted function.
 
-**No timing oracle in lookup.** The database lookup is keyed by $`h=H(\tau)`$, so any timing variation reveals information about $`h`$, never about $`\tau`$, and by preimage resistance $`h`$ gives no usable information about $`\tau`$. Hash-then-lookup therefore eliminates the byte-by-byte comparison attack of Section 9.4 *by construction*.
+**No timing oracle in lookup.** The database lookup is keyed by `h = H(τ)`, so any timing variation reveals information about `h`, never about `τ`, and by preimage resistance `h` gives no usable information about `τ`. Hash-then-lookup therefore eliminates the byte-by-byte comparison attack of Section 9.4 *by construction*.
 
 **Atomic consumption** makes redemption a compare-and-swap, so exactly one concurrent caller wins, closing a time-of-check to time-of-use race (a replay-class pathology, Section 22.5).
 
 ### 26.5 Passwords and recovery codes
 
-**bcrypt.** Account and event passwords and recovery codes are hashed with `bcryptjs` at cost $`c=10`$, so $`2^{10}=1024`$ iterations of the expensive key schedule per guess (Section 10.3). Expected offline work is $`G\cdot2^{c}`$.
+**bcrypt.** Account and event passwords and recovery codes are hashed with `bcryptjs` at cost `c = 10`, so `2¹⁰ = 1024` iterations of the expensive key schedule per guess (Section 10.3). Expected offline work is `G · 2ᶜ`.
 
-**Password entropy and the policy gap.** For uniformly random printable-ASCII passwords of length $`n`$ ($`a=95`$, $`\log_2 95\approx6.57`$):
+**Password entropy and the policy gap.** For uniformly random printable-ASCII passwords of length `n` (`a = 95`, `log₂ 95 ≈ 6.57`):
 
-| Length $`n`$ | $`H_{\min}=n\log_2 95`$ | Expected classical guesses $`2^{H-1}`$ | Expected bcrypt-10 key-schedule iterations |
+| Length `n` | `H_(min) = n log₂ 95` | Expected classical guesses `2ᴴ⁻¹` | Expected bcrypt-10 key-schedule iterations |
 |---|---|---|---|
-| **4** | **26.3 bits** | $`2^{25.3}`$ | $`2^{35.3}`$ |
-| 6 | 39.4 bits | $`2^{38.4}`$ | $`2^{48.4}`$ |
-| 8 | 52.6 bits | $`2^{51.6}`$ | $`2^{61.6}`$ |
-| 10 | 65.7 bits | $`2^{64.7}`$ | $`2^{74.7}`$ |
-| 12 | 78.8 bits | $`2^{77.8}`$ | $`2^{87.8}`$ |
+| **4** | **26.3 bits** | `2^(25.3)` | `2^(35.3)` |
+| 6 | 39.4 bits | `2^(38.4)` | `2^(48.4)` |
+| 8 | 52.6 bits | `2^(51.6)` | `2^(61.6)` |
+| 10 | 65.7 bits | `2^(64.7)` | `2^(74.7)` |
+| 12 | 78.8 bits | `2^(77.8)` | `2^(87.8)` |
 
-The repository enforces `accountPassword.length >= 4` in `routes/events.js` (and 6 for event passwords, 6 for administrative passwords). The exhaustive space of a 4-character password is $`95^{4}\approx8.15\times10^{7}`$ candidates. Assuming on the order of $`10^{3}`$ to $`10^{4}`$ bcrypt-10 evaluations per second per high-end GPU, exhaustive search takes hours on one device and minutes on a small cluster. Real passwords are drawn from far lower-entropy human distributions, so the effective margin is thinner still. **No work factor repairs a policy that admits a small search space** (Section 10.5): the remedy is a higher minimum (for example 10) together with breach-list screening, as in NIST SP 800-63B (finding F-2).
+The repository enforces `accountPassword.length >= 4` in `routes/events.js` (and 6 for event passwords, 6 for administrative passwords). The exhaustive space of a 4-character password is `95⁴ ≈ 8.15 × 10⁷` candidates. Assuming on the order of `10³` to `10⁴` bcrypt-10 evaluations per second per high-end GPU, exhaustive search takes hours on one device and minutes on a small cluster. Real passwords are drawn from far lower-entropy human distributions, so the effective margin is thinner still. **No work factor repairs a policy that admits a small search space** (Section 10.5): the remedy is a higher minimum (for example 10) together with breach-list screening, as in NIST SP 800-63B (finding F-2).
 
 **bcrypt input truncation.** bcrypt processes at most 72 bytes, while the validators admit up to 200 characters. Characters beyond byte 72 are silently ignored (finding F-14). Remedies include a fixed upper bound of 72 bytes or a keyed pre-hash (for example, base64 of an HMAC of the password), taking care that the pre-hash output contains no NUL bytes.
 
-**Recovery codes.** `eventCreation.js` generates five groups of `randomBytes(2)` in uppercase hex, so $`5\times16=80`$ bits of entropy. Offline recovery after a hash leak costs about $`2^{79}\cdot2^{10}=2^{89}`$ iterations classically, and a Grover search needs about $`\tfrac{\pi}{4}2^{40}\approx2^{39.65}`$ *deep sequential* bcrypt evaluations, far beyond near-term capability. Online guessing is bounded by rate limits and the 365 day expiry. The code is adequate today but lies **below the 128-bit post-quantum design target**. Widening to 128 bits (eight groups of four bytes, or $`\lceil128/\log_2 32\rceil=26`$ characters of Crockford base32) costs nothing in security UX and removes the question (finding F-3).
+**Recovery codes.** `eventCreation.js` generates five groups of `randomBytes(2)` in uppercase hex, so `5 × 16 = 80` bits of entropy. Offline recovery after a hash leak costs about `2⁷⁹ · 2¹⁰ = 2⁸⁹` iterations classically, and a Grover search needs about `π/4 2⁴⁰ ≈ 2^(39.65)` *deep sequential* bcrypt evaluations, far beyond near-term capability. Online guessing is bounded by rate limits and the 365 day expiry. The code is adequate today but lies **below the 128-bit post-quantum design target**. Widening to 128 bits (eight groups of four bytes, or `⌈128/ log₂ 32⌉ = 26` characters of Crockford base32) costs nothing in security UX and removes the question (finding F-3).
 
 **Random code generation.** Invite codes and ticket codes draw each character with `crypto.randomInt(alphabet.length)`, which applies rejection sampling (Section 11.3), so there is no modulo bias. Team-password generation additionally enforces one character from each class and applies an unbiased Fisher-Yates shuffle over `randomInt`.
 
@@ -1922,56 +1903,56 @@ TLS key establishment is the **one place where harvest-now-decrypt-later applies
 
 ### 26.7 Bitcoin payments: secp256k1 and BIP32
 
-**Watch-only derivation.** `bitcoin.js` accepts an extended **public** key (`BTC_XPUB`) and refuses to start if given a private key (`isNeutered()` check). It derives receive addresses by **non-hardened public child derivation** (BIP32). With parent public key $`K_{\text{par}}`$, chain code $`c_{\text{par}}`$ and index $`i<2^{31}`$:
+**Watch-only derivation.** `bitcoin.js` accepts an extended **public** key (`BTC_XPUB`) and refuses to start if given a private key (`isNeutered()` check). It derives receive addresses by **non-hardened public child derivation** (BIP32). With parent public key `Kₚₐᵣ`, chain code `cₚₐᵣ` and index `i < 2³¹`:
 
-```math
-I=\mathrm{HMAC\text{-}SHA\text{-}512}\bigl(c_{\text{par}},\ \mathrm{ser}_P(K_{\text{par}})\,\Vert\,\mathrm{ser}_{32}(i)\bigr),\qquad
-I=I_L\Vert I_R,\qquad
-K_i=I_L\cdot G+K_{\text{par}},\quad c_i=I_R .
+```text
+I = HMAC-SHA-512(cₚₐᵣ, ser_P(Kₚₐᵣ) ‖ ser₃₂(i)),
+I = I_L‖ I_R,
+Kᵢ = I_L · G+Kₚₐᵣ,    cᵢ = I_R .
 ```
 
-The corresponding private derivation is $`k_i=I_L+k_{\text{par}}\bmod n`$, which is why a public node can derive public children without any secret. The well-known corollary is that **an extended public key together with any single non-hardened child private key reveals the parent private key**, since $`k_{\text{par}}=k_i-I_L\bmod n`$ with $`I_L`$ computable from public data. The wallet must therefore never export child private keys alongside the xpub. An xpub also reveals *all* addresses derivable from it, which is a **privacy** exposure (address linkage) but not a custody exposure.
+The corresponding private derivation is `kᵢ = I_L+kₚₐᵣ mod n`, which is why a public node can derive public children without any secret. The well-known corollary is that **an extended public key together with any single non-hardened child private key reveals the parent private key**, since `kₚₐᵣ = kᵢ−I_L mod n` with `I_L` computable from public data. The wallet must therefore never export child private keys alongside the xpub. An xpub also reveals *all* addresses derivable from it, which is a **privacy** exposure (address linkage) but not a custody exposure.
 
 **Address format.** `deriveAddress` produces native SegWit pay-to-witness-public-key-hash (P2WPKH, `bc1q...`) addresses,
 
-```math
-\text{addr}=\mathrm{Bech32}\bigl(\texttt{hrp},\ 0,\ \mathrm{RIPEMD160}(\mathrm{SHA\text{-}256}(K_i))\bigr).
+```text
+addr = Bech32(hrp, 0, RIPEMD160(SHA-256(Kᵢ))).
 ```
 
-Because the public key is hidden behind a 160-bit hash until the output is spent, the elliptic-curve point $`K_i`$ is revealed only at spend time.
+Because the public key is hidden behind a 160-bit hash until the output is spent, the elliptic-curve point `Kᵢ` is revealed only at spend time.
 
-**Elliptic-curve exposure.** Bitcoin authorizes spends with ECDSA over $`y^2=x^3+7`$ with $`p=2^{256}-2^{32}-977`$. Classical ECDLP costs about $`\sqrt{\pi n/2}\approx2^{128}`$ operations (Section 14.2). A CRQC running Shor's algorithm needs roughly $`9n+2\lceil\log_2n\rceil+10=2330`$ logical qubits for $`n=256`$ (Section 23.2), far beyond any existing machine. The attack window is the interval between broadcast and confirmation of a spend. **Fresh address per invoice and prompt sweeping** minimize it. PlanIt cannot change the signature scheme, which is a Bitcoin protocol matter.
+**Elliptic-curve exposure.** Bitcoin authorizes spends with ECDSA over `y² = x³+7` with `p = 2²⁵⁶−2³²−977`. Classical ECDLP costs about `√(π n/2) ≈ 2¹²⁸` operations (Section 14.2). A CRQC running Shor's algorithm needs roughly `9n+2⌈log₂n⌉+10 = 2330` logical qubits for `n = 256` (Section 23.2), far beyond any existing machine. The attack window is the interval between broadcast and confirmation of a spend. **Fresh address per invoice and prompt sweeping** minimize it. PlanIt cannot change the signature scheme, which is a Bitcoin protocol matter.
 
 **Integer-only monetary arithmetic.** `usdCentsToSats` computes with arbitrary-precision integers and **rounds up**, never under-collecting:
 
-```math
-\text{sats}=\left\lceil\frac{\text{cents}\cdot10^{8}}{\text{rateCents}}\right\rceil,\qquad \text{rateCents}=\mathrm{round}(100\cdot\text{rateUsd}).
+```text
+sats = ⌈(cents · 10⁸)/(rateCents)⌉,      rateCents = round(100 · rateUsd).
 ```
 
-Worked example: USD 25.00 at a rate of USD 60,000 per BTC gives $`\lceil 2500\cdot10^{8}/6{,}000{,}000\rceil=\lceil41{,}666.\overline{6}\rceil=41{,}667`$ satoshis. Avoiding floating point eliminates a classical source of reconciliation errors.
+Worked example: USD 25.00 at a rate of USD 60,000 per BTC gives `⌈2500 · 10⁸/6,000,000⌉ = ⌈41,666.6̅⌉ = 41,667` satoshis. Avoiding floating point eliminates a classical source of reconciliation errors.
 
 ### 26.8 Data lifetime and the Mosca inequality
 
-Recall $`X+Y>Z`$ (Section 23.5). For event data deleted seven days after the event, $`X\approx7/365\approx0.019`$ years, **provided every copy obeys the same rule**. Taking a conservative $`Y=1`$ year,
+Recall `X+Y > Z` (Section 23.5). For event data deleted seven days after the event, `X ≈ 7/365 ≈ 0.019` years, **provided every copy obeys the same rule**. Taking a conservative `Y = 1` year,
 
-```math
-X+Y\approx1.02\ \text{years},
+```text
+X+Y ≈ 1.02 years,
 ```
 
-so exposure requires a CRQC within about a year, which no credible forecast supports. By contrast, any data with multi-year shelf life (payment records kept for tax purposes, biometric templates if retained) has $`X\gg1`$ and is the correct priority for hybrid post-quantum protection.
+so exposure requires a CRQC within about a year, which no credible forecast supports. By contrast, any data with multi-year shelf life (payment records kept for tax purposes, biometric templates if retained) has `X ≫ 1` and is the correct priority for hybrid post-quantum protection.
 
 **Illustrative exposure score** (used to rank findings, not a calibrated probability):
 
-```math
-R_i=s_i\cdot\frac{X_i+Y}{X_i+Y+Z_{\min}}\cdot e_i,
+```text
+Rᵢ = sᵢ · (Xᵢ+Y)/(Xᵢ+Y+Z_(min)) · eᵢ,
 ```
 
-where $`s_i\in[0,1]`$ is sensitivity, $`e_i\in[0,1]`$ the fraction of the data crossing a quantum-vulnerable channel, and $`Z_{\min}`$ a planning lower bound. With the *hypothetical* values $`Y=1`$, $`Z_{\min}=10`$, $`e=1`$:
+where `sᵢ ∈ [0,1]` is sensitivity, `eᵢ ∈ [0,1]` the fraction of the data crossing a quantum-vulnerable channel, and `Z_(min)` a planning lower bound. With the *hypothetical* values `Y = 1`, `Z_(min) = 10`, `e = 1`:
 
-| Data class | $`s`$ | $`X`$ (years) | $`R`$ |
+| Data class | `s` | `X` (years) | `R` |
 |---|---|---|---|
-| Event data (7-day deletion) | 0.7 | 0.019 | $`0.7\cdot\tfrac{1.019}{11.019}\approx0.065`$ |
-| Payment PII retained for 7 years (hypothetical) | 0.8 | 7 | $`0.8\cdot\tfrac{8}{18}\approx0.356`$ |
+| Event data (7-day deletion) | 0.7 | 0.019 | `0.7 · (1.019)/(11.019) ≈ 0.065` |
+| Payment PII retained for 7 years (hypothetical) | 0.8 | 7 | `0.8 · 8/18 ≈ 0.356` |
 
 The ranking, not the absolute values, is the point: a **fivefold** difference arises purely from shelf life.
 
@@ -1988,19 +1969,18 @@ The ranking, not the absolute values, is the point: a **fivefold** difference ar
 
 **Goal.** Replace any primitive without a flag-day migration or a lossy rewrite.
 
-**Versioned envelope.** Every stored ciphertext carries a version tag $`v`$:
+**Versioned envelope.** Every stored ciphertext carries a version tag `v`:
 
-```math
-\mathsf{Env}=(v\,\Vert\,N\,\Vert\,T\,\Vert\,C),\qquad
-\mathrm{Dec}(\mathsf{Env})=\begin{cases}\mathrm{Dec}_{v_1}(\cdot)&v=v_1\\ \mathrm{Dec}_{v_2}(\cdot)&v=v_2\\ \bot&\text{otherwise,}\end{cases}
+```text
+Env = (v ‖ N ‖ T ‖ C),      Dec(Env) = {Dec_(v₁)(·), v = v₁; Dec_(v₂)(·), v = v₂; ⊥, otherwise,}
 ```
 
 as `fieldCrypto.js` (`v1.`) and `githubService.js` (`v2:`) already do. New writes use the newest version and old versions remain readable until lazily re-encrypted. The audit and analytics envelopes (`enc: true/false`) lack a version tag and would benefit from one.
 
-**Dual-key rotation.** With $`K_{\text{cur}}`$ and $`K_{\text{prev}}`$, decryption tries $`K_{\text{cur}}`$ then $`K_{\text{prev}}`$; writes use $`K_{\text{cur}}`$. Rotation completes when no record decrypts under $`K_{\text{prev}}`$. For $`N_r`$ records and a background re-encryption rate $`\rho`$ records per second,
+**Dual-key rotation.** With `K_cur` and `Kₚᵣₑᵥ`, decryption tries `K_cur` then `Kₚᵣₑᵥ`; writes use `K_cur`. Rotation completes when no record decrypts under `Kₚᵣₑᵥ`. For `Nᵣ` records and a background re-encryption rate `ρ` records per second,
 
-```math
-t_{\text{rotate}}=\frac{N_r}{\rho},\qquad N_r=10^{6},\ \rho=200\ \Rightarrow\ t=5000\ \text{s}\approx1.4\ \text{h}.
+```text
+tᵣₒₜₐₜₑ = Nᵣ/ρ,      Nᵣ = 10⁶, ρ = 200 ⇒ t = 5000 s ≈ 1.4 h.
 ```
 
 **Signature versioning.** Add an explicit algorithm label to `X-PlanIt-Sig` (for example `X-PlanIt-Sig-Alg: hmac-sha256-v1`) so verifiers can accept two schemes during a transition. The mesh protocol already carries a version header.
@@ -2014,18 +1994,18 @@ t_{\text{rotate}}=\frac{N_r}{\rho},\qquad N_r=10^{6},\ \rho=200\ \Rightarrow\ t=
 | ID | Finding | Severity | Effort | Recommendation |
 |---|---|---|---|---|
 | F-1 | JWT verification does not pin the algorithm (mitigated by `jsonwebtoken` v9 defaults, but implicit) | Low | XS | `jwt.verify(token, secret, { algorithms: ['HS256'] })` |
-| F-2 | Minimum account-password length of 4 (about $`2^{26}`$ uniform search space) | **Medium** | S | Raise minimum (for example 10); screen against breached and common passwords; keep bcrypt |
+| F-2 | Minimum account-password length of 4 (about `2²⁶` uniform search space) | **Medium** | S | Raise minimum (for example 10); screen against breached and common passwords; keep bcrypt |
 | F-3 | Recovery codes carry 80 bits | Low | S | Issue 128-bit codes for new codes; keep accepting old ones |
-| F-4 | GitHub and TOTP key derived as $`\mathrm{SHA\text{-}256}(\text{secret})`$ with no rotation path | Low | M | New `v3` envelope with a labelled derivation and a `*_PREV` rotation path |
+| F-4 | GitHub and TOTP key derived as `SHA-256(secret)` with no rotation path | Low | M | New `v3` envelope with a labelled derivation and a `*_PREV` rotation path |
 | F-5 | Hybrid post-quantum TLS at the edge unconfirmed | Medium | XS | Verify in browser connection details; record result and date here |
 | F-6 | Backup, log and analytics retention unconfirmed | **Medium** | S | Document and, if needed, align to the 7-day rule |
 | F-7 | Payment PII and face-data retention unconfirmed | Medium | S | Confirm and document |
 | F-8 | SHA-1 in non-security paths (`coverGenerator.js`, `rsvpPageMigration.js`) | Info | XS | Replace with SHA-256 opportunistically |
-| F-9 | bcrypt cost 10 throughout | Low | XS | Raise to 12 where latency permits ($`4\times`$ work) |
+| F-9 | bcrypt cost 10 throughout | Low | XS | Raise to 12 where latency permits (`4 ×` work) |
 | F-10 | Open dependency advisories (see the repository security tab) | **Medium** | S | Apply tested lockfile updates; do not use `npm audit fix --force` |
-| F-11 | `fieldCrypto.hmac()` keys HMAC with the same raw key that drives AES-GCM (no key separation) | Low | XS | Derive a labelled sub-key, e.g. $`K_{\text{hmac}}=\mathrm{HMAC}_{K}(\texttt{"hmac-v1"})`$ |
+| F-11 | `fieldCrypto.hmac()` keys HMAC with the same raw key that drives AES-GCM (no key separation) | Low | XS | Derive a labelled sub-key, e.g. `K_hmac = HMAC_K("hmac-v1")` |
 | F-12 | Audit-log and analytics encryption fall back to base64 when `AUDIT_ENCRYPTION_KEY` is missing or malformed | **Medium** | XS | Fail closed in production, mirroring `fieldCrypto.js` |
-| F-13 | Analytics `ipHash` is $`\mathrm{SHA\text{-}256}(\text{ip}\,\Vert\,\text{date})`$, unkeyed; the IPv4 space is only $`2^{32}`$ | Low | XS | Use HMAC under a derived key so hashes cannot be enumerated |
+| F-13 | Analytics `ipHash` is `SHA-256(ip ‖ date)`, unkeyed; the IPv4 space is only `2³²` | Low | XS | Use HMAC under a derived key so hashes cannot be enumerated |
 | F-14 | bcrypt silently truncates beyond 72 bytes while validators admit 200 characters | Info | XS | Cap at 72 bytes or apply a keyed pre-hash |
 | F-15 | Response signatures lack timestamp or nonce, so replay is not prevented | Info | S | Include a timestamp or request identifier in the signed string if replay matters |
 
@@ -2065,33 +2045,33 @@ Part IX examines attacks that exploit algebraic structure, statistical regularit
 
 ### 29.1 Lattices, bases, and geometric quantities
 
-A full-rank lattice in $`\mathbb{R}^n`$ is the set of all integer combinations of linearly independent basis vectors:
+A full-rank lattice in `ℝⁿ` is the set of all integer combinations of linearly independent basis vectors:
 
-```math
-\Lambda(B)=\{Bz:z\in\mathbb{Z}^n\},\qquad B=(b_1,\ldots,b_n).
+```text
+Λ(B) = {Bz:z ∈ ℤⁿ},      B = (b₁,…,bₙ).
 ```
 
-The determinant, or covolume, is $`\det(\Lambda)=\vert \det B\vert`$. It measures the volume of a fundamental parallelepiped and is invariant under unimodular changes of basis. The first successive minimum $`\lambda_1(\Lambda)`$ is the length of the shortest nonzero lattice vector. The $`i`$th successive minimum $`\lambda_i`$ is the smallest radius containing $`i`$ linearly independent lattice vectors.
+The determinant, or covolume, is `det(Λ) = | det B|`. It measures the volume of a fundamental parallelepiped and is invariant under unimodular changes of basis. The first successive minimum `λ₁(Λ)` is the length of the shortest nonzero lattice vector. The `i`th successive minimum `λᵢ` is the smallest radius containing `i` linearly independent lattice vectors.
 
-The shortest-vector problem (SVP) asks for a nonzero $`v\in\Lambda`$ minimizing $`\Vert v\Vert`$. The approximate version $`\gamma`$-SVP asks for a nonzero vector with norm at most $`\gamma\lambda_1`$. The closest-vector problem (CVP) gives a target $`t\in\mathbb{R}^n`$ and asks for a lattice vector minimizing $`\Vert v-t\Vert`$.
+The shortest-vector problem (SVP) asks for a nonzero `v ∈ Λ` minimizing `‖ v‖`. The approximate version `γ`-SVP asks for a nonzero vector with norm at most `γλ₁`. The closest-vector problem (CVP) gives a target `t ∈ ℝⁿ` and asks for a lattice vector minimizing `‖ v−t‖`.
 
 The computational model matters. Exact SVP is NP-hard under randomized reductions for standard formulations, while polynomial-factor approximation is easier. Cryptographic estimates generally assume that the attacker's objective is to find a vector of a sufficiently small norm, not necessarily the exact shortest vector.
 
 ### 29.2 Gram-Schmidt orthogonalization
 
-Given an ordered basis $`b_1,\ldots,b_n`$, define its Gram-Schmidt orthogonalization (GSO) by
+Given an ordered basis `b₁,…,bₙ`, define its Gram-Schmidt orthogonalization (GSO) by
 
-```math
-b_i^*=b_i-\sum_{j<i}\mu_{i,j}b_j^*,\qquad
-\mu_{i,j}=\frac{\langle b_i,b_j^*\rangle}{\langle b_j^*,b_j^*\rangle}.
+```text
+bᵢ* = bᵢ−Σ_(j<i)μ_(i,j)bⱼ*,
+μ_(i,j) = (⟨bᵢ,bⱼ*⟩)/(⟨bⱼ*,bⱼ*⟩) .
 ```
 
 The GSO vectors are pairwise orthogonal, but they need not be lattice vectors. Their lengths expose basis quality. A basis with unusually short early GSO vectors often makes a short lattice vector easier to identify.
 
 The determinant decomposes as
 
-```math
-\det(\Lambda)=\prod_{i=1}^{n}\Vert b_i^*\Vert .
+```text
+det(Λ) = Πᵢ₌₁ⁿ‖ bᵢ*‖ .
 ```
 
 This identity is a direct consequence of the triangular change from the original basis to its orthogonalized form. It is frequently used when estimating expected vector lengths and the effect of block reduction.
@@ -2100,50 +2080,48 @@ This identity is a direct consequence of the triangular change from the original
 
 The Lenstra-Lenstra-Lovasz (LLL) algorithm transforms a basis into a shorter, more nearly orthogonal basis in polynomial time. It maintains two conditions. Size reduction requires
 
-```math
-\vert \mu_{i,j}\vert \le\frac12\quad (j<i),
+```text
+| μ_(i,j)| ≤ 1/2     (j < i),
 ```
 
-and the Lovasz condition requires, for a parameter $`\delta\in(1/4,1)`$,
+and the Lovasz condition requires, for a parameter `δ ∈ (1/4,1)`,
 
-```math
-\delta\Vert b_{k-1}^*\Vert ^2\le
-\Vert b_k^*\Vert ^2+\mu_{k,k-1}^2\Vert b_{k-1}^*\Vert ^2.
+```text
+δ‖ bₖ₋₁*‖² ≤ ‖ bₖ*‖²+μ_(k,k−1)²‖ bₖ₋₁*‖².
 ```
 
-The common choice $`\delta=3/4`$ gives a guaranteed approximation bound
+The common choice `δ = 3/4` gives a guaranteed approximation bound
 
-```math
-\Vert b_1\Vert \le 2^{(n-1)/2}\lambda_1(\Lambda).
+```text
+‖ b₁‖ ≤ 2^((n−1)/2)λ₁(Λ).
 ```
 
 This is an exponential approximation factor in dimension, despite the algorithm's polynomial running time. LLL is useful because cryptanalytic lattices often contain planted short vectors separated from the typical vector scale, so even a coarse approximation can expose the secret.
 
 A proof sketch follows. Associate each basis with the potential
 
-```math
-\Phi(B)=\prod_{i=1}^{n}\Vert b_i^*\Vert ^{2(n-i+1)}.
+```text
+Φ(B) = Πᵢ₌₁ⁿ‖ bᵢ*‖²⁽ⁿ⁻ⁱ⁺¹⁾.
 ```
 
-Size reduction does not increase this potential. A Lovasz-condition failure triggers a swap of adjacent basis vectors, and the potential decreases by a multiplicative factor bounded away from one as a function of $`\delta`$. Since the basis is integral and the potential has a lower bound, only polynomially many swaps occur in the bit model, with the polynomial depending on basis dimension and input bit length. The final LLL inequalities imply the stated bound on $`\Vert b_1\Vert`$.
+Size reduction does not increase this potential. A Lovasz-condition failure triggers a swap of adjacent basis vectors, and the potential decreases by a multiplicative factor bounded away from one as a function of `δ`. Since the basis is integral and the potential has a lower bound, only polynomially many swaps occur in the bit model, with the polynomial depending on basis dimension and input bit length. The final LLL inequalities imply the stated bound on `‖ b₁‖`.
 
 The adversary in this argument is an algorithm operating on an exact integer basis. Floating-point LLL implementations must use precision management, rounding checks, or certified transformations to ensure that the returned basis is not an artifact of numerical error.
 
 ### 29.4 BKZ, block size, and enumeration
 
-Block Korkine-Zolotarev reduction (BKZ) repeatedly selects a block of $`\beta`$ adjacent basis vectors, solves or approximates SVP in the projected block lattice, and inserts a shorter vector when one is found. The block size $`\beta`$ is the principal complexity parameter.
+Block Korkine-Zolotarev reduction (BKZ) repeatedly selects a block of `β` adjacent basis vectors, solves or approximates SVP in the projected block lattice, and inserts a shorter vector when one is found. The block size `β` is the principal complexity parameter.
 
-A BKZ tour consists of visiting the blocks and updating the basis. Larger $`\beta`$ generally improves the root-Hermite factor but increases the cost of each block-SVP call. The term *root-Hermite factor* $`\delta_0`$ summarizes a basis-quality model of the form
+A BKZ tour consists of visiting the blocks and updating the basis. Larger `β` generally improves the root-Hermite factor but increases the cost of each block-SVP call. The term *root-Hermite factor* `δ₀` summarizes a basis-quality model of the form
 
-```math
-\Vert b_1\Vert \approx\delta_0^{n}\det(\Lambda)^{1/n}.
+```text
+‖ b₁‖ ≈ δ₀ⁿ det(Λ)^(1/n).
 ```
 
-The common asymptotic heuristic for a BKZ-$`\beta`$ basis is
+The common asymptotic heuristic for a BKZ-`β` basis is
 
-```math
-\delta_0(\beta)\approx
-\left(\frac{\beta}{2\pi e}\left(\pi\beta\right)^{1/\beta}\right)^{1/(2(\beta-1))}.
+```text
+δ₀(β) ≈ (β/(2π e) (πβ)^(1/β))^(1/(2(β−1))).
 ```
 
 This expression is an estimator, not a theorem guaranteeing a specific output quality on every lattice. Real estimates also depend on pruning, extreme-value effects, the number of tours, and the quality of the initial basis.
@@ -2154,40 +2132,38 @@ Enumeration searches integer coefficient vectors within a radius. A branch-and-b
 
 Lattice sieving constructs a large set of short vectors and repeatedly combines close pairs to obtain shorter ones. In a simplified random-list model, a sieve stores vectors near a target radius and finds pairs whose difference is shorter. Memory is the central constraint.
 
-For dimension $`\beta`$, representative asymptotic heuristic exponents often used in cryptographic estimates are approximately
+For dimension `β`, representative asymptotic heuristic exponents often used in cryptographic estimates are approximately
 
 | Method | Classical time model | Quantum time model | Principal caveat |
 |---|---:|---:|---|
-| List sieving, heuristic | $`2^{0.292\beta+o(\beta)}`$ | Model-dependent, often quoted near $`2^{0.265\beta}`$ | Huge memory and quantum-access assumptions |
+| List sieving, heuristic | `2^(0.292β+o(β))` | Model-dependent, often quoted near `2^(0.265β)` | Huge memory and quantum-access assumptions |
 | Classical birthday-style sieving | Algorithm-dependent | Not applicable as a single universal bound | List size and memory traffic dominate |
 | Enumeration | Parameter-dependent, often super-exponential in block size | No generic quadratic speed-up assumption | Sensitive to pruning and basis quality |
 
-The **core-SVP model** maps a lattice attack to the cost of solving SVP in an estimated block dimension $`\beta`$. It is useful for comparing candidate parameter sets, but it is not a proof that every attack must invoke a single SVP oracle. Hybrid attacks, improved embeddings, dual attacks, combinatorial techniques, and implementation-specific structure may change the optimal strategy.
+The **core-SVP model** maps a lattice attack to the cost of solving SVP in an estimated block dimension `β`. It is useful for comparing candidate parameter sets, but it is not a proof that every attack must invoke a single SVP oracle. Hybrid attacks, improved embeddings, dual attacks, combinatorial techniques, and implementation-specific structure may change the optimal strategy.
 
-A security estimate must state whether the quoted exponent counts arithmetic operations, oracle calls, memory accesses, or a normalized gate-equivalent. An estimate of $`2^{128}`$ operations cannot be compared directly with $`2^{128}`$ bytes of memory or with $`2^{128}`$ quantum gates.
+A security estimate must state whether the quoted exponent counts arithmetic operations, oracle calls, memory accesses, or a normalized gate-equivalent. An estimate of `2¹²⁸` operations cannot be compared directly with `2¹²⁸` bytes of memory or with `2¹²⁸` quantum gates.
 
 ### 29.6 The Gaussian heuristic
 
-The Gaussian heuristic estimates the length of a shortest nonzero vector in a sufficiently generic lattice by equating the volume of an $`n`$-dimensional ball to the lattice determinant. Let $`V_n(r)`$ be the volume of a radius-$`r`$ Euclidean ball:
+The Gaussian heuristic estimates the length of a shortest nonzero vector in a sufficiently generic lattice by equating the volume of an `n`-dimensional ball to the lattice determinant. Let `Vₙ(r)` be the volume of a radius-`r` Euclidean ball:
 
-```math
-V_n(r)=\frac{\pi^{n/2}}{\Gamma(n/2+1)}r^n.
+```text
+Vₙ(r) = (π^(n/2))/(Γ(n/2+1)) rⁿ.
 ```
 
-The heuristic sets $`V_n(r)\approx\det(\Lambda)`$, giving
+The heuristic sets `Vₙ(r) ≈ det(Λ)`, giving
 
-```math
-\lambda_1(\Lambda)\approx
-\sqrt{\frac{n}{2\pi e}}\det(\Lambda)^{1/n}
+```text
+λ₁(Λ) ≈ √(n/(2π e)) det(Λ)^(1/n)
 ```
 
-for large $`n`$. The estimate is a volume argument, not a distribution theorem for every structured lattice. Cryptographic lattices are deliberately structured and may contain short vectors planted by secrets or error distributions.
+for large `n`. The estimate is a volume argument, not a distribution theorem for every structured lattice. Cryptographic lattices are deliberately structured and may contain short vectors planted by secrets or error distributions.
 
-**Numerical illustration.** Suppose a lattice has dimension $`n=256`$ and determinant root $`\det(\Lambda)^{1/n}=2^{20}`$. The Gaussian heuristic predicts
+**Numerical illustration.** Suppose a lattice has dimension `n = 256` and determinant root `det(Λ)^(1/n) = 2²⁰`. The Gaussian heuristic predicts
 
-```math
-\lambda_1\approx\sqrt{\frac{256}{2\pi e}}\,2^{20}
-\approx3.87\cdot2^{20}.
+```text
+λ₁ ≈ √(256/(2π e)) 2²⁰ ≈ 3.87 · 2²⁰.
 ```
 
 An attack embedding that creates a vector significantly shorter than this scale may be distinguishable by reduction. The conclusion assumes the determinant and embedding dimension have been computed correctly and that the lattice behaves close enough to the heuristic model.
@@ -2196,21 +2172,20 @@ An attack embedding that creates a vector significantly shorter than this scale 
 
 The primal approach embeds noisy linear equations into a lattice and attempts to recover a short error vector or a close lattice point. In a basic LWE instance,
 
-```math
-b_i=\langle a_i,s\rangle+e_i\pmod q,
+```text
+bᵢ = ⟨aᵢ,s⟩+eᵢ (mod q),
 ```
 
-where $`s`$ is a secret vector and $`e_i`$ is sampled from a narrow error distribution. A lattice can be built from the public coefficient matrix and modulus so that the hidden error vector corresponds to a short or unusually close vector.
+where `s` is a secret vector and `eᵢ` is sampled from a narrow error distribution. A lattice can be built from the public coefficient matrix and modulus so that the hidden error vector corresponds to a short or unusually close vector.
 
-A schematic Kannan embedding introduces an extra coordinate and a scaling parameter $`M`$:
+A schematic Kannan embedding introduces an extra coordinate and a scaling parameter `M`:
 
-```math
-L_{\mathrm{emb}}=\left\{
-\begin{pmatrix}Bz- y\,t\\ M t\end{pmatrix}:z\in\mathbb{Z}^{n},t\in\mathbb{Z}
-\right\}.
+```text
+L_emb = { [ Bz − yt ] : z ∈ ℤⁿ, t ∈ ℤ }.
+          [   Mt    ]
 ```
 
-The planted vector combines the error residual and the embedding coordinate. Choosing $`M`$ too small makes unrelated lattice vectors competitive; choosing it too large buries the target in the geometry. Practical attack scripts optimize embedding dimensions, sample counts, and scaling rather than selecting them by rule of thumb.
+The planted vector combines the error residual and the embedding coordinate. Choosing `M` too small makes unrelated lattice vectors competitive; choosing it too large buries the target in the geometry. Practical attack scripts optimize embedding dimensions, sample counts, and scaling rather than selecting them by rule of thumb.
 
 ML-KEM is based on Module-LWE over a polynomial ring, not plain scalar LWE. Its parameters include a module rank, modulus, polynomial dimension, compression, and noise widths. An analysis that substitutes scalar LWE parameters without accounting for module structure is not an ML-KEM security estimate.
 
@@ -2218,13 +2193,13 @@ ML-KEM is based on Module-LWE over a polynomial ring, not plain scalar LWE. Its 
 
 A dual attack seeks a short vector in a lattice dual to the public coefficient structure. A vector that is sufficiently short can yield a linear form in the public samples whose inner product with the error vector has a distribution distinguishable from uniform.
 
-For a simplified LWE sample matrix $`A`$, the dual lattice consists of integer vectors satisfying a modular orthogonality relation such as
+For a simplified LWE sample matrix `A`, the dual lattice consists of integer vectors satisfying a modular orthogonality relation such as
 
-```math
-\Lambda^{\perp}(A)=\{y\in\mathbb{Z}^{m}:A^{T}y=0\pmod q\}.
+```text
+Λ^⊥(A) = {y ∈ ℤᵐ:Aᵀy = 0 (mod q)}.
 ```
 
-A reduced short $`y`$ gives a relation in which the secret term cancels. The remaining inner product $`\langle y,e\rangle`$ is small relative to a uniform residue under the assumed error distribution. A distinguisher can then test multiple samples or combine relations.
+A reduced short `y` gives a relation in which the secret term cancels. The remaining inner product `⟨y,e⟩` is small relative to a uniform residue under the assumed error distribution. A distinguisher can then test multiple samples or combine relations.
 
 The attacker must estimate the probability that a short dual vector produces useful bias. A low-bias distinguisher may require many independent samples, which increases the data and time cost. The attack is only meaningful when the sample budget is available under the protocol and the chosen vector's distribution is modelled correctly.
 
@@ -2241,10 +2216,10 @@ ML-KEM-512, ML-KEM-768, and ML-KEM-1024 are standardized parameter sets in FIPS 
 
 A common estimator workflow takes the public parameters, chooses primal and dual attack families, optimizes their free parameters, and reports the least estimated cost. The result is only as credible as the estimator's model and the attack families it includes. A reproducible report should identify the exact estimator version, commit, parameter file, and cost-model flags.
 
-**Illustrative security statement.** Let $`C_{\mathrm{primal}}`$ and $`C_{\mathrm{dual}}`$ be estimated classical operation counts under a declared BKZ model. The reported work factor is
+**Illustrative security statement.** Let `Cₚᵣᵢₘₐₗ` and `C_dual` be estimated classical operation counts under a declared BKZ model. The reported work factor is
 
-```math
-C_{\mathrm{best}}=\min(C_{\mathrm{primal}},C_{\mathrm{dual}},C_{\mathrm{hybrid}},C_{\mathrm{other}}).
+```text
+C_best = min(Cₚᵣᵢₘₐₗ,C_dual,C_hybrid,Cₒₜₕₑᵣ).
 ```
 
 This is a lower estimate over the attack families actually evaluated, not a mathematical lower bound on all possible attacks.
@@ -2265,38 +2240,35 @@ The supplied PlanIt inventory does not identify a direct ML-KEM or ML-DSA implem
 
 The General Number Field Sieve (GNFS) is the asymptotically fastest known classical factoring algorithm for large general integers. Its heuristic complexity is
 
-```math
-L_N\left[\frac13,\left(\frac{64}{9}\right)^{1/3}\right]
-=\exp\left((c+o(1))(\ln N)^{1/3}(\ln\ln N)^{2/3}\right),
+```text
+L_N[1/3,(64/9)^(1/3)] = exp((c+o(1))(ln N)^(1/3)(ln ln N)^(2/3)),
 ```
 
-where $`c=(64/9)^{1/3}\approx1.923`$. The expression is subexponential, faster asymptotically than trial division and slower than polynomial time.
+where `c = (64/9)^(1/3) ≈ 1.923`. The expression is subexponential, faster asymptotically than trial division and slower than polynomial time.
 
-GNFS has several computational phases. The attacker first chooses two polynomials with a common root modulo $`N`$. It then collects many integer pairs for which algebraic norms are smooth over selected factor bases. The resulting relations are combined modulo two to locate dependencies. Those dependencies yield congruent squares modulo $`N`$, from which a nontrivial factor may be recovered by a greatest-common-divisor computation.
+GNFS has several computational phases. The attacker first chooses two polynomials with a common root modulo `N`. It then collects many integer pairs for which algebraic norms are smooth over selected factor bases. The resulting relations are combined modulo two to locate dependencies. Those dependencies yield congruent squares modulo `N`, from which a nontrivial factor may be recovered by a greatest-common-divisor computation.
 
 ### 30.2 Polynomial selection
 
-Choose integer polynomials $`f(x)`$ and $`g(x)`$ with a common integer root $`m`$ modulo $`N`$:
+Choose integer polynomials `f(x)` and `g(x)` with a common integer root `m` modulo `N`:
 
-```math
-f(m)\equiv0\pmod N,\qquad g(x)=x-m.
+```text
+f(m) ≡ 0 (mod N),      g(x) = x−m.
 ```
 
 The attacker seeks polynomials with favorable coefficient size, degree, and root properties. Polynomial selection strongly affects the size of the algebraic norms and therefore the smoothness probability.
 
-For each pair $`(a,b)`$ with suitable coprimality conditions, the rational norm and algebraic norm are related to
+For each pair `(a,b)` with suitable coprimality conditions, the rational norm and algebraic norm are related to
 
-```math
-R(a,b)=a-bm,
-\qquad
-A(a,b)=b^{d}f(a/b),
+```text
+R(a,b) = a−bm,       A(a,b) = bᵈf(a/b),
 ```
 
-where $`d=\deg f`$. Exact sign and leading-coefficient conventions vary by implementation. The key property is that the two norms correspond under the selected algebraic number field map.
+where `d = deg f`. Exact sign and leading-coefficient conventions vary by implementation. The key property is that the two norms correspond under the selected algebraic number field map.
 
 ### 30.3 Sieving and smoothness relations
 
-A number is $`B`$-smooth if all its prime factors are at most $`B`$. The factor bases consist of rational primes and prime ideals up to selected bounds. The siever tests many $`(a,b)`$ pairs and records factorizations when both norms are smooth or sufficiently smooth after allowing large primes.
+A number is `B`-smooth if all its prime factors are at most `B`. The factor bases consist of rational primes and prime ideals up to selected bounds. The siever tests many `(a,b)` pairs and records factorizations when both norms are smooth or sufficiently smooth after allowing large primes.
 
 A relation can be represented by parity vectors indicating the exponents of factor-base elements modulo two. With enough relations, linear algebra finds a nonempty subset whose exponent sums are even. The linear algebra commonly uses sparse matrices and block Wiedemann or block Lanczos methods because the relation matrix is large and sparse.
 
@@ -2304,125 +2276,125 @@ The relation count must exceed the number of columns to account for dependencies
 
 ### 30.4 Algebraic square roots and factor extraction
 
-The selected relation set gives a square on the rational side and a square in the number field. Let the resulting residues be $`x^2`$ and $`y^2`$ modulo $`N`$. Then
+The selected relation set gives a square on the rational side and a square in the number field. Let the resulting residues be `x²` and `y²` modulo `N`. Then
 
-```math
-x^2\equiv y^2\pmod N,
+```text
+x² ≡ y² (mod N),
 ```
 
 so
 
-```math
-\gcd(x-y,N)\quad\text{or}\quad\gcd(x+y,N)
+```text
+gcd(x−y,N)   or    gcd(x+y,N)
 ```
 
-may reveal a nontrivial factor. A dependency can produce the trivial square root $`x\equiv\pm y\pmod N`$, in which case another dependency is required. The chance of a useful dependency depends on the distribution of square roots and the relation set.
+may reveal a nontrivial factor. A dependency can produce the trivial square root `x ≡ ± y (mod N)`, in which case another dependency is required. The chance of a useful dependency depends on the distribution of square roots and the relation set.
 
 ### 30.5 Index calculus for finite-field discrete logarithms
 
-Index calculus replaces one large discrete logarithm with many relations over a smaller factor base. Let $`g`$ generate a subgroup of $`\mathbb{F}_p^*`$ and let the factor base contain small primes $`\ell_1,\ldots,\ell_t`$. The attacker searches for exponents $`a`$ such that
+Index calculus replaces one large discrete logarithm with many relations over a smaller factor base. Let `g` generate a subgroup of `𝔽ₚ*` and let the factor base contain small primes `ℓ₁,…,ℓₜ`. The attacker searches for exponents `a` such that
 
-```math
-g^a\bmod p=\prod_{i=1}^{t}\ell_i^{e_i}\bmod p.
+```text
+gᵃ mod p = Πᵢ₌₁ᵗℓᵢ^(eᵢ) mod p.
 ```
 
 Taking discrete logarithms gives a linear relation
 
-```math
-a\equiv\sum_i e_i\log_g(\ell_i)\pmod{p-1}.
+```text
+a ≡ Σᵢ eᵢ log_g(ℓᵢ) (mod p−1).
 ```
 
-After enough relations, linear algebra recovers logarithms of the factor-base elements. A final target logarithm is found by multiplying the target by random powers of $`g`$ until the result is smooth over the factor base.
+After enough relations, linear algebra recovers logarithms of the factor-base elements. A final target logarithm is found by multiplying the target by random powers of `g` until the result is smooth over the factor base.
 
-The algorithm is effective in finite fields because integers represented modulo $`p`$ have a useful notion of small prime factors. The same generic index-calculus strategy does not transfer to well-chosen prime-order elliptic-curve groups, which is one reason those groups offer stronger security per bit against known classical attacks.
+The algorithm is effective in finite fields because integers represented modulo `p` have a useful notion of small prime factors. The same generic index-calculus strategy does not transfer to well-chosen prime-order elliptic-curve groups, which is one reason those groups offer stronger security per bit against known classical attacks.
 
 ### 30.6 Pollard rho for discrete logarithms
 
-Pollard rho is a memory-light randomized algorithm for a discrete logarithm in a group of prime order $`q`$. It defines a pseudorandom walk over group elements while tracking exponents:
+Pollard rho is a memory-light randomized algorithm for a discrete logarithm in a group of prime order `q`. It defines a pseudorandom walk over group elements while tracking exponents:
 
-```math
-X_i=g^{a_i}h^{b_i}.
+```text
+Xᵢ = g^(aᵢ)h^(bᵢ).
 ```
 
-When a collision occurs, $`X_i=X_j`$, therefore
+When a collision occurs, `Xᵢ = Xⱼ`, therefore
 
-```math
-g^{a_i-a_j}=h^{b_j-b_i}=g^{x(b_j-b_i)},
+```text
+g^(aᵢ−aⱼ) = h^(bⱼ−bᵢ) = g^(x(bⱼ−bᵢ)),
 ```
 
-and, provided $`b_j-b_i`$ is invertible modulo $`q`$,
+and, provided `bⱼ−bᵢ` is invertible modulo `q`,
 
-```math
-x=(a_i-a_j)(b_j-b_i)^{-1}\pmod q.
+```text
+x = (aᵢ−aⱼ)(bⱼ−bᵢ)⁻¹ (mod q).
 ```
 
-A collision among roughly $`\sqrt{q}`$ points is expected by the birthday paradox. Pollard rho stores only a small number of distinguished points in the distributed variant, which makes it attractive for large groups.
+A collision among roughly `√q` points is expected by the birthday paradox. Pollard rho stores only a small number of distinguished points in the distributed variant, which makes it attractive for large groups.
 
-The algorithm's expected work in a prime-order group is approximately $`\sqrt{\pi q/2}`$ group operations under the random-walk heuristic. Parallel rho with $`P`$ independent workers reduces wall-clock time roughly by a factor of $`P`$ until communication and collision coordination dominate, while total group work remains in the same order.
+The algorithm's expected work in a prime-order group is approximately `√(π q/2)` group operations under the random-walk heuristic. Parallel rho with `P` independent workers reduces wall-clock time roughly by a factor of `P` until communication and collision coordination dominate, while total group work remains in the same order.
 
 ### 30.7 Pollard lambda, kangaroo, and interval logarithms
 
-Pollard's lambda algorithm, also called the kangaroo method, is designed for a discrete logarithm known to lie in an interval $`[L,U]`$. It uses two walks, often called tame and wild kangaroos, with jumps selected from a distribution of powers of the group generator. A collision identifies the exponent difference.
+Pollard's lambda algorithm, also called the kangaroo method, is designed for a discrete logarithm known to lie in an interval `[L,U]`. It uses two walks, often called tame and wild kangaroos, with jumps selected from a distribution of powers of the group generator. A collision identifies the exponent difference.
 
-The expected work is approximately proportional to $`\sqrt{U-L+1}`$ group operations, with constants determined by jump distribution and collision strategy. This can be dramatically smaller than $`\sqrt q`$ when the exponent interval is narrow.
+The expected work is approximately proportional to `√(U−L+1)` group operations, with constants determined by jump distribution and collision strategy. This can be dramatically smaller than `√q` when the exponent interval is narrow.
 
-**Numerical illustration.** A 256-bit group may have order near $`2^{256}`$, but suppose a protocol accidentally constrains the secret exponent to an interval of width $`2^{40}`$. A kangaroo attack costs on the order of $`2^{20}`$ group operations rather than $`2^{128}`$. This example assumes a known interval and a correctly implemented walk; it illustrates why a nominally large group does not compensate for low-entropy private scalars.
+**Numerical illustration.** A 256-bit group may have order near `2²⁵⁶`, but suppose a protocol accidentally constrains the secret exponent to an interval of width `2⁴⁰`. A kangaroo attack costs on the order of `2²⁰` group operations rather than `2¹²⁸`. This example assumes a known interval and a correctly implemented walk; it illustrates why a nominally large group does not compensate for low-entropy private scalars.
 
 ### 30.8 Pohlig-Hellman algorithm
 
-Pohlig-Hellman reduces a discrete logarithm modulo a group order $`n`$ to logarithms in prime-power subgroups. If
+Pohlig-Hellman reduces a discrete logarithm modulo a group order `n` to logarithms in prime-power subgroups. If
 
-```math
-n=\prod_i p_i^{e_i},
+```text
+n = Πᵢ pᵢ^(eᵢ),
 ```
 
-then the attacker solves the exponent modulo each $`p_i^{e_i}`$ and combines the residues with the Chinese Remainder Theorem. Security is therefore governed primarily by the largest prime factor of the group order, not merely by the total order.
+then the attacker solves the exponent modulo each `pᵢ^(eᵢ)` and combines the residues with the Chinese Remainder Theorem. Security is therefore governed primarily by the largest prime factor of the group order, not merely by the total order.
 
 ### 30.9 Worked Pohlig-Hellman example
 
-Work in $`\mathbb{F}_{13}^{*}`$, whose order is $`12`$. The element $`g=2`$ has order 12, and suppose the target is
+Work in `𝔽₁₃*`, whose order is `12`. The element `g = 2` has order 12, and suppose the target is
 
-```math
-h=11=2^7\pmod{13}.
+```text
+h = 11 = 2⁷ (mod 13).
 ```
 
-We seek $`x`$ such that $`2^x=11\pmod{13}`$. Factor the group order:
+We seek `x` such that `2ˣ = 11 (mod 13)`. Factor the group order:
 
-```math
-12=4\cdot3.
+```text
+12 = 4 · 3.
 ```
 
-First solve modulo 4. Raise both sides to $`12/4=3`$:
+First solve modulo 4. Raise both sides to `12/4 = 3`:
 
-```math
-g^3=8,\qquad h^3=5\pmod{13}.
+```text
+g³ = 8,      h³ = 5 (mod 13).
 ```
 
-The powers of 8 in its order-4 subgroup are $`1,8,12,5`$. Since $`8^3=5`$, we obtain
+The powers of 8 in its order-4 subgroup are `1,8,12,5`. Since `8³ = 5`, we obtain
 
-```math
-x\equiv3\pmod4.
+```text
+x ≡ 3 (mod 4).
 ```
 
-Next solve modulo 3. Raise both sides to $`12/3=4`$:
+Next solve modulo 3. Raise both sides to `12/3 = 4`:
 
-```math
-g^4=3,\qquad h^4=3\pmod{13}.
+```text
+g⁴ = 3,      h⁴ = 3 (mod 13).
 ```
 
-The element 3 has order 3, so $`3^1=3`$ and
+The element 3 has order 3, so `3¹ = 3` and
 
-```math
-x\equiv1\pmod3.
+```text
+x ≡ 1 (mod 3).
 ```
 
-Combine the congruences. The residues $`x=3\pmod4`$ are $`3,7,11\pmod{12}`$, and only 7 is congruent to 1 modulo 3. Thus
+Combine the congruences. The residues `x = 3 (mod 4)` are `3,7,11 (mod 12)`, and only 7 is congruent to 1 modulo 3. Thus
 
-```math
-x\equiv7\pmod{12}.
+```text
+x ≡ 7 (mod 12).
 ```
 
-Direct verification gives $`2^7=128\equiv11\pmod{13}`$. The example is intentionally tiny. For cryptographic groups, the algorithm is damaging when the order is smooth or has only small prime factors.
+Direct verification gives `2⁷ = 128 ≡ 11 (mod 13)`. The example is intentionally tiny. For cryptographic groups, the algorithm is damaging when the order is smooth or has only small prime factors.
 
 ### 30.10 Practical interpretation of the factoring and DLP landscape
 
@@ -2442,20 +2414,19 @@ PlanIt's Bitcoin receive-address derivation uses BIP32 and secp256k1 according t
 
 ### 31.1 Differential cryptanalysis
 
-Differential cryptanalysis studies how an input difference propagates through a keyed permutation. For a block cipher $`E_K`$, an attacker samples plaintext pairs $`(P,P\oplus\Delta P)`$ and observes
+Differential cryptanalysis studies how an input difference propagates through a keyed permutation. For a block cipher `E_K`, an attacker samples plaintext pairs `(P,P ⊕ Δ P)` and observes
 
-```math
-\Delta C=E_K(P)\oplus E_K(P\oplus\Delta P).
+```text
+Δ C = E_K(P) ⊕ E_K(P ⊕ Δ P).
 ```
 
-For an S-box $`S`$, the difference distribution table (DDT) entry is
+For an S-box `S`, the difference distribution table (DDT) entry is
 
-```math
-\mathrm{DDT}[\alpha,\beta]=
-\left\vert \{x:S(x)\oplus S(x\oplus\alpha)=\beta\}\right\vert .
+```text
+DDT[α,β] = | {x:S(x) ⊕ S(x ⊕ α) = β}| .
 ```
 
-The transition probability is $`\mathrm{DDT}[\alpha,\beta]/2^m`$ for an $`m`$-bit S-box under a uniformly random input. A differential characteristic is a sequence of internal differences; under an independence approximation, its probability is the product of the round transition probabilities. A differential *hull* sums the probabilities of all characteristics with the same external differences.
+The transition probability is `DDT[α,β]/2ᵐ` for an `m`-bit S-box under a uniformly random input. A differential characteristic is a sequence of internal differences; under an independence approximation, its probability is the product of the round transition probabilities. A differential *hull* sums the probabilities of all characteristics with the same external differences.
 
 The attacker model normally includes chosen plaintext pairs and enough data to identify a statistical bias. The data complexity may dominate the computation and must be stated separately.
 
@@ -2463,76 +2434,76 @@ The attacker model normally includes chosen plaintext pairs and enough data to i
 
 Use the 4-bit PRESENT S-box
 
-```math
-S=(\mathtt{C},\mathtt{5},\mathtt{6},\mathtt{B},\mathtt{9},\mathtt{0},\mathtt{A},\mathtt{D},\mathtt{3},\mathtt{E},\mathtt{F},\mathtt{8},\mathtt{4},\mathtt{7},\mathtt{1},\mathtt{2}).
+```text
+S = (C,5,6,B,9,0,A,D,3,E,F,8,4,7,1,2).
 ```
 
-For input difference $`\alpha=1`$, exactly four of the sixteen inputs produce each of output differences $`3,7,9,\mathtt{D}`$. In particular,
+For input difference `α = 1`, exactly four of the sixteen inputs produce each of output differences `3,7,9,D`. In particular,
 
-```math
-\Pr[\Delta Y=3\mid\Delta X=1]=\frac4{16}=\frac14.
+```text
+Pr[Δ Y = 3 ∣ Δ X = 1] = 4/16 = 1/4 .
 ```
 
-A single transition therefore contributes two bits of negative log probability. If a reduced two-round toy SPN has a second active S-box transition with probability $`1/8`$, and the two transitions are treated as independent, the characteristic probability is
+A single transition therefore contributes two bits of negative log probability. If a reduced two-round toy SPN has a second active S-box transition with probability `1/8`, and the two transitions are treated as independent, the characteristic probability is
 
-```math
-P_{\mathrm{trail}}=\frac14\cdot\frac18=\frac1{32}=2^{-5}.
+```text
+Pₜᵣₐᵢₗ = 1/4 · 1/8 = 1/32 = 2⁻⁵.
 ```
 
 This is a worked trail-probability calculation, not a claim that this exact external trail exists in the full PRESENT cipher. In a complete cipher, the permutation layer determines which S-boxes become active and the key addition cancels in pairwise XOR differences.
 
 ### 31.3 Linear cryptanalysis
 
-Linear cryptanalysis searches for biased relations between selected plaintext bits, ciphertext bits, and key bits. For masks $`a,b`$, an S-box approximation measures
+Linear cryptanalysis searches for biased relations between selected plaintext bits, ciphertext bits, and key bits. For masks `a,b`, an S-box approximation measures
 
-```math
-\epsilon_{a,b}=\Pr_x[a\cdot x=b\cdot S(x)]-\frac12,
+```text
+ϵ_(a,b) = Prₓ[a · x = b · S(x)]− 1/2,
 ```
 
-where inner products are over $`\mathbb{F}_2`$. The linear approximation table records the count of equal parities.
+where inner products are over `𝔽₂`. The linear approximation table records the count of equal parities.
 
-For the PRESENT S-box, input mask $`a=1`$ and output mask $`b=15`$ hold with equality for 12 of 16 inputs. Hence
+For the PRESENT S-box, input mask `a = 1` and output mask `b = 15` hold with equality for 12 of 16 inputs. Hence
 
-```math
-\epsilon_{1,15}=\frac{12}{16}-\frac12=\frac14.
+```text
+ϵ_(1,15) = 12/16 − 1/2 = 1/4 .
 ```
 
-The correlation is $`2\epsilon=1/2`$. In a multi-round approximation, the piling-up lemma says that independent biased Boolean terms with biases $`\epsilon_i`$ combine to a bias
+The correlation is `2ϵ = 1/2`. In a multi-round approximation, the piling-up lemma says that independent biased Boolean terms with biases `ϵᵢ` combine to a bias
 
-```math
-\epsilon_{\mathrm{combined}}=2^{r-1}\prod_{i=1}^{r}\epsilon_i.
+```text
+ϵ_combined = 2ʳ⁻¹Πᵢ₌₁ʳϵᵢ.
 ```
 
 The independence assumption is often approximate, because the round subkeys and internal state bits are related. The lemma is a useful trail estimator, not an unconditional property of every cipher trail.
 
-Matsui's basic data-complexity estimate scales as $`O(\epsilon^{-2})`$ known plaintext samples for a fixed success target. A bias of $`2^{-k}`$ can therefore require on the order of $`2^{2k}`$ samples, before constants and key-ranking overhead.
+Matsui's basic data-complexity estimate scales as `O(ϵ⁻²)` known plaintext samples for a fixed success target. A bias of `2⁻ᵏ` can therefore require on the order of `2²ᵏ` samples, before constants and key-ranking overhead.
 
 ### 31.4 Integral and higher-order differential attacks
 
 Integral cryptanalysis tracks sums over structured sets of plaintexts rather than a single pair. A classic *square* structure varies one byte over all 256 values while fixing the others. A bijective S-box maps the varied byte onto the full byte space, whose XOR sum is zero:
 
-```math
-\bigoplus_{x\in\{0,1\}^{8}}S(x)=0.
+```text
+⨁_(x∈{0,1}⁸)S(x) = 0.
 ```
 
 A byte that is active over the complete set is often called active; a byte whose XOR sum is zero is balanced. In a cipher with sufficient diffusion, balanced properties can propagate for several rounds and distinguish a reduced-round construction from a random permutation.
 
-A higher-order differential applies finite differences repeatedly. For a Boolean function $`f`$, the derivative in direction $`a`$ is
+A higher-order differential applies finite differences repeatedly. For a Boolean function `f`, the derivative in direction `a` is
 
-```math
-D_af(x)=f(x)\oplus f(x\oplus a).
+```text
+Dₐf(x) = f(x) ⊕ f(x ⊕ a).
 ```
 
 Higher-order derivatives are iterated, and low algebraic degree may cause a derivative of sufficient order to vanish. The attack model requires the ability to construct structured plaintext sets and observe corresponding ciphertext statistics.
 
 ### 31.5 Boomerang and rectangle attacks
 
-The boomerang technique divides a cipher into two subciphers $`E=E_1\circ E_0`$. One differential is used forward through $`E_0`$, and another is used backward through $`E_1`$. A quartet of related plaintexts and ciphertexts is tested for a characteristic property.
+The boomerang technique divides a cipher into two subciphers `E = E₁ ∘ E₀`. One differential is used forward through `E₀`, and another is used backward through `E₁`. A quartet of related plaintexts and ciphertexts is tested for a characteristic property.
 
-If the first half has differential probability $`p`$ and the second half has probability $`q`$, a simplified independent model gives a quartet probability approximately
+If the first half has differential probability `p` and the second half has probability `q`, a simplified independent model gives a quartet probability approximately
 
-```math
-P_{\mathrm{quartet}}\approx p^2q^2.
+```text
+P_quartet ≈ p²q².
 ```
 
 The approximation assumes the two differential events behave sufficiently independently and that the selected difference structure does not introduce extra dependencies. In real attacks, the boomerang connectivity table or a related formalism may be needed to account for S-box compatibility.
@@ -2543,11 +2514,11 @@ A rectangle attack aggregates many quartets and statistically distinguishes the 
 
 An impossible differential identifies an input difference and output difference that cannot occur across a specified number of rounds:
 
-```math
-\Pr[\Delta X=\alpha,\Delta Y=\beta]=0.
+```text
+Pr[Δ X = α,Δ Y = β] = 0.
 ```
 
-Such a contradiction can filter candidate subkeys. For the PRESENT S-box above, the one-round transition $`\alpha=1`$ to $`\beta=1`$ is impossible because the DDT count is zero. In a multi-round cipher, the attack combines forward and backward propagation until the difference constraints conflict.
+Such a contradiction can filter candidate subkeys. For the PRESENT S-box above, the one-round transition `α = 1` to `β = 1` is impossible because the DDT count is zero. In a multi-round cipher, the attack combines forward and backward propagation until the difference constraints conflict.
 
 The statement is only valid for the exact reduced-round interval and the exact difference model. Adding or removing a round can make the transition possible.
 
@@ -2576,18 +2547,18 @@ PlanIt delegates AES-GCM to Node's cryptographic library, so these techniques do
 
 ### 32.1 Algebraic representation of a cipher
 
-A Boolean circuit can be represented as a system of multivariate polynomial equations over $`\mathbb{F}_2`$. Bit variables satisfy
+A Boolean circuit can be represented as a system of multivariate polynomial equations over `𝔽₂`. Bit variables satisfy
 
-```math
-x_i^2-x_i=0,
+```text
+xᵢ²−xᵢ = 0,
 ```
 
-which is equivalent to $`x_i^2+x_i=0`$ over characteristic two. XOR becomes addition, AND becomes multiplication, and NOT becomes $`1+x`$.
+which is equivalent to `xᵢ²+xᵢ = 0` over characteristic two. XOR becomes addition, AND becomes multiplication, and NOT becomes `1+x`.
 
 An algebraic attack collects plaintext-ciphertext pairs and writes a system
 
-```math
-F_1(x_1,\ldots,x_n,k_1,\ldots,k_m)=0,\quad\ldots,\quad F_s=0.
+```text
+F₁(x₁,…,xₙ,k₁,…,kₘ) = 0,   …,    Fₛ = 0.
 ```
 
 The unknowns include key bits and possibly internal state bits. If the system can be solved efficiently, the key is recovered.
@@ -2604,48 +2575,47 @@ Worst-case complexity is doubly exponential in the number of variables for gener
 
 ### 32.3 XL and equation multiplication
 
-The eXtended Linearization (XL) approach multiplies original equations by monomials up to a selected degree $`D`$, then treats all resulting monomials as independent variables in a linear system. The count of monomials in $`n`$ variables up to degree $`D`$ is
+The eXtended Linearization (XL) approach multiplies original equations by monomials up to a selected degree `D`, then treats all resulting monomials as independent variables in a linear system. The count of monomials in `n` variables up to degree `D` is
 
-```math
-\binom{n+D}{D}.
+```text
+C(n+D, D).
 ```
 
 The method succeeds when the linearized system has enough independent equations to determine the monomial variables, after which algebraic constraints recover the original bits. In the worst case, the monomial count grows rapidly, explaining why small increases in degree or variable count can make the system infeasible.
 
 ### 32.4 Cube attacks
 
-Cube attacks exploit a cipher output viewed as a Boolean polynomial in public input bits and secret key bits. Select a set of public input variables, called a cube $`I`$, and sum the output over all assignments to those variables:
+Cube attacks exploit a cipher output viewed as a Boolean polynomial in public input bits and secret key bits. Select a set of public input variables, called a cube `I`, and sum the output over all assignments to those variables:
 
-```math
-\mathrm{Superpoly}_{I}(K)=
-\bigoplus_{x_I\in\{0,1\}^{\vert I\vert }}f(x_I,K).
+```text
+Superpoly_I(K) = ⨁_(x_I∈{0,1}^(| I|))f(x_I,K).
 ```
 
 The sum eliminates monomials that do not contain every cube variable. The surviving expression, called the superpoly, may be linear or otherwise simple in the secret key.
 
-If the superpoly is linear, each cube evaluation yields one linear equation in key bits. Multiple cubes can yield a system. The data cost of evaluating one cube is $`2^{\vert I\vert }`$ chosen input assignments, so increasing cube dimension quickly becomes expensive.
+If the superpoly is linear, each cube evaluation yields one linear equation in key bits. Multiple cubes can yield a system. The data cost of evaluating one cube is `2^(| I|)` chosen input assignments, so increasing cube dimension quickly becomes expensive.
 
 ### 32.5 Worked cube-sum example
 
 Consider the toy Boolean polynomial
 
-```math
-f(x_1,x_2,k_1,k_2)=x_1x_2k_1\oplus x_1k_2\oplus x_2\oplus k_1.
+```text
+f(x₁,x₂,k₁,k₂) = x₁x₂k₁ ⊕ x₁k₂ ⊕ x₂ ⊕ k₁.
 ```
 
-Choose cube $`I=\lbrace x_1,x_2\rbrace`$. Sum over all four assignments:
+Choose cube `I = {x₁,x₂}`. Sum over all four assignments:
 
-```math
-S(k_1,k_2)=\bigoplus_{x_1,x_2\in\{0,1\}}f(x_1,x_2,k_1,k_2).
+```text
+S(k₁,k₂) = ⨁_(x₁,x₂∈{0,1})f(x₁,x₂,k₁,k₂).
 ```
 
-The first monomial contains both cube variables and contributes $`k_1`$. The second term lacks $`x_2`$ and appears twice for each value of $`x_1`$, so it cancels. The third term also cancels because it is independent of $`x_1`$. The final term appears four times and cancels. Therefore
+The first monomial contains both cube variables and contributes `k₁`. The second term lacks `x₂` and appears twice for each value of `x₁`, so it cancels. The third term also cancels because it is independent of `x₁`. The final term appears four times and cancels. Therefore
 
-```math
-S(k_1,k_2)=k_1.
+```text
+S(k₁,k₂) = k₁.
 ```
 
-One cube evaluation recovers $`k_1`$ directly in this toy example. This illustrates the algebraic cancellation principle, not an attack on AES or any deployed cipher.
+One cube evaluation recovers `k₁` directly in this toy example. This illustrates the algebraic cancellation principle, not an attack on AES or any deployed cipher.
 
 ### 32.6 Algebraic degree and round growth
 
@@ -2667,44 +2637,44 @@ PlanIt should use standard, constant-time library implementations rather than mo
 
 ### 33.1 Collision probability and birthday bounds
 
-For a uniformly random $`n`$-bit output, the probability of at least one collision after $`q`$ independent samples is approximately
+For a uniformly random `n`-bit output, the probability of at least one collision after `q` independent samples is approximately
 
-```math
-P_{\mathrm{coll}}\approx1-\exp\left(-\frac{q(q-1)}{2^{n+1}}\right).
+```text
+P_coll ≈ 1− exp(− (q(q−1))/(2ⁿ⁺¹)).
 ```
 
 The small-probability approximation is
 
-```math
-P_{\mathrm{coll}}\approx\frac{q(q-1)}{2^{n+1}}.
+```text
+P_coll ≈ (q(q−1))/(2ⁿ⁺¹) .
 ```
 
-A probability near one half occurs at about $`q\approx1.1774\cdot2^{n/2}`$. Collision work is therefore governed by half the output length, while generic preimage work is governed by the full output length.
+A probability near one half occurs at about `q ≈ 1.1774 · 2^(n/2)`. Collision work is therefore governed by half the output length, while generic preimage work is governed by the full output length.
 
 ### 33.2 Multicollision construction
 
-A multicollision is a collection of many distinct messages sharing one hash value. For an iterated Merkle-Damgard hash with an $`n`$-bit chaining state, Joux's construction builds a $`2^r`$-way multicollision using $`r`$ successive pairwise collisions. Each step costs roughly $`2^{n/2}`$ compression-function evaluations, so the total work is approximately
+A multicollision is a collection of many distinct messages sharing one hash value. For an iterated Merkle-Damgard hash with an `n`-bit chaining state, Joux's construction builds a `2ʳ`-way multicollision using `r` successive pairwise collisions. Each step costs roughly `2^(n/2)` compression-function evaluations, so the total work is approximately
 
-```math
-W_{2^r\text{-coll}}\approx r\cdot2^{n/2},
+```text
+W_(2ʳ-coll) ≈ r · 2^(n/2),
 ```
 
-rather than the generic $`2^{rn/(2r)}`$ intuition one might incorrectly apply to independent messages. This result does not directly imply that a specific modern hash is broken for every security property; it highlights the structural weakness of iterated hashing when multicollision resistance is required.
+rather than the generic `2^(rn/(2r))` intuition one might incorrectly apply to independent messages. This result does not directly imply that a specific modern hash is broken for every security property; it highlights the structural weakness of iterated hashing when multicollision resistance is required.
 
 ### 33.3 Herding and commitment attacks
 
 A herding attack produces a commitment hash before the attacker knows the final message, then later finds a message prefix that can be connected to the committed hash through a precomputed diamond structure. The attack is sometimes described as a *Nostradamus* attack because the attacker can commit to a digest and later construct a message with a chosen narrative prefix that hashes to it.
 
-For an $`n`$-bit hash and a diamond with $`2^k`$ leaves, the attacker builds a structure of collision links and then searches for a bridge from the chosen prefix into one of the leaves. Work depends on the number of leaves, the digest size, and the number of messages that may be tried. The exact cost is construction-specific; there is no single herding formula that applies to every hash construction.
+For an `n`-bit hash and a diamond with `2ᵏ` leaves, the attacker builds a structure of collision links and then searches for a bridge from the chosen prefix into one of the leaves. Work depends on the number of leaves, the digest size, and the number of messages that may be tried. The exact cost is construction-specific; there is no single herding formula that applies to every hash construction.
 
 Herding is a commitment-timing failure, not simply an ordinary collision. A mitigation is to commit to a properly domain-separated digest over the complete statement, use a modern commitment scheme with an explicit binding definition, and avoid revealing a digest before all attacker-controlled fields are fixed.
 
 ### 33.4 Chosen-prefix collisions
 
-A chosen-prefix collision allows an attacker to choose two arbitrary prefixes $`P`$ and $`P'`$ and find suffixes $`S,S'`$ such that
+A chosen-prefix collision allows an attacker to choose two arbitrary prefixes `P` and `P′` and find suffixes `S,S′` such that
 
-```math
-H(P\Vert S)=H(P'\Vert S').
+```text
+H(P‖ S) = H(P′‖ S′).
 ```
 
 This is more powerful than a random collision because the prefixes can encode different semantic documents. Chosen-prefix collision attacks were demonstrated against MD5 and later against SHA-1 at substantial computational cost. The risk is especially severe when a hash is used as a signature identifier or certificate digest without collision-resistant modern algorithms.
@@ -2713,25 +2683,25 @@ This is more powerful than a random collision because the prefixes can encode di
 
 | Primitive or property | Output size | Generic classical work | Interpretation |
 |---|---:|---:|---|
-| Hash preimage | $`n`$ bits | $`2^n`$ | Find an input for a chosen output |
-| Hash collision | $`n`$ bits | $`2^{n/2}`$ | Find any colliding pair |
-| Merkle-Damgard $`2^r`$ multicollision | $`n`$-bit state | $`r2^{n/2}`$ | Structural iterated-hash result |
-| HMAC tag forgery | $`t`$ bits | About $`2^t`$ per blind guess | Assumes PRF behavior and no side channel |
-| Random 128-bit identifier collision | 128 bits | About $`2^{64}`$ samples | Birthday-scale collision |
-| Random 256-bit token guess | 256 bits | $`2^{256}`$ guesses | One target, uniform token |
+| Hash preimage | `n` bits | `2ⁿ` | Find an input for a chosen output |
+| Hash collision | `n` bits | `2^(n/2)` | Find any colliding pair |
+| Merkle-Damgard `2ʳ` multicollision | `n`-bit state | `r2^(n/2)` | Structural iterated-hash result |
+| HMAC tag forgery | `t` bits | About `2ᵗ` per blind guess | Assumes PRF behavior and no side channel |
+| Random 128-bit identifier collision | 128 bits | About `2⁶⁴` samples | Birthday-scale collision |
+| Random 256-bit token guess | 256 bits | `2²⁵⁶` guesses | One target, uniform token |
 
 ### 33.6 Operational examples
 
-For $`10^9`$ random 128-bit identifiers, the collision probability is approximately
+For `10⁹` random 128-bit identifiers, the collision probability is approximately
 
-```math
-\frac{10^{18}}{2^{129}}\approx1.47\times10^{-21}.
+```text
+(10¹⁸)/(2¹²⁹) ≈ 1.47 × 10⁻²¹.
 ```
 
-For $`10^9`$ random 64-bit identifiers, the same approximation is
+For `10⁹` random 64-bit identifiers, the same approximation is
 
-```math
-\frac{10^{18}}{2^{65}}\approx0.0271.
+```text
+(10¹⁸)/(2⁶⁵) ≈ 0.0271.
 ```
 
 The difference explains why a short human-readable identifier must not be confused with a cryptographic token. A database may enforce uniqueness and retry collisions, but that does not turn a 64-bit identifier into a 128-bit bearer credential.
@@ -2742,8 +2712,8 @@ A hash-based tree should use domain separation between leaf and internal-node en
 
 For example, instead of hashing an ambiguous concatenation, define
 
-```math
-T=H(\texttt{"PlanIt-Transcript-v1"}\Vert\mathrm{len}(A)\Vert A\Vert\mathrm{len}(B)\Vert B).
+```text
+T = H("PlanIt-Transcript-v1"‖len(A)‖ A‖len(B)‖ B).
 ```
 
 A fixed-width length encoding or canonical serialization is required. Merely adding textual separators is insufficient when fields can contain the separator.
@@ -2756,30 +2726,30 @@ PlanIt's high-entropy magic-link tokens are stored as SHA-256 digests according 
 
 ### 34.1 Small roots of modular polynomial equations
 
-Coppersmith's method finds sufficiently small integer roots of polynomial equations modulo a composite integer. In a simplified univariate setting, let $`f(x)\in\mathbb{Z}[x]`$ be monic of degree $`d`$. Under standard size conditions, a root $`x_0`$ satisfying
+Coppersmith's method finds sufficiently small integer roots of polynomial equations modulo a composite integer. In a simplified univariate setting, let `f(x) ∈ ℤ[x]` be monic of degree `d`. Under standard size conditions, a root `x₀` satisfying
 
-```math
-f(x_0)\equiv0\pmod N,\qquad \vert x_0\vert <N^{1/d}
+```text
+f(x₀) ≡ 0 (mod N),      | x₀| < N^(1/d)
 ```
 
-can be found in polynomial time in the bit length of $`N`$ for fixed degree and suitable parameter choices. The exact bound includes constants, lattice dimension, and sometimes a factor describing a known divisor of the modulus.
+can be found in polynomial time in the bit length of `N` for fixed degree and suitable parameter choices. The exact bound includes constants, lattice dimension, and sometimes a factor describing a known divisor of the modulus.
 
-The method constructs polynomials that vanish at the unknown root modulo a high power of $`N`$, scales their coefficients, and places the coefficient vectors into a lattice. Lattice reduction finds short combinations whose evaluations at the root are small enough as integers, forcing the modular congruence to become an ordinary integer equality.
+The method constructs polynomials that vanish at the unknown root modulo a high power of `N`, scales their coefficients, and places the coefficient vectors into a lattice. Lattice reduction finds short combinations whose evaluations at the root are small enough as integers, forcing the modular congruence to become an ordinary integer equality.
 
 ### 34.2 Polynomial shifts and lattice construction
 
-Given $`f(x)`$ and a candidate root bound $`X`$, construct shifted polynomials such as
+Given `f(x)` and a candidate root bound `X`, construct shifted polynomials such as
 
-```math
-g_{i,j}(x)=N^{m-i}x^j f(x)^i,
+```text
+g_(i,j)(x) = Nᵐ⁻ⁱxʲ f(x)ⁱ,
 ```
 
-for selected ranges of $`i`$ and $`j`$. Since $`f(x_0)`$ is divisible by $`N`$, each shift vanishes modulo $`N^m`$ at $`x_0`$. Substitute $`x\mapsto Xx`$ so that a short coefficient vector corresponds to a polynomial small on the interval $`\vert x\vert <1`$.
+for selected ranges of `i` and `j`. Since `f(x₀)` is divisible by `N`, each shift vanishes modulo `Nᵐ` at `x₀`. Substitute `x ↦ Xx` so that a short coefficient vector corresponds to a polynomial small on the interval `| x| < 1`.
 
-The coefficient vectors form a lattice basis. After LLL or BKZ reduction, the short vectors correspond to integer polynomials $`g(x)`$ that vanish at $`x_0`$ modulo $`N^m`$. If the norm bound is below $`N^m`$, then
+The coefficient vectors form a lattice basis. After LLL or BKZ reduction, the short vectors correspond to integer polynomials `g(x)` that vanish at `x₀` modulo `Nᵐ`. If the norm bound is below `Nᵐ`, then
 
-```math
-g(x_0)=0
+```text
+g(x₀) = 0
 ```
 
 as an integer. Several independent polynomials can be combined with a greatest-common-divisor computation to recover the root.
@@ -2801,13 +2771,13 @@ Proper randomized padding, safe key generation, and reviewed parameter selection
 
 ### 34.4 The Hidden Number Problem
 
-The Hidden Number Problem (HNP) asks for a secret integer $`x`$ when the attacker observes approximate modular information about multiples of $`x`$. A common abstraction is
+The Hidden Number Problem (HNP) asks for a secret integer `x` when the attacker observes approximate modular information about multiples of `x`. A common abstraction is
 
-```math
-y_i\equiv a_i x+e_i\pmod q,
+```text
+yᵢ ≡ aᵢ x+eᵢ (mod q),
 ```
 
-where $`a_i`$ and $`y_i`$ are known, $`x`$ is secret, and the errors $`e_i`$ are small or lie in known intervals.
+where `aᵢ` and `yᵢ` are known, `x` is secret, and the errors `eᵢ` are small or lie in known intervals.
 
 Construct integer relations by choosing representatives and collecting equations. A lattice can encode the modular constraints so that the error vector is unusually short. Reduction may recover a vector containing the hidden value or enough information to test candidates.
 
@@ -2815,54 +2785,54 @@ Construct integer relations by choosing representatives and collecting equations
 
 ECDSA signing computes
 
-```math
-r=(kG)_x\bmod n,\qquad s=k^{-1}(z+rd)\bmod n,
+```text
+r = (kG)ₓ mod n,      s = k⁻¹(z+rd) mod n,
 ```
 
-where $`d`$ is the private key and $`k`$ is a per-signature nonce. Rearranging gives
+where `d` is the private key and `k` is a per-signature nonce. Rearranging gives
 
-```math
-k\equiv s^{-1}z+s^{-1}rd\pmod n.
+```text
+k ≡ s⁻¹z+s⁻¹rd (mod n).
 ```
 
-If the signer leaks enough high bits, low bits, or interval information about several nonces, each signature gives an approximate linear relation involving the common unknown $`d`$. Lattice reduction may recover $`d`$.
+If the signer leaks enough high bits, low bits, or interval information about several nonces, each signature gives an approximate linear relation involving the common unknown `d`. Lattice reduction may recover `d`.
 
 A nonce reused exactly for two distinct messages is even worse. Since
 
-```math
-s_1k\equiv z_1+rd\pmod n,\qquad
-s_2k\equiv z_2+rd\pmod n,
+```text
+s₁k ≡ z₁+rd (mod n),
+s₂k ≡ z₂+rd (mod n),
 ```
 
 subtracting gives
 
-```math
-k\equiv(z_1-z_2)(s_1-s_2)^{-1}\pmod n,
+```text
+k ≡ (z₁−z₂)(s₁−s₂)⁻¹ (mod n),
 ```
 
-then $`d`$ follows from either signature. Nonce reuse is therefore a key-recovery event, not merely a degradation in signature privacy.
+then `d` follows from either signature. Nonce reuse is therefore a key-recovery event, not merely a degradation in signature privacy.
 
 ### 34.6 Worked leakage model
 
 Suppose an attacker learns that each nonce has the form
 
-```math
-k_i=\widehat{k_i}+e_i,
+```text
+kᵢ = hat(kᵢ)+eᵢ,
 ```
 
-where $`\widehat{k_i}`$ is known and $`\vert e_i\vert <2^t`$. Substituting into the ECDSA equation gives
+where `hat(kᵢ)` is known and `| eᵢ| < 2ᵗ`. Substituting into the ECDSA equation gives
 
-```math
-s_i(\widehat{k_i}+e_i)\equiv z_i+r_i d\pmod n.
+```text
+sᵢ(hat(kᵢ)+eᵢ) ≡ zᵢ+rᵢ d (mod n).
 ```
 
 Rearranging,
 
-```math
-r_i d-s_i e_i\equiv s_i\widehat{k_i}-z_i\pmod n.
+```text
+rᵢ d−sᵢ eᵢ ≡ sᵢhat(kᵢ)−zᵢ (mod n).
 ```
 
-The unknowns are the private key $`d`$ and bounded errors $`e_i`$. Several equations define a lattice embedding whose target vector contains the bounded error terms. The exact lattice rows depend on whether the leaked information is a high-bit prefix, low-bit suffix, or interval. A production analysis must use the actual leakage model, not only the number of leaked bits.
+The unknowns are the private key `d` and bounded errors `eᵢ`. Several equations define a lattice embedding whose target vector contains the bounded error terms. The exact lattice rows depend on whether the leaked information is a high-bit prefix, low-bit suffix, or interval. A production analysis must use the actual leakage model, not only the number of leaked bits.
 
 ### 34.7 Defenses and testing
 
@@ -2961,21 +2931,21 @@ For a root signing key, two-person control and a quorum policy reduce the risk o
 
 ### 35.7 Shamir secret sharing for key custody
 
-Shamir's $`(t,n)`$ scheme splits a secret $`s`$ into $`n`$ shares such that any $`t`$ shares reconstruct $`s`$, while fewer than $`t`$ shares reveal no information under the field model.
+Shamir's `(t,n)` scheme splits a secret `s` into `n` shares such that any `t` shares reconstruct `s`, while fewer than `t` shares reveal no information under the field model.
 
-For prime field $`\mathbb{F}_p`$, choose a random polynomial
+For prime field `𝔽ₚ`, choose a random polynomial
 
-```math
-f(x)=s+a_1x+\cdots+a_{t-1}x^{t-1}\pmod p.
+```text
+f(x) = s+a₁x+⋯+aₜ₋₁xᵗ⁻¹ (mod p).
 ```
 
-Participant $`i`$ stores $`(i,f(i))`$. For a subset $`S`$ of $`t`$ participants, reconstruct
+Participant `i` stores `(i,f(i))`. For a subset `S` of `t` participants, reconstruct
 
-```math
-s=\sum_{i\in S}f(i)\prod_{j\in S,j\ne i}\frac{-j}{i-j}\pmod p.
+```text
+s = Σ_(i∈S)f(i)Π_(j∈S,j≠i) (−j)/(i−j) (mod p).
 ```
 
-**Example.** Let $`p=17`$, secret $`s=5`$, and a 2-of-3 scheme use $`f(x)=5+3x\pmod{17}`$. Shares are $`(1,8)`$, $`(2,11)`$, and $`(3,14)`$. Any two points determine the line and recover $`f(0)=5`$. A single point is consistent with every possible intercept after choosing a suitable slope, so it reveals no information about $`s`$.
+**Example.** Let `p = 17`, secret `s = 5`, and a 2-of-3 scheme use `f(x) = 5+3x (mod 17)`. Shares are `(1,8)`, `(2,11)`, and `(3,14)`. Any two points determine the line and recover `f(0) = 5`. A single point is consistent with every possible intercept after choosing a suitable slope, so it reveals no information about `s`.
 
 Operational Shamir custody requires share authentication, participant identification, secure share transport, a recovery rehearsal, and careful refresh or replacement. Splitting a key does not itself provide threshold signing: reconstructing the whole key in one place creates a temporary single point of compromise.
 
@@ -3003,11 +2973,11 @@ The supplied PlanIt document describes environment-variable-based root material 
 
 ### 36.1 Envelope encryption
 
-Envelope encryption uses a data-encryption key to protect data and a key-encryption key to protect the data key. For plaintext $`P`$ and context $`A`$:
+Envelope encryption uses a data-encryption key to protect data and a key-encryption key to protect the data key. For plaintext `P` and context `A`:
 
-```math
-C=\mathrm{AEAD.Enc}_{DEK}(N,A,P),\qquad
-W=\mathrm{Wrap}_{KEK}(DEK).
+```text
+C = AEAD.Enc_DEK(N,A,P),
+W = Wrap_KEK(DEK).
 ```
 
 The stored object contains the ciphertext, nonce, authentication tag, wrapped DEK, key identifier, and authenticated metadata. The KEK is used to unwrap the DEK, not directly to encrypt every record.
@@ -3024,8 +2994,8 @@ The serialized representation must use a canonical encoding. The field names abo
 
 A typical hierarchy is
 
-```math
-K_{root}\longrightarrow KEK_{tenant}\longrightarrow DEK_{record}\longrightarrow C_{record}.
+```text
+Kᵣₒₒₜ ⟶ KEKₜₑₙₐₙₜ ⟶ DEK_record ⟶ C_record.
 ```
 
 The arrow means key wrapping or derivation, not direct reuse. A root key should not be used as a data key. Tenant separation can be achieved through distinct KEKs, distinct derived subkeys, or both, depending on operational requirements.
@@ -3066,44 +3036,44 @@ A symmetric DEK encrypting a small number of records can have a different crypto
 
 ### 36.5 Rotation interval as an engineering constraint
 
-Suppose a key encrypts at rate $`\lambda`$ records per second and is rotated every $`T`$ seconds. The expected number of records per key is
+Suppose a key encrypts at rate `λ` records per second and is rotated every `T` seconds. The expected number of records per key is
 
-```math
-q=\lambda T.
+```text
+q = λ T.
 ```
 
 For a random 96-bit GCM nonce, the birthday collision approximation is
 
-```math
-P_{collision}\approx\frac{q(q-1)}{2^{97}}.
+```text
+P_collision ≈ (q(q−1))/(2⁹⁷) .
 ```
 
-If a target collision bound is $`\varepsilon`$, a rough upper bound on invocations is
+If a target collision bound is `ε`, a rough upper bound on invocations is
 
-```math
-q\lesssim\sqrt{2^{97}\varepsilon}.
+```text
+q ≲ √(2⁹⁷ε).
 ```
 
-**Example.** Set an illustrative per-key random-nonce collision target of $`2^{-40}`$. Then
+**Example.** Set an illustrative per-key random-nonce collision target of `2⁻⁴⁰`. Then
 
-```math
-q\lesssim\sqrt{2^{97}2^{-40}}=2^{28.5}\approx3.8\times10^8.
+```text
+q ≲ √(2⁹⁷2⁻⁴⁰) = 2^(28.5) ≈ 3.8 × 10⁸.
 ```
 
 This is only the nonce-collision component of a GCM policy. It is not permission to exceed NIST limits or ignore total block and forgery bounds. The actual system should follow the applicable standard, library constraints, and conservative deployment limits.
 
 ### 36.6 Rotation cost model
 
-Let $`N`$ be the number of stored records requiring re-encryption, $`\rho`$ be sustained records per second, and $`\eta`$ be the fraction of time available to the migration worker. Estimated wall-clock duration is
+Let `N` be the number of stored records requiring re-encryption, `ρ` be sustained records per second, and `η` be the fraction of time available to the migration worker. Estimated wall-clock duration is
 
-```math
-T_{rotate}=\frac{N}{\rho\eta}.
+```text
+Tᵣₒₜₐₜₑ = N/(ρη) .
 ```
 
-For $`N=5,000,000`$, $`\rho=2,000`$ records per second, and $`\eta=0.5`$:
+For `N = 5,000,000`, `ρ = 2,000` records per second, and `η = 0.5`:
 
-```math
-T_{rotate}=\frac{5,000,000}{2,000\cdot0.5}=5,000\text{ s}\approx83.3\text{ min}.
+```text
+Tᵣₒₜₐₜₑ = (5,000,000)/(2,000 · 0.5) = 5,000 s ≈ 83.3 min.
 ```
 
 The estimate excludes retries, KMS throttling, database contention, replication lag, and records created during the migration. A safe runbook includes a backlog measurement and a completion criterion, not only a rate estimate.
@@ -3112,8 +3082,8 @@ The estimate excludes retries, KMS throttling, database contention, replication 
 
 If only the KEK changes, the application can unwrap the DEK under the old KEK and wrap it under the new KEK. The ciphertext remains unchanged:
 
-```math
-W_{new}=\mathrm{Wrap}_{KEK_{new}}(\mathrm{Unwrap}_{KEK_{old}}(W_{old})).
+```text
+W_new = Wrap_(KEK_new)(Unwrap_(KEK_old)(W_old)).
 ```
 
 This is a rewrap operation. It is generally cheaper than decrypting and re-encrypting every data record. If the DEK itself changes or the data-encryption algorithm changes, the ciphertext must be re-encrypted.
@@ -3126,8 +3096,8 @@ Every envelope should carry a non-secret key identifier and a format version. A 
 
 Associated data should bind stable identity fields:
 
-```math
-AAD=\mathrm{Encode}(tenant\_id,record\_id,field\_name,schema\_version).
+```text
+AAD = Encode(tenant_id,record_id,field_name,schema_version).
 ```
 
 Changing the record identifier should cause authentication failure. Avoid AAD based on mutable fields unless those fields are guaranteed to be stable for the ciphertext lifetime.
@@ -3215,10 +3185,10 @@ ACME authenticates the account through its signing key and validates domain cont
 
 Short-lived certificates reduce the interval during which a stolen certificate remains valid without requiring revocation checks to operate perfectly. However, short lifetimes increase dependence on automated renewal and reliable control-plane access.
 
-Let $`L`$ be certificate lifetime and $`R`$ be the renewal lead time. The renewal process should start well before expiry, with retry scheduling and alerting. If the renewal service is unavailable for interval $`D`$, the system remains safe only if
+Let `L` be certificate lifetime and `R` be the renewal lead time. The renewal process should start well before expiry, with retry scheduling and alerting. If the renewal service is unavailable for interval `D`, the system remains safe only if
 
-```math
-D < L-R
+```text
+D < L−R
 ```
 
 under the assumed renewal schedule. This is a simple operational inequality, not a guarantee against an outage that begins immediately before expiry.
@@ -3279,31 +3249,31 @@ A deterministic generator seeded with a known fixed value can produce a sequence
 
 ### 38.5 Multiple-testing effects
 
-When a test suite evaluates many statistics, p-values must be interpreted with the testing procedure and sample count. If $`m`$ independent tests each have false-positive probability $`\alpha`$, the probability of at least one false positive is
+When a test suite evaluates many statistics, p-values must be interpreted with the testing procedure and sample count. If `m` independent tests each have false-positive probability `α`, the probability of at least one false positive is
 
-```math
-P(\text{at least one false positive})=1-(1-\alpha)^m.
+```text
+P(at least one false positive) = 1−(1−α)ᵐ.
 ```
 
-For $`m=100`$ and $`\alpha=0.01`$, this is approximately
+For `m = 100` and `α = 0.01`, this is approximately
 
-```math
-1-0.99^{100}\approx0.634.
+```text
+1−0.99¹⁰⁰ ≈ 0.634.
 ```
 
 The tests in a real suite are not necessarily independent, but the example shows why a single failing p-value does not prove a generator is broken and why multiple-testing procedures matter.
 
 ### 38.6 Entropy accounting
 
-Suppose a source emits samples $`X_1,\ldots,X_n`$ with a conservative min-entropy estimate of $`h`$ bits per sample under the validated model. A simple upper bound on credited entropy is
+Suppose a source emits samples `X₁,…,Xₙ` with a conservative min-entropy estimate of `h` bits per sample under the validated model. A simple upper bound on credited entropy is
 
-```math
-H_{\infty}(X_1,\ldots,X_n)\le nh,
+```text
+H_∞(X₁,…,Xₙ) ≤ nh,
 ```
 
 with equality requiring assumptions about independence that may not hold. A conditioning function cannot create entropy; it can only produce output whose entropy is bounded by the entropy available in its input.
 
-If a conditioner outputs $`m`$ bits from a source with $`k`$ bits of min-entropy, the desired statistical distance from uniform must be supported by a theorem or validated construction, not by output length alone.
+If a conditioner outputs `m` bits from a source with `k` bits of min-entropy, the desired statistical distance from uniform must be supported by a theorem or validated construction, not by output length alone.
 
 ### 38.7 Randomness failure examples
 
@@ -3568,15 +3538,15 @@ NIST's historical account documents the Clipper design and the public opposition
 
 The escrow adversary model includes unauthorized insiders, malicious custodians, compromised escrow infrastructure, coercion, legal process abuse, software bugs, and attackers who exploit the recovery mechanism.
 
-A threshold escrow system can require $`t`$ of $`n`$ custodians, reducing reliance on one party. Its security still depends on participant independence, share protection, correct quorum enforcement, and secure reconstruction or threshold operation.
+A threshold escrow system can require `t` of `n` custodians, reducing reliance on one party. Its security still depends on participant independence, share protection, correct quorum enforcement, and secure reconstruction or threshold operation.
 
 The expected exposure surface increases with the number of copies and recovery interfaces. A simple risk model can be expressed as
 
-```math
-P_{compromise}=1-\prod_{i=1}^{n}(1-p_i),
+```text
+P_compromise = 1−Πᵢ₌₁ⁿ(1−pᵢ),
 ```
 
-where $`p_i`$ is the probability that custodian or share location $`i`$ is compromised during a period, under an independence approximation. Real compromises are often correlated, so the formula may understate systemic risk.
+where `pᵢ` is the probability that custodian or share location `i` is compromised during a period, under an independence approximation. Real compromises are often correlated, so the formula may understate systemic risk.
 
 ### 41.6 Court cases and public policy debate
 
@@ -3645,14 +3615,14 @@ There is no single universal CBOM schema that every product has adopted. An orga
 
 A useful CBOM is a dependency graph rather than only a flat list. For example:
 
-```math
-\text{PlanIt API}\to\text{Node crypto}\to\text{OpenSSL build}\to\text{AES-GCM implementation}
+```text
+PlanIt API → Node crypto → OpenSSL build → AES-GCM implementation
 ```
 
 and
 
-```math
-\text{PlanIt host}\to\text{TLS terminator}\to\text{certificate authority}\to\text{certificate key algorithm}.
+```text
+PlanIt host → TLS terminator → certificate authority → certificate key algorithm.
 ```
 
 An algorithm migration can then identify all dependent services, formats, certificates, clients, backups, and data records.
@@ -3699,16 +3669,16 @@ The following maturity model is a practical assessment framework, not an externa
 
 Useful quantitative indicators include:
 
-```math
-C_{inventory}=\frac{\text{cryptographic assets with owners and evidence}}{\text{identified cryptographic assets}},
+```text
+C_inventory = (cryptographic assets with owners and evidence)/(identified cryptographic assets),
 ```
 
-```math
-C_{rotatable}=\frac{\text{keys with tested rotation path}}{\text{active keys}},
+```text
+C_rotatable = (keys with tested rotation path)/(active keys),
 ```
 
-```math
-C_{versioned}=\frac{\text{stored envelopes with versioned algorithm and key IDs}}{\text{stored encrypted envelopes}}.
+```text
+C_versioned = (stored envelopes with versioned algorithm and key IDs)/(stored encrypted envelopes) .
 ```
 
 The ratios are meaningful only if the denominator is reasonably complete. An organization cannot claim 100 percent coverage merely because it inventoried only the code paths it already knew about.
@@ -3738,7 +3708,7 @@ Part XII surveys advanced protocols whose security often depends as much on dist
 
 ### 43.1 Threshold signing model
 
-A $`(t,n)`$ threshold signature scheme distributes signing authority among $`n`$ participants. Any authorized subset of at least $`t`$ participants can jointly produce a signature, while an adversary controlling fewer than $`t`$ participants should not be able to forge one under the scheme's assumptions.
+A `(t,n)` threshold signature scheme distributes signing authority among `n` participants. Any authorized subset of at least `t` participants can jointly produce a signature, while an adversary controlling fewer than `t` participants should not be able to forge one under the scheme's assumptions.
 
 The public key is common, but no participant holds the complete private key in the normal operating state. The threat model must specify whether the network is synchronous or asynchronous, whether participants may be malicious, whether parties can be adaptively corrupted, and what happens when a participant aborts.
 
@@ -3758,25 +3728,25 @@ The coordinator does not need to know the private signing key, but it can influe
 
 ### 43.3 FROST algebraic sketch
 
-Let the group have generator $`G`$, order $`q`$, private key $`x`$, and public key $`Y=xG`$. Each signer $`i`$ holds Shamir share $`x_i`$ and uses one-time nonces $`d_i,e_i`$. Publish
+Let the group have generator `G`, order `q`, private key `x`, and public key `Y = xG`. Each signer `i` holds Shamir share `xᵢ` and uses one-time nonces `dᵢ,eᵢ`. Publish
 
-```math
-D_i=d_iG,\qquad E_i=e_iG.
+```text
+Dᵢ = dᵢG,      Eᵢ = eᵢG.
 ```
 
-A binding factor $`\rho_i`$ is derived from the session transcript. The aggregate commitment is schematically
+A binding factor `ρᵢ` is derived from the session transcript. The aggregate commitment is schematically
 
-```math
-R=\sum_i(D_i+\rho_iE_i).
+```text
+R = Σᵢ(Dᵢ+ρᵢEᵢ).
 ```
 
-Let $`c=H(R,Y,m)`$ be the challenge and $`\lambda_i`$ the Lagrange coefficient for the selected signer set. A signer computes a share of the form
+Let `c = H(R,Y,m)` be the challenge and `λᵢ` the Lagrange coefficient for the selected signer set. A signer computes a share of the form
 
-```math
-z_i=d_i+\rho_i e_i+\lambda_i x_i c\pmod q.
+```text
+zᵢ = dᵢ+ρᵢ eᵢ+λᵢ xᵢ c (mod q).
 ```
 
-The coordinator aggregates $`z=\sum_i z_i\pmod q`$ and the signature is verified under $`Y`$. Exact serialization, binding factors, ciphersuite rules, parity handling, and transcript construction are defined by the RFC and must not be replaced by this algebraic sketch.
+The coordinator aggregates `z = Σᵢ zᵢ (mod q)` and the signature is verified under `Y`. Exact serialization, binding factors, ciphersuite rules, parity handling, and transcript construction are defined by the RFC and must not be replaced by this algebraic sketch.
 
 ### 43.4 Threshold ECDSA
 
@@ -3788,31 +3758,31 @@ Protocols such as GG18 and CGGMP-style constructions use secure multiparty compu
 
 Distributed key generation (DKG) creates a shared public key and secret shares without any one trusted dealer knowing the full private key. A common construction uses verifiable secret sharing. Each participant commits to polynomial coefficients and distributes evaluations; other participants verify the consistency of received shares.
 
-If participant $`i`$ chooses polynomial
+If participant `i` chooses polynomial
 
-```math
-f_i(x)=a_{i,0}+a_{i,1}x+\cdots+a_{i,t-1}x^{t-1},
+```text
+fᵢ(x) = a_(i,0)+a_(i,1)x+⋯+a_(i,t−1)xᵗ⁻¹,
 ```
 
 then the joint secret is
 
-```math
-x=\sum_i a_{i,0}\pmod q,
+```text
+x = Σᵢ a_(i,0) (mod q),
 ```
 
-and participant $`j`$ holds
+and participant `j` holds
 
-```math
-x_j=\sum_i f_i(j)\pmod q.
+```text
+xⱼ = Σᵢ fᵢ(j) (mod q).
 ```
 
-The public key is $`Y=xG`$. Complaint and disqualification rules are necessary to handle malicious contributions, equivocation, and invalid shares.
+The public key is `Y = xG`. Complaint and disqualification rules are necessary to handle malicious contributions, equivocation, and invalid shares.
 
 ### 43.6 Refresh and proactive security
 
 Proactive secret sharing periodically refreshes shares without changing the underlying secret. A refresh protocol adds a random sharing of zero to each participant's share. The shares change while the reconstructed secret remains unchanged.
 
-The goal is to limit an adversary that compromises fewer than $`t`$ participants in each refresh period but may compromise different participants over time. The protocol must securely erase old shares and prevent the attacker from accumulating enough valid shares from one epoch.
+The goal is to limit an adversary that compromises fewer than `t` participants in each refresh period but may compromise different participants over time. The protocol must securely erase old shares and prevent the attacker from accumulating enough valid shares from one epoch.
 
 ### 43.7 Threshold system failure modes
 
@@ -3835,7 +3805,7 @@ PlanIt's current Bitcoin integration is described as watch-only, and the applica
 
 Private Information Retrieval (PIR) allows a client to retrieve an item from a server database without revealing which item was requested, subject to the protocol's privacy definition. Single-server computational PIR relies on computational assumptions; multi-server information-theoretic PIR can achieve privacy if a sufficient number of servers do not collude.
 
-The client has an index $`i`$ and the server has database $`D=(D_1,\ldots,D_N)`$. A PIR protocol aims to reveal $`D_i`$ while hiding $`i`$ from the server. The server necessarily learns the query size and may learn access timing unless the system also addresses traffic analysis.
+The client has an index `i` and the server has database `D = (D₁,…,D_N)`. A PIR protocol aims to reveal `Dᵢ` while hiding `i` from the server. The server necessarily learns the query size and may learn access timing unless the system also addresses traffic analysis.
 
 ### 44.2 Single-server and multi-server models
 
@@ -3845,7 +3815,7 @@ A two-server information-theoretic PIR design can split the query into two share
 
 ### 44.3 PIR cost model
 
-Let the database have $`N`$ records of $`B`$ bytes each. A naive single-server scan costs $`O(NB)`$ server work per query, although optimized schemes can reduce practical cost under specific constructions. Client communication, server computation, storage expansion, and update complexity should be measured separately.
+Let the database have `N` records of `B` bytes each. A naive single-server scan costs `O(NB)` server work per query, although optimized schemes can reduce practical cost under specific constructions. Client communication, server computation, storage expansion, and update complexity should be measured separately.
 
 A PIR system should specify whether the server learns result size, whether responses are padded, whether query repetition is linkable, and whether the database changes between query and response.
 
@@ -3853,10 +3823,10 @@ A PIR system should specify whether the server learns result size, whether respo
 
 Private Set Intersection (PSI) lets two parties compute their set intersection without revealing all elements outside the intersection, according to a specified leakage profile.
 
-Let Alice hold $`A`$ and Bob hold $`B`$. The intended output may be
+Let Alice hold `A` and Bob hold `B`. The intended output may be
 
-```math
-A\cap B,
+```text
+A ∩ B,
 ```
 
 but the exact protocol determines which party learns the intersection, whether cardinality leaks, and whether repeated queries reveal additional information.
@@ -3875,10 +3845,10 @@ A Path ORAM design stores blocks in a tree. Each logical block is assigned a ran
 
 ### 44.7 ORAM communication overhead
 
-For a tree with bucket capacity $`Z`$ and depth approximately $`\lceil\log_2 N\rceil`$, a basic Path ORAM access reads and writes one path, moving on the order of
+For a tree with bucket capacity `Z` and depth approximately `⌈log₂ N⌉`, a basic Path ORAM access reads and writes one path, moving on the order of
 
-```math
-O(Z\log N)
+```text
+O(Z log N)
 ```
 
 blocks, excluding position-map recursion or client-side storage. This is a logarithmic overhead, but constants, recursion, bandwidth, and stash overflow probability matter in deployment.
@@ -3907,11 +3877,11 @@ In searchable symmetric encryption (SSE), a client derives search tokens from a 
 
 A common leakage function may include
 
-```math
-L=(\text{search pattern},\text{access pattern},\text{volume},\text{update pattern}).
+```text
+L = (search pattern,access pattern,volume,update pattern).
 ```
 
-The security proof protects information not included in $`L`$, under the scheme's assumptions. It does not mean the server learns nothing.
+The security proof protects information not included in `L`, under the scheme's assumptions. It does not mean the server learns nothing.
 
 ### 45.3 Equality and deterministic encryption
 
@@ -3919,11 +3889,11 @@ Deterministic encryption maps the same plaintext under the same key to the same 
 
 A blind index based on
 
-```math
-I=\mathrm{HMAC}_{K_{idx}}(\mathrm{Canonicalize}(x))
+```text
+I = HMAC_(K_idx)(Canonicalize(x))
 ```
 
-hides direct plaintext values from a database-only attacker who lacks $`K_{idx}`$, but reveals equality and frequency. If the key and database are both compromised, dictionary enumeration becomes possible.
+hides direct plaintext values from a database-only attacker who lacks `K_idx`, but reveals equality and frequency. If the key and database are both compromised, dictionary enumeration becomes possible.
 
 ### 45.4 Structure-preserving encryption
 
@@ -3973,30 +3943,30 @@ A proof should be checked for malformed RLP, oversized nodes, duplicate or confl
 
 BIP32 derives a tree of keys from a master seed. The master key is generated using HMAC-SHA-512 with the fixed key string `Bitcoin seed`:
 
-```math
-I=\mathrm{HMAC\text{-}SHA512}(\texttt{"Bitcoin seed"},S),\qquad
-k_m=I_L,\quad c_m=I_R.
+```text
+I = HMAC-SHA512("Bitcoin seed",S),
+kₘ = I_L,    cₘ = I_R.
 ```
 
-Here $`k_m`$ is the master private scalar and $`c_m`$ is a 256-bit chain code. The master scalar must be valid for the secp256k1 group order.
+Here `kₘ` is the master private scalar and `cₘ` is a 256-bit chain code. The master scalar must be valid for the secp256k1 group order.
 
-For non-hardened private child derivation at index $`i`$:
+For non-hardened private child derivation at index `i`:
 
-```math
-I=\mathrm{HMAC\text{-}SHA512}(c_{par},ser_P(K_{par})\Vert ser_{32}(i)),
+```text
+I = HMAC-SHA512(cₚₐᵣ,ser_P(Kₚₐᵣ)‖ ser₃₂(i)),
 ```
 
-```math
-k_i=(parse_{256}(I_L)+k_{par})\bmod n,\qquad c_i=I_R.
+```text
+kᵢ = (parse₂₅₆(I_L)+kₚₐᵣ) mod n,      cᵢ = I_R.
 ```
 
 For public derivation:
 
-```math
-K_i=parse_{256}(I_L)G+K_{par}.
+```text
+Kᵢ = parse₂₅₆(I_L)G+Kₚₐᵣ.
 ```
 
-Hardened derivation uses the parent private key in the HMAC input and an index at or above $`2^{31}`$. It cannot be derived from an extended public key.
+Hardened derivation uses the parent private key in the HMAC input and an index at or above `2³¹`. It cannot be derived from an extended public key.
 
 ### 46.4 BIP32 security implications
 
@@ -4004,15 +3974,15 @@ An extended public key contains a public key and chain code. It can derive non-h
 
 If an attacker knows a parent xpub and a corresponding non-hardened child private key, the attacker can recover the parent private key because the HMAC-derived left component is computable from the parent xpub and index:
 
-```math
-k_{par}=k_i-parse_{256}(I_L)\pmod n.
+```text
+kₚₐᵣ = kᵢ−parse₂₅₆(I_L) (mod n).
 ```
 
 The wallet must not disclose non-hardened child private keys together with the parent xpub. The xpub is not a spending key, but it is a privacy-sensitive capability.
 
 ### 46.5 BIP39 mnemonic generation
 
-BIP39 converts entropy into a mnemonic. Entropy length is typically 128 to 256 bits in multiples of 32. The checksum consists of the first $`ENT/32`$ bits of SHA-256 of the entropy. Concatenate entropy and checksum, then split into 11-bit indices into a 2048-word list.
+BIP39 converts entropy into a mnemonic. Entropy length is typically 128 to 256 bits in multiples of 32. The checksum consists of the first `ENT/32` bits of SHA-256 of the entropy. Concatenate entropy and checksum, then split into 11-bit indices into a 2048-word list.
 
 The mnemonic sentence and an optional passphrase are processed using PBKDF2-HMAC-SHA-512 with 2048 iterations and salt `mnemonic` concatenated with the UTF-8 passphrase. The output is a 512-bit seed.
 
@@ -4022,8 +3992,8 @@ BIP39 passphrases have an important property: every passphrase yields a valid se
 
 BIP44 defines a common hierarchy:
 
-```math
-m/44'/coin\_type'/account'/change/address\_index.
+```text
+m/44′/coin_type′/account′/change/address_index.
 ```
 
 The hardened levels are purpose, coin type, and account. The change and address-index levels are non-hardened. For Bitcoin mainnet, the registered coin type is 0. BIP44 is a wallet organization convention, not a requirement of the Bitcoin consensus protocol.
@@ -4036,7 +4006,7 @@ Taproot v1 addresses use Bech32m and commit to a 32-byte x-only output key. Addr
 
 ### 46.8 BIP340 Schnorr signatures
 
-BIP340 specifies Schnorr signatures over secp256k1 using 32-byte x-only public keys and 64-byte signatures. A signature consists of an x-coordinate $`r`$ and scalar $`s`$. Verification computes a challenge from a tagged hash and checks a curve equation.
+BIP340 specifies Schnorr signatures over secp256k1 using 32-byte x-only public keys and 64-byte signatures. A signature consists of an x-coordinate `r` and scalar `s`. Verification computes a challenge from a tagged hash and checks a curve equation.
 
 The security argument relies on the discrete logarithm assumption in secp256k1 under the Schnorr signature model and careful handling of nonce generation. The BIP340 design uses tagged hashes for domain separation and deterministic nonce derivation with auxiliary randomness.
 
@@ -4044,11 +4014,11 @@ The security argument relies on the discrete logarithm assumption in secp256k1 u
 
 Taproot combines a key-path spend with an optional script tree. The output key is a tweaked version of an internal key:
 
-```math
-Q=P+H_{\mathrm{TapTweak}}(x(P)\Vert m)G,
+```text
+Q = P+H_TapTweak(x(P)‖ m)G,
 ```
 
-where $`m`$ is the optional Merkle root. The precise tagged-hash encoding and parity rules are defined in BIP341.
+where `m` is the optional Merkle root. The precise tagged-hash encoding and parity rules are defined in BIP341.
 
 A key-path spend reveals a Schnorr signature under the output key. A script-path spend reveals the selected script and a Merkle proof, while leaving unused branches hidden. Taproot therefore improves flexibility and privacy relative to revealing a full script policy, but it does not hide all transaction metadata or network graph information.
 
@@ -4062,10 +4032,10 @@ Nonce reuse in MuSig2 can reveal signing keys. Implementations must treat secret
 
 ### 46.11 Lightning HTLCs
 
-A Hashed Time-Locked Contract (HTLC) combines a hash condition with a timeout condition. A payment can be claimed by revealing a preimage $`x`$ such that
+A Hashed Time-Locked Contract (HTLC) combines a hash condition with a timeout condition. A payment can be claimed by revealing a preimage `x` such that
 
-```math
-H(x)=h,
+```text
+H(x) = h,
 ```
 
 before the expiry height or time. If the preimage is not revealed, the funds can be refunded after the timeout under the contract's script rules.
@@ -4092,9 +4062,9 @@ The proof should bind the query, result, data structure version, and commitment.
 
 ### 47.2 Merkle inclusion proofs
 
-For a binary Merkle tree with $`N=2^d`$ leaves, an inclusion proof contains approximately $`d=\log_2 N`$ sibling hashes. Verification recomputes the path from the leaf to the trusted root.
+For a binary Merkle tree with `N = 2ᵈ` leaves, an inclusion proof contains approximately `d = log₂ N` sibling hashes. Verification recomputes the path from the leaf to the trusted root.
 
-For a tree with one million leaves, $`d\approx20`$, so an inclusion proof contains about 20 sibling hashes. With 32-byte SHA-256 hashes, the raw sibling material is about 640 bytes, excluding encoding and metadata.
+For a tree with one million leaves, `d ≈ 20`, so an inclusion proof contains about 20 sibling hashes. With 32-byte SHA-256 hashes, the raw sibling material is about 640 bytes, excluding encoding and metadata.
 
 ### 47.3 Append-only transparency logs
 
@@ -4183,7 +4153,7 @@ FPE is useful when legacy systems require a fixed alphabet or length. It can lea
 
 A tweakable block cipher has an additional public input called a tweak:
 
-```math
+```text
 E_K(T,P).
 ```
 
@@ -4266,7 +4236,7 @@ PlanIt is a server-side Node.js application, so lightweight algorithms are not a
 
 ### 51.1 Logical and physical qubits
 
-A logical qubit is encoded across multiple physical qubits so that a quantum error-correction code can detect and correct noise. A surface-code architecture commonly uses a two-dimensional array of physical qubits and repeated stabilizer measurements. The code distance $`d`$ determines the size of the logical patch and suppresses logical error as $`d`$ increases, assuming physical error remains below threshold and the noise model is appropriate.
+A logical qubit is encoded across multiple physical qubits so that a quantum error-correction code can detect and correct noise. A surface-code architecture commonly uses a two-dimensional array of physical qubits and repeated stabilizer measurements. The code distance `d` determines the size of the logical patch and suppresses logical error as `d` increases, assuming physical error remains below threshold and the noise model is appropriate.
 
 The overhead is not a single constant. It depends on code family, lattice geometry, gate set, measurement schedule, routing, magic-state factories, connectivity, cycle time, and target failure probability.
 
@@ -4274,44 +4244,44 @@ The overhead is not a single constant. It depends on code family, lattice geomet
 
 A commonly used illustrative approximation is
 
-```math
-p_L\approx A\left(\frac{p}{p_{th}}\right)^{(d+1)/2},
+```text
+p_L ≈ A(p/pₜₕ)^((d+1)/2),
 ```
 
-where $`p_L`$ is logical error per cycle or operation under a specified fit, $`p`$ is physical error rate, $`p_{th}`$ is a threshold estimate, $`A`$ is a fitted constant, and $`d`$ is code distance. The formula is not universal and should not be extrapolated outside the fit regime.
+where `p_L` is logical error per cycle or operation under a specified fit, `p` is physical error rate, `pₜₕ` is a threshold estimate, `A` is a fitted constant, and `d` is code distance. The formula is not universal and should not be extrapolated outside the fit regime.
 
 ### 51.3 Worked overhead estimate
 
 Assume, purely illustratively:
 
-```math
-p=10^{-3},\quad p_{th}=10^{-2},\quad A=0.1,\quad d=31.
+```text
+p = 10⁻³,    pₜₕ = 10⁻²,    A = 0.1,    d = 31.
 ```
 
 Then
 
-```math
-p_L\approx0.1(0.1)^{16}=10^{-17}.
+```text
+p_L ≈ 0.1(0.1)¹⁶ = 10⁻¹⁷.
 ```
 
-If a computation performs $`10^{12}`$ logical operations and the per-operation error is approximated by this value, a union-bound estimate gives
+If a computation performs `10¹²` logical operations and the per-operation error is approximated by this value, a union-bound estimate gives
 
-```math
-P_{fail}\lesssim10^{12}\cdot10^{-17}=10^{-5}.
+```text
+P_fail ≲ 10¹² · 10⁻¹⁷ = 10⁻⁵.
 ```
 
 This estimate assumes independent or union-bound-compatible error events and an appropriate per-operation fit. It excludes correlated noise, leakage, decoding failures, magic-state errors, and architecture-level faults.
 
-A rough surface-code patch estimate is often on the order of $`2d^2`$ physical qubits per logical data patch, with architecture-specific overhead. At $`d=31`$ this is about
+A rough surface-code patch estimate is often on the order of `2d²` physical qubits per logical data patch, with architecture-specific overhead. At `d = 31` this is about
 
-```math
-2\cdot31^2=1,922
+```text
+2 · 31² = 1,922
 ```
 
 physical qubits per patch. Encoding 2,330 logical qubits would therefore require approximately
 
-```math
-2,330\cdot1,922\approx4.48\times10^6
+```text
+2,330 · 1,922 ≈ 4.48 × 10⁶
 ```
 
 physical qubits before routing, ancillary states, factories, and other overhead. This is an illustrative scaling calculation, not a resource estimate for a concrete Shor implementation.
@@ -4422,14 +4392,14 @@ The threat model uses STRIDE categories and cryptographic adversary classes. STR
 
 Cryptographic adversary classes used in this Part:
 
-- $`\mathcal{A}_{net}`$: active network attacker who can observe, delay, replay, reorder, and modify traffic, but cannot break properly deployed TLS.
-- $`\mathcal{A}_{db}`$: database reader or writer who can obtain or alter stored records but does not initially possess application keys.
-- $`\mathcal{A}_{proc}`$: attacker executing code in a compromised application process, potentially reading process memory and invoking available keys.
-- $`\mathcal{A}_{insider}`$: authenticated operator, employee, contractor, or tenant administrator who may misuse legitimate privileges.
-- $`\mathcal{A}_{peer}`$: malicious authenticated service or socket peer that can send validly framed but adversarial messages.
-- $`\mathcal{A}_{supply}`$: attacker who compromises a dependency, build system, deployment artifact, or runtime image.
-- $`\mathcal{A}_{hndl}`$: harvest-now-decrypt-later adversary who stores traffic for future cryptanalysis.
-- $`\mathcal{A}_{physical}`$: attacker with device or hardware access, where such access is in scope.
+- `𝒜ₙₑₜ`: active network attacker who can observe, delay, replay, reorder, and modify traffic, but cannot break properly deployed TLS.
+- `𝒜_db`: database reader or writer who can obtain or alter stored records but does not initially possess application keys.
+- `𝒜_proc`: attacker executing code in a compromised application process, potentially reading process memory and invoking available keys.
+- `𝒜_insider`: authenticated operator, employee, contractor, or tenant administrator who may misuse legitimate privileges.
+- `𝒜ₚₑₑᵣ`: malicious authenticated service or socket peer that can send validly framed but adversarial messages.
+- `𝒜_supply`: attacker who compromises a dependency, build system, deployment artifact, or runtime image.
+- `𝒜_hndl`: harvest-now-decrypt-later adversary who stores traffic for future cryptanalysis.
+- `𝒜_physical`: attacker with device or hardware access, where such access is in scope.
 
 ### 52.2 System-level assumptions
 
@@ -4447,11 +4417,11 @@ The application-process compromise model is intentionally strong. A process that
 
 | STRIDE | Adversary and attack path | Cryptographic or protocol control | Residual concern |
 |---|---|---|---|
-| Spoofing | $`\mathcal{A}_{net}`$ replays a ticket token | High-entropy ticket token, server-side hash or authenticated token, expiry | Replay prevention requires stateful redemption |
-| Tampering | $`\mathcal{A}_{db}`$ changes guest or event binding | AEAD with event and ticket identity in AAD where fields are encrypted | Authorization and database constraints remain necessary |
-| Repudiation | $`\mathcal{A}_{insider}`$ denies manual admission | Authenticated actor ID, append-only audit event, timestamp | Audit key and log retention must be protected |
-| Disclosure | $`\mathcal{A}_{db}`$ reads guest records | Field encryption for sensitive fields and database access control | Search indexes may leak equality or frequency |
-| DoS | $`\mathcal{A}_{peer}`$ submits high-volume validation requests | Rate limits, bounded parsing, cache controls | Distributed rate limiting and offline queue limits |
+| Spoofing | `𝒜ₙₑₜ` replays a ticket token | High-entropy ticket token, server-side hash or authenticated token, expiry | Replay prevention requires stateful redemption |
+| Tampering | `𝒜_db` changes guest or event binding | AEAD with event and ticket identity in AAD where fields are encrypted | Authorization and database constraints remain necessary |
+| Repudiation | `𝒜_insider` denies manual admission | Authenticated actor ID, append-only audit event, timestamp | Audit key and log retention must be protected |
+| Disclosure | `𝒜_db` reads guest records | Field encryption for sensitive fields and database access control | Search indexes may leak equality or frequency |
+| DoS | `𝒜ₚₑₑᵣ` submits high-volume validation requests | Rate limits, bounded parsing, cache controls | Distributed rate limiting and offline queue limits |
 | Elevation | Guest submits staff check-in action | Server-side role and event-membership checks | UI hiding is not authorization |
 
 Ticket authenticity and ticket redemption are separate properties. A cryptographically valid ticket may be replayed unless the server atomically records that it has been redeemed. Offline admission creates a synchronization problem: the same ticket may be admitted by two disconnected devices. A deterministic conflict policy and audit trail are needed.
@@ -4466,14 +4436,14 @@ Ticket authenticity and ticket redemption are separate properties. A cryptograph
 
 | STRIDE | Adversary and attack path | Cryptographic or protocol control | Residual concern |
 |---|---|---|---|
-| Spoofing | $`\mathcal{A}_{net}`$ forges provider webhook | Provider signature verification over exact raw body | Timestamp and replay controls depend on provider contract |
-| Tampering | $`\mathcal{A}_{db}`$ swaps encrypted fields between invoices | AES-GCM with invoice and field AAD | All relevant fields must be bound consistently |
-| Repudiation | $`\mathcal{A}_{insider}`$ alters payment state | Signed or append-only audit events, least privilege | Audit integrity does not prove business correctness |
-| Disclosure | $`\mathcal{A}_{db}`$ obtains PII ciphertext | AES-256-GCM with separately managed key | Key and database compromise together defeat confidentiality |
-| DoS | $`\mathcal{A}_{peer}`$ floods payment processing | Rate limits, idempotency, bounded retry | Provider availability and queue controls remain external |
-| Elevation | $`\mathcal{A}_{net}`$ replays an old valid webhook | Verify signature, timestamp window, event ID uniqueness | Idempotent state machine required |
+| Spoofing | `𝒜ₙₑₜ` forges provider webhook | Provider signature verification over exact raw body | Timestamp and replay controls depend on provider contract |
+| Tampering | `𝒜_db` swaps encrypted fields between invoices | AES-GCM with invoice and field AAD | All relevant fields must be bound consistently |
+| Repudiation | `𝒜_insider` alters payment state | Signed or append-only audit events, least privilege | Audit integrity does not prove business correctness |
+| Disclosure | `𝒜_db` obtains PII ciphertext | AES-256-GCM with separately managed key | Key and database compromise together defeat confidentiality |
+| DoS | `𝒜ₚₑₑᵣ` floods payment processing | Rate limits, idempotency, bounded retry | Provider availability and queue controls remain external |
+| Elevation | `𝒜ₙₑₜ` replays an old valid webhook | Verify signature, timestamp window, event ID uniqueness | Idempotent state machine required |
 
-**Cryptographic adversary classes:** $`\mathcal{A}_{net}`$ targets webhook authenticity and replay; $`\mathcal{A}_{db}`$ targets ciphertext relocation and offline disclosure; $`\mathcal{A}_{proc}`$ targets plaintext and keys; $`\mathcal{A}_{hndl}`$ targets TLS sessions for retained payment data.
+**Cryptographic adversary classes:** `𝒜ₙₑₜ` targets webhook authenticity and replay; `𝒜_db` targets ciphertext relocation and offline disclosure; `𝒜_proc` targets plaintext and keys; `𝒜_hndl` targets TLS sessions for retained payment data.
 
 **Assumptions:** webhook signature verification uses the exact provider-specified canonicalization; payment events are idempotent; AEAD keys are unique to purpose and rotated with old-key decryption support; logs do not contain PAN-like data, CVV, API secrets, or plaintext fields.
 
@@ -4483,11 +4453,11 @@ Ticket authenticity and ticket redemption are separate properties. A cryptograph
 
 | STRIDE | Adversary and attack path | Cryptographic or protocol control | Residual concern |
 |---|---|---|---|
-| Spoofing | $`\mathcal{A}_{peer}`$ submits a forged sender identity | Authenticated session and server-side identity binding | A session token may be stolen |
-| Tampering | $`\mathcal{A}_{db}`$ edits stored messages | AEAD for encrypted content; integrity-protected identifiers | Server-side encryption is not end-to-end encryption |
-| Repudiation | $`\mathcal{A}_{insider}`$ disputes moderation action | Signed audit event with actor and object identifiers | Signing key custody and log immutability |
-| Disclosure | $`\mathcal{A}_{db}`$ reads content or attachment metadata | Encryption at rest and TLS in transit | Server process can still access plaintext |
-| DoS | $`\mathcal{A}_{peer}`$ sends oversized message frames | Size caps, rate limits, bounded decoding | Queue and attachment storage exhaustion |
+| Spoofing | `𝒜ₚₑₑᵣ` submits a forged sender identity | Authenticated session and server-side identity binding | A session token may be stolen |
+| Tampering | `𝒜_db` edits stored messages | AEAD for encrypted content; integrity-protected identifiers | Server-side encryption is not end-to-end encryption |
+| Repudiation | `𝒜_insider` disputes moderation action | Signed audit event with actor and object identifiers | Signing key custody and log immutability |
+| Disclosure | `𝒜_db` reads content or attachment metadata | Encryption at rest and TLS in transit | Server process can still access plaintext |
+| DoS | `𝒜ₚₑₑᵣ` sends oversized message frames | Size caps, rate limits, bounded decoding | Queue and attachment storage exhaustion |
 | Elevation | Guest accesses organizer-only channel | Authorization at subscription and every message action | Stale socket authorization after role change |
 
 If end-to-end encryption is not implemented, PlanIt should describe the chat as encrypted in transit and at rest only where verified, not as end-to-end encrypted. End-to-end encryption requires client-side key management, device enrollment, key verification, group membership changes, and recovery design.
@@ -4498,11 +4468,11 @@ If end-to-end encryption is not implemented, PlanIt should describe the chat as 
 
 | STRIDE | Adversary and attack path | Cryptographic or protocol control | Residual concern |
 |---|---|---|---|
-| Spoofing | $`\mathcal{A}_{peer}`$ joins a staff voice room | Authenticated socket handshake and role check | Token revocation and long-lived socket state |
-| Tampering | $`\mathcal{A}_{net}`$ injects or reorders signaling messages | TLS/WSS, message schema and sequence validation | Media plane may use a separate transport |
-| Repudiation | $`\mathcal{A}_{insider}`$ denies issuing a command | Authenticated control-event audit | Voice recording policy and privacy law are separate |
-| Disclosure | $`\mathcal{A}_{net}`$ observes media metadata | Secure transport and access-controlled relay | TURN/SFU and provider configuration must be verified |
-| DoS | $`\mathcal{A}_{peer}`$ opens many sockets or streams | Connection quotas, heartbeat limits, backpressure | Regional and provider capacity limits |
+| Spoofing | `𝒜ₚₑₑᵣ` joins a staff voice room | Authenticated socket handshake and role check | Token revocation and long-lived socket state |
+| Tampering | `𝒜ₙₑₜ` injects or reorders signaling messages | TLS/WSS, message schema and sequence validation | Media plane may use a separate transport |
+| Repudiation | `𝒜_insider` denies issuing a command | Authenticated control-event audit | Voice recording policy and privacy law are separate |
+| Disclosure | `𝒜ₙₑₜ` observes media metadata | Secure transport and access-controlled relay | TURN/SFU and provider configuration must be verified |
+| DoS | `𝒜ₚₑₑᵣ` opens many sockets or streams | Connection quotas, heartbeat limits, backpressure | Regional and provider capacity limits |
 | Elevation | Guest reuses staff socket credentials | Audience, event, and role bound to session | Authorization must be revalidated after role changes |
 
 WebSocket security is not determined solely by the `wss://` URL. The server must validate the HTTP upgrade origin, authenticate the connection, authorize every room join, limit message sizes, and define reauthentication or closure when credentials expire.
@@ -4513,11 +4483,11 @@ WebSocket security is not determined solely by the `wss://` URL. The server must
 
 | STRIDE | Adversary and attack path | Cryptographic or protocol control | Residual concern |
 |---|---|---|---|
-| Spoofing | $`\mathcal{A}_{net}`$ impersonates a tenant domain | TLS certificate validation and domain ownership challenge | DNS and certificate issuance controls |
-| Tampering | $`\mathcal{A}_{db}`$ changes tenant configuration | Authenticated integrity for sensitive settings | Server-side tenant authorization remains primary |
-| Repudiation | $`\mathcal{A}_{insider}`$ changes tenant branding or access policy | Audit event with actor, tenant, and change digest | Audit retention and administrator identity |
-| Disclosure | $`\mathcal{A}_{db}`$ crosses tenant boundary | Per-tenant authorization and optional key separation | Shared indexes and caches can leak cross-tenant data |
-| DoS | $`\mathcal{A}_{peer}`$ submits custom-domain or certificate flood | Rate limits and bounded certificate automation | Provider limits and DNS propagation delays |
+| Spoofing | `𝒜ₙₑₜ` impersonates a tenant domain | TLS certificate validation and domain ownership challenge | DNS and certificate issuance controls |
+| Tampering | `𝒜_db` changes tenant configuration | Authenticated integrity for sensitive settings | Server-side tenant authorization remains primary |
+| Repudiation | `𝒜_insider` changes tenant branding or access policy | Audit event with actor, tenant, and change digest | Audit retention and administrator identity |
+| Disclosure | `𝒜_db` crosses tenant boundary | Per-tenant authorization and optional key separation | Shared indexes and caches can leak cross-tenant data |
+| DoS | `𝒜ₚₑₑᵣ` submits custom-domain or certificate flood | Rate limits and bounded certificate automation | Provider limits and DNS propagation delays |
 | Elevation | Tenant admin references another tenant resource | Tenant ID bound to authorization decision and AAD | Client-supplied tenant IDs are untrusted |
 
 The strongest cryptographic design cannot repair a missing tenant-scoping predicate in a database query. Tenant authorization must be enforced before data access, and ciphertext AAD should bind tenant identity where records are encrypted.
@@ -4528,11 +4498,11 @@ The strongest cryptographic design cannot repair a missing tenant-scoping predic
 
 | STRIDE | Adversary and attack path | Cryptographic or protocol control | Residual concern |
 |---|---|---|---|
-| Spoofing | $`\mathcal{A}_{net}`$ invokes a tool with a stolen bearer token | Strong authentication, audience and scope binding | Token theft and confused-deputy errors |
-| Tampering | $`\mathcal{A}_{peer}`$ changes tool arguments | Schema validation and authenticated transport | Semantic validation still required |
-| Repudiation | $`\mathcal{A}_{insider}`$ disputes a tool action | Signed or tamper-evident invocation log | Tool input may contain sensitive data |
-| Disclosure | $`\mathcal{A}_{proc}`$ or $`\mathcal{A}_{peer}`$ extracts connected secrets | Secret references, least privilege, redaction | Tool can disclose data it is authorized to read |
-| DoS | $`\mathcal{A}_{peer}`$ calls expensive tools repeatedly | Rate, time, response-size, and concurrency budgets | Downstream service cost and availability |
+| Spoofing | `𝒜ₙₑₜ` invokes a tool with a stolen bearer token | Strong authentication, audience and scope binding | Token theft and confused-deputy errors |
+| Tampering | `𝒜ₚₑₑᵣ` changes tool arguments | Schema validation and authenticated transport | Semantic validation still required |
+| Repudiation | `𝒜_insider` disputes a tool action | Signed or tamper-evident invocation log | Tool input may contain sensitive data |
+| Disclosure | `𝒜_proc` or `𝒜ₚₑₑᵣ` extracts connected secrets | Secret references, least privilege, redaction | Tool can disclose data it is authorized to read |
+| DoS | `𝒜ₚₑₑᵣ` calls expensive tools repeatedly | Rate, time, response-size, and concurrency budgets | Downstream service cost and availability |
 | Elevation | Tool call uses a broader backend identity than user | Delegated authorization and per-tool scopes | Confused deputy and prompt injection are not solved by TLS |
 
 Cryptographic controls authenticate a caller and protect transport. They do not prove that a natural-language instruction is trustworthy or that a tool request is authorized. Treat retrieved content and tool arguments as untrusted input and enforce allowlisted actions on the server.
@@ -4603,7 +4573,7 @@ Each file is reviewed for key ownership, input validation, cryptographic primiti
 | Hashing | F-13 describes unkeyed SHA-256 of IP and date in analytics | Use date-scoped HMAC with separate key if pseudonymization is required | Finding F-13 |
 | Rate limits | Client-controlled identity | Use trusted connection metadata and layered abuse controls | VERIFY |
 
-A hash of an IP address is not anonymization when the input space is enumerable. For IPv4, an attacker can test at most $`2^{32}`$ candidate addresses per date value. A keyed HMAC makes offline enumeration infeasible without the key, but it remains pseudonymous personal data in many legal contexts.
+A hash of an IP address is not anonymization when the input space is enumerable. For IPv4, an attacker can test at most `2³²` candidate addresses per date value. A keyed HMAC makes offline enumeration infeasible without the key, but it remains pseudonymous personal data in many legal contexts.
 
 ### 53.6 `routes/rsvp.js`
 
@@ -4673,8 +4643,8 @@ This table supplies the minimum file review checklist for the named modules. Mar
 
 Every rotation should have explicit states:
 
-```math
-\text{Prepared}\to\text{Dual Read}\to\text{Write New}\to\text{Migrate}\to\text{Verify}\to\text{Retire Old}.
+```text
+Prepared → Dual Read → Write New → Migrate → Verify → Retire Old.
 ```
 
 A compromised key is different: the old key may need immediate disablement, session invalidation, and incident response instead of a long overlap. The normal no-downtime runbook assumes the old key is still trustworthy during migration.
@@ -4708,10 +4678,10 @@ A compromised key is different: the old key may need immediate disablement, sess
 
 **Downtime:** with dual-read code deployed before the write switch, expected application downtime is zero. A rolling deployment may still have a compatibility issue if old instances cannot read new envelopes. Therefore, deploy dual-read support first, wait until every instance is upgraded, and only then enable new writes.
 
-**Re-encryption calculation:** for $`N=2,000,000`$ records, measured throughput $`\rho=1,000`$ records per second, and utilization $`\eta=0.4`$:
+**Re-encryption calculation:** for `N = 2,000,000` records, measured throughput `ρ = 1,000` records per second, and utilization `η = 0.4`:
 
-```math
-T=\frac{2,000,000}{1,000\cdot0.4}=5,000\text{ s}=83.3\text{ min}.
+```text
+T = (2,000,000)/(1,000 · 0.4) = 5,000 s = 83.3 min.
 ```
 
 If each record requires an average 1.5 KB read and 1.5 KB write, approximate database traffic is 6 GB, before indexes, replication, retries, and protocol overhead. This is a planning estimate; benchmark the actual document and index sizes.
@@ -4734,10 +4704,10 @@ If each record requires an average 1.5 KB read and 1.5 KB write, approximate dat
 6. Verify record count, decrypt success, integrity, and retention policy.
 7. Retire the old key only after legal retention and backup requirements are satisfied.
 
-If $`N_a`$ audit records are retained and each record is processed at $`\rho_a`$ records per second, the nominal migration duration is
+If `Nₐ` audit records are retained and each record is processed at `ρₐ` records per second, the nominal migration duration is
 
-```math
-T_a=N_a/\rho_a.
+```text
+Tₐ = Nₐ/ρₐ.
 ```
 
 Audit logs are often append-heavy. The migration worker should use stable pagination, bounded batches, and a low-priority queue to avoid competing with new writes.
@@ -4764,7 +4734,7 @@ This is a high-impact root rotation because changing the root changes every deri
 8. Re-encrypt stored data whose DEK is directly derived from the root. If the root only wraps an independent DEK, rewrap the DEK instead of re-encrypting every field.
 9. Retire the old root only after all dependent artifacts and tokens have been migrated or expired.
 
-**Dependency model:** let $`D`$ be the number of derived purposes, $`S`$ the number of services using them, and $`F`$ the number of stored formats dependent on the root. Completion requires evidence for all $`D`$ derivations, all $`S`$ consumers, and all $`F`$ stored formats. A partially migrated dependency graph is not a completed root rotation.
+**Dependency model:** let `D` be the number of derived purposes, `S` the number of services using them, and `F` the number of stored formats dependent on the root. Completion requires evidence for all `D` derivations, all `S` consumers, and all `F` stored formats. A partially migrated dependency graph is not a completed root rotation.
 
 ### 54.6 JWT signing-secret rotation
 
@@ -4777,27 +4747,27 @@ The normal rotation objective is to prevent indefinite validity under an old sig
 5. Revoke sessions earlier if the old key is suspected compromised.
 6. Remove the old verification key and confirm no service still accepts old tokens.
 
-If maximum token lifetime is $`L`$, clock skew allowance is $`\delta`$, and deployment propagation is $`D`$, the earliest routine retirement time after the final old-key issuance is
+If maximum token lifetime is `L`, clock skew allowance is `δ`, and deployment propagation is `D`, the earliest routine retirement time after the final old-key issuance is
 
-```math
-T_{retire}\ge L+\delta+D.
+```text
+Tᵣₑₜᵢᵣₑ ≥ L+δ+D.
 ```
 
 For a maximum lifetime of 7 days, 5 minutes of clock skew, and 30 minutes of deployment propagation, the operational overlap must be at least 7 days, 35 minutes, measured from the last old-key token issuance. If the old key is compromised, do not wait for this overlap; revoke or invalidate affected sessions and rotate immediately.
 
 ### 54.7 Availability and downtime model
 
-For a rolling deployment with $`M`$ instances, assume each instance can serve traffic while its replacement is deployed and that both key versions are readable. Expected cryptographic downtime is zero, but total service availability still depends on deploy orchestration and healthy capacity.
+For a rolling deployment with `M` instances, assume each instance can serve traffic while its replacement is deployed and that both key versions are readable. Expected cryptographic downtime is zero, but total service availability still depends on deploy orchestration and healthy capacity.
 
 Without dual-read compatibility, an old instance may fail to decrypt a new record or a new instance may fail to decrypt an old record. This can create a mixed-version outage even when all key material is correct.
 
-A rough capacity condition for an $`M`$-instance service is
+A rough capacity condition for an `M`-instance service is
 
-```math
-(M-1)C_{instance}\ge C_{required},
+```text
+(M−1)C_instance ≥ C_required,
 ```
 
-where $`C_{instance}`$ is per-instance capacity and $`C_{required}`$ is peak required capacity. This simple model ignores uneven load and failover constraints, but it makes clear that zero-downtime rotation also needs deployment headroom.
+where `C_instance` is per-instance capacity and `C_required` is peak required capacity. This simple model ignores uneven load and failover constraints, but it makes clear that zero-downtime rotation also needs deployment headroom.
 
 ### 54.8 Re-encryption integrity verification
 
@@ -4847,16 +4817,14 @@ Property-based tests generate many inputs and assert invariants. The generator s
 
 Useful properties include:
 
-```math
-\mathrm{Dec}_K(\mathrm{Enc}_K(N,A,P),N,A)=P
+```text
+Dec_K(Enc_K(N,A,P),N,A) = P
 ```
 
 for valid AEAD inputs, and
 
-```math
-A'\ne A\;\lor\;C'\ne C\;\lor\;T'\ne T
-\quad\Longrightarrow\quad
-\mathrm{Dec}_K(N,A',C',T')=\bot
+```text
+A′ ≠ A ∨ C′ ≠ C ∨ T′ ≠ T     ⟹     Dec_K(N,A′,C′,T′) = ⊥
 ```
 
 except with the negligible authentication-forgery probability permitted by the scheme's security bound.
@@ -5214,26 +5182,26 @@ The patch set translates the supplied F-1 to F-15 register into implementation g
 
 | Symbol | Meaning |
 |---|---|
-| $`\lambda`$ | Security parameter (bits) |
-| $`\lbrace 0,1\rbrace ^{n}`$ | Bit strings of length $`n`$ |
-| $`x\Vert y`$ | Concatenation |
-| $`\oplus`$ | Bitwise exclusive-or |
-| $`x\xleftarrow{R}S`$ | $`x`$ sampled uniformly at random from $`S`$ |
-| $`E_K,\ E_K^{-1}`$ | Block cipher and its inverse under key $`K`$ |
-| $`H`$ | Cryptographic hash function |
-| $`\mathrm{HMAC}_K(m)`$ | HMAC (instantiated with SHA-256 unless stated) |
-| $`\mathbb{Z}_n,\ \mathbb{Z}_n^{*}`$ | Integers modulo $`n`$; its multiplicative group of units |
-| $`\varphi(n),\ \lambda(n)`$ | Euler totient; Carmichael function |
-| $`\mathbb{F}_q`$ | Finite field with $`q`$ elements |
-| $`G,\ g,\ n`$ or $`q`$ | Group, generator, group order |
-| $`\mathrm{negl}(\lambda)`$ | A negligible function |
-| $`\approx_c`$ | Computational indistinguishability |
-| $`\mathrm{Adv}^{X}_{\Pi}(\mathcal{A})`$ | Advantage of $`\mathcal{A}`$ against property $`X`$ of scheme $`\Pi`$ |
-| $`H_\infty,\ H`$ | Min-entropy, Shannon entropy |
-| $`\Delta(X,Y)`$ | Statistical distance |
-| $`\mathrm{PPT}`$ | Probabilistic polynomial time |
-| $`L_n[\alpha,c]`$ | Subexponential complexity function |
-| $`\mathcal{A}_{\text{net}},\mathcal{A}_{\text{db}},\mathcal{A}_{\text{hndl}},\mathcal{A}_{\text{cqrc}}`$ | Network, database-read, harvest-now-decrypt-later and quantum adversaries |
+| `λ` | Security parameter (bits) |
+| `{0,1}ⁿ` | Bit strings of length `n` |
+| `x‖ y` | Concatenation |
+| `⊕` | Bitwise exclusive-or |
+| `x ←[R]− S` | `x` sampled uniformly at random from `S` |
+| `E_K, E_K⁻¹` | Block cipher and its inverse under key `K` |
+| `H` | Cryptographic hash function |
+| `HMAC_K(m)` | HMAC (instantiated with SHA-256 unless stated) |
+| `ℤₙ, ℤₙ*` | Integers modulo `n`; its multiplicative group of units |
+| `φ(n), λ(n)` | Euler totient; Carmichael function |
+| `𝔽_q` | Finite field with `q` elements |
+| `G, g, n` or `q` | Group, generator, group order |
+| `negl(λ)` | A negligible function |
+| `≈_c` | Computational indistinguishability |
+| `Adv^X_Π(𝒜)` | Advantage of `𝒜` against property `X` of scheme `Π` |
+| `H_∞, H` | Min-entropy, Shannon entropy |
+| `Δ(X,Y)` | Statistical distance |
+| `PPT` | Probabilistic polynomial time |
+| `Lₙ[α,c]` | Subexponential complexity function |
+| `𝒜ₙₑₜ,𝒜_db,𝒜_hndl,𝒜_cqrc` | Network, database-read, harvest-now-decrypt-later and quantum adversaries |
 
 ## Appendix B. Security Level Equivalences
 
@@ -5273,7 +5241,7 @@ NIST post-quantum security categories, defined by reference to the cost of attac
 | **ECDLP** | Elliptic curve discrete logarithm problem |
 | **FIPS** | US Federal Information Processing Standard |
 | **FHE** | Fully homomorphic encryption |
-| **GHASH** | Polynomial hash over $`\mathrm{GF}(2^{128})`$ used inside GCM |
+| **GHASH** | Polynomial hash over `GF(2¹²⁸)` used inside GCM |
 | **Grover** | Quantum search algorithm with a quadratic speed-up |
 | **HKDF** | HMAC-based key derivation function (RFC 5869) |
 | **HNDL** | Harvest now, decrypt later |
@@ -5414,12 +5382,8 @@ Use the standard AES-128 example from FIPS 197:
 
 The AES state is a 4 by 4 byte array filled column by column. The initial AddRoundKey XOR gives
 
-```math
-00112233445566778899aabbccddeeff
-\oplus
-000102030405060708090a0b0c0d0e0f
-=
-00102030405060708090a0b0c0d0e0f0.
+```text
+00112233445566778899aabbccddeeff ⊕ 000102030405060708090a0b0c0d0e0f = 00102030405060708090a0b0c0d0e0f0.
 ```
 
 Apply SubBytes to every byte using the AES S-box:
@@ -5435,7 +5399,7 @@ ShiftRows rotates row 0 by zero bytes, row 1 by one byte, row 2 by two bytes, an
 After ShiftRows:         6353e08c0960e104cd70b751bacad0e7
 ```
 
-MixColumns multiplies each column by the AES MDS matrix over $`\mathbb{F}_{2^8}`$. The result is
+MixColumns multiplies each column by the AES MDS matrix over `𝔽_(2⁸)`. The result is
 
 ```text
 After MixColumns:        5f72641557f5bc92f7be3b291db9f91a
@@ -5465,9 +5429,8 @@ SHA-256 pads the 3-byte message `abc` as follows:
 
 The final 64-bit field encodes the original bit length, 24. The first schedule words are
 
-```math
-W_0=\mathtt{61626380},\qquad W_1=\cdots=W_{14}=0,
-\qquad W_{15}=\mathtt{00000018}.
+```text
+W₀ = 61626380,      W₁ = ⋯ = W₁₄ = 0,       W₁₅ = 00000018.
 ```
 
 The initial eight 32-bit chaining words are
@@ -5483,29 +5446,25 @@ H6 = 1f83d9ab
 H7 = 5be0cd19
 ```
 
-For round zero, use $`K_0=\mathtt{428a2f98}`$. The `Choose`, `Majority`, and large-sigma values are
+For round zero, use `K₀ = 428a2f98`. The `Choose`, `Majority`, and large-sigma values are
 
-```math
-\mathrm{Ch}(e,f,g)=\mathtt{1f85c98c},
-\qquad
-\mathrm{Maj}(a,b,c)=\mathtt{3a6fe667},
+```text
+Ch(e,f,g) = 1f85c98c,       Maj(a,b,c) = 3a6fe667,
 ```
 
-```math
-\Sigma_1(e)=\mathtt{3587272b},\qquad
-\Sigma_0(a)=\mathtt{ce20b47e}.
+```text
+Σ₁(e) = 3587272b,
+Σ₀(a) = ce20b47e.
 ```
 
 Therefore
 
-```math
-T_1=h+\Sigma_1(e)+\mathrm{Ch}(e,f,g)+K_0+W_0
-=\mathtt{54da50e8}\pmod{2^{32}},
+```text
+T₁ = h+Σ₁(e)+Ch(e,f,g)+K₀+W₀ = 54da50e8 (mod 2³²),
 ```
 
-```math
-T_2=\Sigma_0(a)+\mathrm{Maj}(a,b,c)
-=\mathtt{08909ae5}\pmod{2^{32}}.
+```text
+T₂ = Σ₀(a)+Maj(a,b,c) = 08909ae5 (mod 2³²).
 ```
 
 The updated working words after round zero are
@@ -5521,7 +5480,7 @@ g = 9b05688c
 h = 1f83d9ab
 ```
 
-After all 64 rounds, add the working state to the initial chaining state modulo $`2^{32}`$. The standard digest is
+After all 64 rounds, add the working state to the initial chaining state modulo `2³²`. The standard digest is
 
 ```text
 ba7816bf8f01cfea414140de5dae2223
@@ -5532,34 +5491,34 @@ The example assumes correct 32-bit modular arithmetic and the standardized initi
 
 ## E.3 RSA toy key generation and encryption
 
-Choose toy primes $`p=61`$ and $`q=53`$. Then
+Choose toy primes `p = 61` and `q = 53`. Then
 
-```math
-N=pq=61\cdot53=3233,
+```text
+N = pq = 61 · 53 = 3233,
 ```
 
-```math
-\varphi(N)=(p-1)(q-1)=60\cdot52=3120.
+```text
+φ(N) = (p−1)(q−1) = 60 · 52 = 3120.
 ```
 
-Choose public exponent $`e=17`$, which is coprime to 3120. The private exponent is the inverse of 17 modulo 3120:
+Choose public exponent `e = 17`, which is coprime to 3120. The private exponent is the inverse of 17 modulo 3120:
 
-```math
-17\cdot2753=46801=1+15\cdot3120,
+```text
+17 · 2753 = 46801 = 1+15 · 3120,
 ```
 
-so $`d=2753`$. The public key is $`(N,e)=(3233,17)`$ and the private key includes $`d=2753`$.
+so `d = 2753`. The public key is `(N,e) = (3233,17)` and the private key includes `d = 2753`.
 
-For plaintext integer $`m=65`$, encryption is
+For plaintext integer `m = 65`, encryption is
 
-```math
-c=m^e\bmod N=65^{17}\bmod3233=2790.
+```text
+c = mᵉ mod N = 65¹⁷ mod 3233 = 2790.
 ```
 
 Decryption gives
 
-```math
-m'=c^d\bmod N=2790^{2753}\bmod3233=65.
+```text
+m′ = cᵈ mod N = 2790²⁷⁵³ mod 3233 = 65.
 ```
 
 The example is insecure by design: the modulus is trivially factorable, there is no randomized padding, and textbook RSA is deterministic and malleable. Real RSA encryption must use a standardized randomized encoding such as RSA-OAEP, and key sizes must be selected according to current guidance.
@@ -5568,73 +5527,70 @@ The example is insecure by design: the modulus is trivially factorable, there is
 
 Use the curve
 
-```math
-E: y^2=x^3+2x+2\pmod{17}
+```text
+E: y² = x³+2x+2 (mod 17)
 ```
 
-with base point $`G=(5,1)`$ of order $`n=19`$. Choose private key $`d=7`$, so the public key is
+with base point `G = (5,1)` of order `n = 19`. Choose private key `d = 7`, so the public key is
 
-```math
-Q=dG=7G=(0,6).
+```text
+Q = dG = 7G = (0,6).
 ```
 
-For an educational message representative $`z=13`$, choose nonce $`k=3`$. Scalar multiplication gives
+For an educational message representative `z = 13`, choose nonce `k = 3`. Scalar multiplication gives
 
-```math
-R=kG=3G=(10,6),\qquad r=R_x\bmod19=10.
+```text
+R = kG = 3G = (10,6),      r = Rₓ mod 19 = 10.
 ```
 
-Compute the modular inverse $`k^{-1}=3^{-1}=13\pmod{19}`$ because $`3\cdot13=39\equiv1\pmod{19}`$. The signature scalar is
+Compute the modular inverse `k⁻¹ = 3⁻¹ = 13 (mod 19)` because `3 · 13 = 39 ≡ 1 (mod 19)`. The signature scalar is
 
-```math
-s=k^{-1}(z+rd)\bmod n
-=13(13+10\cdot7)\bmod19=15.
+```text
+s = k⁻¹(z+rd) mod n = 13(13+10 · 7) mod 19 = 15.
 ```
 
-Thus the signature is $`(r,s)=(10,15)`$. To verify, compute
+Thus the signature is `(r,s) = (10,15)`. To verify, compute
 
-```math
-w=s^{-1}=15^{-1}=14\pmod{19},
+```text
+w = s⁻¹ = 15⁻¹ = 14 (mod 19),
 ```
 
-```math
-u_1=zw=13\cdot14\equiv11\pmod{19},
-\qquad
-u_2=rw=10\cdot14\equiv7\pmod{19}.
+```text
+u₁ = zw = 13 · 14 ≡ 11 (mod 19),       u₂ = rw = 10 · 14 ≡ 7 (mod 19).
 ```
 
 Then
 
-```math
-X=u_1G+u_2Q=11G+7Q=(10,6),
+```text
+X = u₁G+u₂Q = 11G+7Q = (10,6),
 ```
 
 so
 
-```math
-X_x\bmod19=10=r.
+```text
+Xₓ mod 19 = 10 = r.
 ```
 
 Verification succeeds. This toy example is not a secure curve and uses a deliberately small nonce and key. In production, nonce reuse or leakage can recover the private key, and a cryptographic library should perform the curve arithmetic.
 
 ## E.5 Pohlig-Hellman mini-example
 
-In $`\mathbb{F}_{13}^{*}`$, let $`g=2`$ and $`h=11`$. The element $`g`$ has order 12 and $`h=g^7`$. Since $`12=4\cdot3`$, solve the exponent modulo 4 and 3.
+In `𝔽₁₃*`, let `g = 2` and `h = 11`. The element `g` has order 12 and `h = g⁷`. Since `12 = 4 · 3`, solve the exponent modulo 4 and 3.
 
-Raising to the third power gives $`g^3=8`$ and $`h^3=5`$. The powers of 8 in its order-4 subgroup show $`8^3=5`$, so $`x=3\pmod4`$.
+Raising to the third power gives `g³ = 8` and `h³ = 5`. The powers of 8 in its order-4 subgroup show `8³ = 5`, so `x = 3 (mod 4)`.
 
-Raising to the fourth power gives $`g^4=3`$ and $`h^4=3`$. Thus $`x=1\pmod3`$.
+Raising to the fourth power gives `g⁴ = 3` and `h⁴ = 3`. Thus `x = 1 (mod 3)`.
 
-The Chinese Remainder Theorem gives $`x=7\pmod{12}`$. Direct exponentiation confirms $`2^7\bmod13=11`$.
+The Chinese Remainder Theorem gives `x = 7 (mod 12)`. Direct exponentiation confirms `2⁷ mod 13 = 11`.
 
 ## E.6 Differential and linear S-box example
 
-For the PRESENT S-box, input difference $`1`$ produces output difference $`3`$ for four of sixteen inputs. The differential transition probability is $`1/4`$.
+For the PRESENT S-box, input difference `1` produces output difference `3` for four of sixteen inputs. The differential transition probability is `1/4`.
 
 For input parity mask 1 and output parity mask 15, equality holds for twelve of sixteen input values. The linear bias is
 
-```math
-\epsilon=\frac{12}{16}-\frac12=\frac14.
+```text
+ϵ = 12/16 − 1/2 = 1/4 .
 ```
 
 These are single-S-box values. A complete cipher trail must account for every active S-box, the permutation layer, key schedule, and dependence among transitions.
@@ -5647,46 +5603,46 @@ The expressions below are quick reference forms. Their assumptions remain the on
 
 | Topic | Formula | Interpretation |
 |---|---|---|
-| Birthday collision | $`P\approx q(q-1)/2^{n+1}`$ | $`q`$ samples from an $`n`$-bit range, low collision probability |
-| Hash collision work | $`2^{n/2}`$ | Generic classical collision search |
-| Hash preimage work | $`2^n`$ | Generic classical preimage search |
-| One-time pad | $`C=M\oplus K`$ | Perfect secrecy if key is uniform, message-length, and never reused |
-| AEAD | $`(C,T)=Enc_K(N,A,P)`$ | Nonce, associated data, plaintext |
-| GCM random-nonce bound | $`P_{coll}\lesssim q^2/2^{97}`$ | 96-bit random nonces, one key |
-| HMAC | $`H((K'\oplus opad)\Vert H((K'\oplus ipad)\Vert m))`$ | Hash-based MAC |
-| HKDF extract | $`PRK=HMAC(salt,IKM)`$ | Entropy extraction under assumptions |
-| HKDF expand | $`T_i=HMAC(PRK,T_{i-1}\Vert info\Vert i)`$ | Context-bound key expansion |
-| Shamir polynomial | $`f(x)=s+\sum_{i=1}^{t-1}a_ix^i`$ | $`(t,n)`$ secret sharing |
-| Pollard rho DLP | $`O(\sqrt q)`$ | Generic discrete log in prime-order group |
-| Pollard kangaroo | $`O(\sqrt W)`$ | DLP in known interval of width $`W`$ |
-| GNFS | $`L_N[1/3,(64/9)^{1/3}]`$ | General integer factoring, heuristic complexity |
-| LLL approximation | $`2^{(n-1)/2}`$ | Standard guaranteed SVP approximation factor |
-| Gaussian heuristic | $`\lambda_1\approx\sqrt{n/(2\pi e)}\det(\Lambda)^{1/n}`$ | Generic lattice length estimate |
-| Grover search | $`\approx(\pi/4)\sqrt N`$ | Sequential quantum oracle queries |
-| Mosca inequality | $`X+Y>Z`$ | Confidentiality lifetime plus migration time exceeds CRQC horizon |
-| Key rotation time | $`T=N/(\rho\eta)`$ | Records, throughput, worker utilization |
-| Certificate safety window | $`D<L-R`$ | Outage duration less than remaining renewal window |
-| Surface-code fit | $`p_L\approx A(p/p_{th})^{(d+1)/2}`$ | Illustrative, architecture-specific error scaling |
-| ECDSA | $`s=k^{-1}(z+rd)\bmod n`$ | Signature equation; nonce must remain secret and unique |
-| Schnorr | $`s=r+cx\pmod q`$ | Common signature equation, convention-dependent signs |
-| BIP32 child private key | $`k_i=I_L+k_{par}\pmod n`$ | Non-hardened child derivation |
+| Birthday collision | `P ≈ q(q−1)/2ⁿ⁺¹` | `q` samples from an `n`-bit range, low collision probability |
+| Hash collision work | `2^(n/2)` | Generic classical collision search |
+| Hash preimage work | `2ⁿ` | Generic classical preimage search |
+| One-time pad | `C = M ⊕ K` | Perfect secrecy if key is uniform, message-length, and never reused |
+| AEAD | `(C,T) = Enc_K(N,A,P)` | Nonce, associated data, plaintext |
+| GCM random-nonce bound | `P_coll ≲ q²/2⁹⁷` | 96-bit random nonces, one key |
+| HMAC | `H((K′ ⊕ opad)‖ H((K′ ⊕ ipad)‖ m))` | Hash-based MAC |
+| HKDF extract | `PRK = HMAC(salt,IKM)` | Entropy extraction under assumptions |
+| HKDF expand | `Tᵢ = HMAC(PRK,Tᵢ₋₁‖ info‖ i)` | Context-bound key expansion |
+| Shamir polynomial | `f(x) = s+Σᵢ₌₁ᵗ⁻¹aᵢxⁱ` | `(t,n)` secret sharing |
+| Pollard rho DLP | `O(√q)` | Generic discrete log in prime-order group |
+| Pollard kangaroo | `O(√W)` | DLP in known interval of width `W` |
+| GNFS | `L_N[1/3,(64/9)^(1/3)]` | General integer factoring, heuristic complexity |
+| LLL approximation | `2^((n−1)/2)` | Standard guaranteed SVP approximation factor |
+| Gaussian heuristic | `λ₁ ≈ √(n/(2π e)) det(Λ)^(1/n)` | Generic lattice length estimate |
+| Grover search | `≈ (π/4)√N` | Sequential quantum oracle queries |
+| Mosca inequality | `X+Y > Z` | Confidentiality lifetime plus migration time exceeds CRQC horizon |
+| Key rotation time | `T = N/(ρη)` | Records, throughput, worker utilization |
+| Certificate safety window | `D < L−R` | Outage duration less than remaining renewal window |
+| Surface-code fit | `p_L ≈ A(p/pₜₕ)^((d+1)/2)` | Illustrative, architecture-specific error scaling |
+| ECDSA | `s = k⁻¹(z+rd) mod n` | Signature equation; nonce must remain secret and unique |
+| Schnorr | `s = r+cx (mod q)` | Common signature equation, convention-dependent signs |
+| BIP32 child private key | `kᵢ = I_L+kₚₐᵣ (mod n)` | Non-hardened child derivation |
 
 ## F.1 Complexity notation
 
-```math
-L_N[\alpha,c]=\exp\left((c+o(1))(\ln N)^\alpha(\ln\ln N)^{1-\alpha}\right).
+```text
+L_N[α,c] = exp((c+o(1))(ln N)^α(ln ln N)^(1−α)).
 ```
 
 ## F.2 Statistical distance
 
-```math
-\Delta(X,Y)=\frac12\sum_x\vert Pr[X=x]-Pr[Y=x]\vert .
+```text
+Δ(X,Y) = 1/2 Σₓ| Pr[X = x]−Pr[Y = x]| .
 ```
 
 ## F.3 Statistical and computational advantages
 
-```math
-Adv_{D}(X,Y)=\left\vert Pr[D(X)=1]-Pr[D(Y)=1]\right\vert .
+```text
+Adv_D(X,Y) = | Pr[D(X) = 1]−Pr[D(Y) = 1]| .
 ```
 
 ## F.4 Data-processing reminder
@@ -5775,7 +5731,7 @@ The most durable lesson is to maintain algorithm inventories and versioned forma
 | **Certificate Transparency** | Public logging and monitoring system for TLS certificates, designed to expose unauthorized issuance. |
 | **CFRG** | Crypto Forum Research Group, an IRTF research group that publishes cryptographic protocol specifications and guidance. |
 | **CMVP** | Cryptographic Module Validation Program, the NIST and Canadian program that validates cryptographic modules against applicable requirements. |
-| **Core-SVP** | A lattice-estimation model that expresses the cost of a broader lattice attack in terms of a dimension-$`\beta`$ SVP core. |
+| **Core-SVP** | A lattice-estimation model that expresses the cost of a broader lattice attack in terms of a dimension-`β` SVP core. |
 | **Cryptoperiod** | Time interval during which a key is authorized for a specified cryptographic purpose. |
 | **CSPRNG** | Cryptographically secure pseudorandom number generator, designed to produce outputs unpredictable without its internal state or seed. |
 | **CVP** | Closest Vector Problem, finding the lattice point nearest to a target. |
@@ -5832,18 +5788,18 @@ The most durable lesson is to maintain algorithm inventories and versioned forma
 
 | Symbol | Meaning |
 |---|---|
-| $`\beta`$ | Lattice BKZ block size or core-SVP dimension |
-| $`\delta_0`$ | Root-Hermite factor |
-| $`\lambda_i(\Lambda)`$ | $`i`$th successive minimum of lattice $`\Lambda`$ |
-| $`\det(\Lambda)`$ | Lattice determinant or covolume |
-| $`p_L`$ | Logical error probability under a stated quantum error model |
-| $`p_{th}`$ | Physical error threshold parameter in a fitted error model |
-| $`KEK`$ | Key-encryption key |
-| $`DEK`$ | Data-encryption key |
-| $`AAD`$ | Associated authenticated data |
-| $`W`$ | Width of an interval in an interval discrete-log problem |
-| $`\rho`$ | Migration throughput in records per second |
-| $`\eta`$ | Migration worker utilization fraction |
+| `β` | Lattice BKZ block size or core-SVP dimension |
+| `δ₀` | Root-Hermite factor |
+| `λᵢ(Λ)` | `i`th successive minimum of lattice `Λ` |
+| `det(Λ)` | Lattice determinant or covolume |
+| `p_L` | Logical error probability under a stated quantum error model |
+| `pₜₕ` | Physical error threshold parameter in a fitted error model |
+| `KEK` | Key-encryption key |
+| `DEK` | Data-encryption key |
+| `AAD` | Associated authenticated data |
+| `W` | Width of an interval in an interval discrete-log problem |
+| `ρ` | Migration throughput in records per second |
+| `η` | Migration worker utilization fraction |
 
 ---
 
