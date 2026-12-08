@@ -1006,6 +1006,19 @@ app.set('trust proxy', 1);
 // L1: Security headers — costs nothing on a proxy, prevents header-sniffing attacks
 app.use(helmet({ contentSecurityPolicy: false }));
 
+// Strix domain verification: home page with verification meta tag.
+app.get('/', (_req, res) => {
+  res.type('html').send(`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="strix-verification" content="strix-verify-0620c374c98db167303c8170bc9a9dd3">
+    <title>PlanIt Router</title>
+  </head>
+  <body>PlanIt Router</body>
+</html>`);
+});
+
 // H4: Rate limiting — protects router endpoints from flood/scan attacks.
 // Exempt paths:
 //   /mesh/*       — HMAC-authenticated internal service calls (router ↔ backends)
