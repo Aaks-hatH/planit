@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { AlertTriangle, Download, X } from 'lucide-react';
+import { AlertTriangle, Download, Eye, X } from 'lucide-react';
 import toast from '../utils/toast';
 
 /**
@@ -185,7 +185,8 @@ export default function DeletionWarningBanner({ eventId }) {
               </p>
             </div>
 
-            {/* Download button */}
+            {/* Download + viewer buttons */}
+            <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={handleDownload}
               disabled={downloading}
@@ -204,9 +205,20 @@ export default function DeletionWarningBanner({ eventId }) {
               )}
             </button>
 
+            <a
+              href="/backup-viewer"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-6 py-3 bg-transparent border border-white/70 text-white font-bold rounded-xl hover:bg-white/15 transition-all flex items-center gap-2"
+            >
+              <Eye className="w-5 h-5" />
+              Open a downloaded backup
+            </a>
+            </div>
+
             {/* Helper text */}
             <p className="text-xs opacity-75 mt-2">
-               Backup includes: Event details, all messages, all files (URLs), all check-ins, all participants, everything!
+               Backup includes: Event details, all messages, all files (URLs), all check-ins, all participants, everything! The backup is a JSON file; use "Open a downloaded backup" to read it in your browser.
             </p>
           </div>
 
