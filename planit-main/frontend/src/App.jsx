@@ -38,6 +38,7 @@ const Pay              = lazy(() => import('./pages/Pay'));
 const WallOfSupporters = lazy(() => import('./pages/WallOfSupporters'));
 const About            = lazy(() => import('./pages/About'));
 const Status           = lazy(() => import('./pages/Status'));
+const BackupViewer     = lazy(() => import('./pages/BackupViewer'));
 const Discover         = lazy(() => import('./pages/Discover'));
 const EventLanding     = lazy(() => import('./pages/EventLanding'));
 const Waitlist         = lazy(() => import('./pages/Waitlist'));
@@ -672,6 +673,7 @@ function App() {
         <Route path="/support/wall"    element={<WallOfSupporters />} />
         <Route path="/about"           element={<About />} />
         <Route path="/status"          element={<Status />} />
+        <Route path="/backup-viewer"   element={<BackupViewer />} />
         <Route path="/discover"        element={<Discover />} />
         <Route path="/discover/:key"   element={<EventLanding />} />
         <Route path="/mcp-docs"        element={<McpDocs  />} />     
