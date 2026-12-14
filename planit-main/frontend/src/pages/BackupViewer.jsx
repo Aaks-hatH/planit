@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   UploadCloud, FileJson, Users, MessageSquare, BarChart3, CalendarClock, CheckSquare,
   Wallet, StickyNote, Paperclip, ShieldAlert, Code2, LayoutDashboard, Search, Download,
@@ -143,31 +143,56 @@ function Bar({ pct, color = 'var(--pi-accent)' }) {
   );
 }
 
+// Big exports can hold hundreds of thousands of rows. Lists render a page at a
+// time (searching and filtering still cover everything) so the tab stays fast.
+function useLimit(deps = [], step = 100) {
+  const [n, setN] = useState(step);
+  useEffect(() => { setN(step); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  return [n, (by) => setN((x) => x + (by || step))];
+}
+function More({ total, shown, onMore }) {
+  if (shown >= total) return null;
+  return (
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', padding: '8px 0' }}>
+      <Button onClick={() => onMore(100)}>Show 100 more</Button>
+      {total - shown > 1000 && <Button onClick={() => onMore(1000)}>Show 1,000 more</Button>}
+      <span style={{ fontSize: 13, ...muted }}>{shown.toLocaleString()} of {total.toLocaleString()} shown</span>
+    </div>
+  );
+}
+
 // ─── upload screen ──────────────────────────────────────────────────────────
 function UploadScreen({ onLoad }) {
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState('');
   const [text, setText] = useState('');
+  const [busy, setBusy] = useState('');
   const inputRef = useRef(null);
 
   const parse = useCallback((raw, name) => {
     setError('');
-    try {
-      const data = JSON.parse(raw);
-      const problem = validate(data);
-      if (problem) { setError(problem); return; }
-      onLoad(data, name);
-    } catch (e) {
-      setError(`Could not read that as JSON: ${e.message}`);
-    }
+    setBusy(`Opening ${raw.length > 5e6 ? `${(raw.length / 1048576).toFixed(0)} MB file` : 'file'}…`);
+    // let the "Opening…" message paint before the (possibly long) parse blocks the thread
+    setTimeout(() => {
+      try {
+        const data = JSON.parse(raw);
+        const problem = validate(data);
+        if (problem) { setError(problem); setBusy(''); return; }
+        onLoad(data, name, raw);
+      } catch (e) {
+        setError(`Could not read that as JSON: ${e.message}`);
+        setBusy('');
+      }
+    }, 60);
   }, [onLoad]);
 
   const readFile = (file) => {
     if (!file) return;
-    if (file.size > 100 * 1024 * 1024) { setError('That file is over 100 MB, which is too large to open here.'); return; }
+    if (file.size > 400 * 1024 * 1024) { setError('That file is over 400 MB, which browsers cannot reliably open. Split the event export or open it on a computer with more memory.'); return; }
+    setBusy('Reading file…');
     const reader = new FileReader();
     reader.onload = () => parse(String(reader.result), file.name);
-    reader.onerror = () => setError('Could not read that file.');
+    reader.onerror = () => { setError('Could not read that file.'); setBusy(''); };
     reader.readAsText(file);
   };
 
@@ -194,6 +219,12 @@ function UploadScreen({ onLoad }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16, fontSize: 13, ...muted }}>
         <Lock size={14} /> Your file is opened inside this browser tab only. It is never uploaded or sent to PlanIt.
       </div>
+
+      {busy && (
+        <div role="status" style={{ marginTop: 16, padding: '12px 16px', borderRadius: 12, background: 'var(--pi-accent-soft)', color: 'var(--pi-accent-ink)', fontSize: 14 }}>
+          {busy} Large backups can take a few seconds.
+        </div>
+      )}
 
       {error && (
         <div role="alert" style={{ marginTop: 16, padding: '12px 16px', borderRadius: 12, background: 'var(--pi-alert-soft)', color: 'var(--pi-alert-ink)', fontSize: 14 }}>
@@ -297,6 +328,7 @@ function Guests({ data }) {
   const [sort, setSort] = useState('name');
   const [open, setOpen] = useState(null);
   const invites = arr(data.invites);
+  const [limit, more] = useLimit([q, filter, sort]);
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -333,9 +365,9 @@ function Guests({ data }) {
         <Select label="Sort" value={sort} onChange={setSort} options={[['name', 'Sort: name'], ['checkin', 'Sort: check-in time'], ['party', 'Sort: party size']]} />
         <Button icon={Download} onClick={exportCsv}>CSV</Button>
       </div>
-      <div style={{ fontSize: 13, ...muted }}>{rows.length} of {invites.length} guests</div>
+      <div style={{ fontSize: 13, ...muted }}>{rows.length.toLocaleString()} of {invites.length.toLocaleString()} guests</div>
       <div style={{ display: 'grid', gap: 8 }}>
-        {rows.map((i) => {
+        {rows.slice(0, limit).map((i) => {
           const id = i._id || i.inviteCode;
           const isOpen = open === id;
           return (
@@ -384,6 +416,7 @@ function Guests({ data }) {
           );
         })}
       </div>
+      <More total={rows.length} shown={Math.min(limit, rows.length)} onMore={more} />
     </div>
   );
 }
@@ -391,14 +424,17 @@ function Guests({ data }) {
 function Messages({ data }) {
   const [q, setQ] = useState('');
   const [hideSystem, setHideSystem] = useState(false);
+  const [order, setOrder] = useState('old');
   const all = arr(data.messages);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
+    const dir = order === 'new' ? -1 : 1;
     return [...all]
-      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+      .sort((a, b) => dir * (new Date(a.createdAt) - new Date(b.createdAt)))
       .filter((m) => !(hideSystem && m.isSystemMessage))
       .filter((m) => !s || String(m.content || '').toLowerCase().includes(s) || String(m.username || '').toLowerCase().includes(s));
-  }, [all, q, hideSystem]);
+  }, [all, q, hideSystem, order]);
+  const [limit, more] = useLimit([q, hideSystem, order], 200);
 
   if (!all.length) return <Empty text="No chat messages in this export." />;
   let lastDay = '';
@@ -406,13 +442,14 @@ function Messages({ data }) {
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <SearchBox value={q} onChange={setQ} placeholder="Search messages or people" />
+        <Select label="Order" value={order} onChange={setOrder} options={[['old', 'Oldest first'], ['new', 'Newest first']]} />
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
           <input type="checkbox" checked={hideSystem} onChange={(e) => setHideSystem(e.target.checked)} /> Hide system messages
         </label>
       </div>
-      <div style={{ fontSize: 13, ...muted }}>{list.length} of {all.length} messages</div>
+      <div style={{ fontSize: 13, ...muted }}>{list.length.toLocaleString()} of {all.length.toLocaleString()} messages</div>
       <Card style={{ padding: 16, display: 'grid', gap: 6 }}>
-        {list.map((m, n) => {
+        {list.slice(0, limit).map((m, n) => {
           const dk = dayKey(m.createdAt);
           const sep = dk !== lastDay; lastDay = dk;
           return (
@@ -435,16 +472,18 @@ function Messages({ data }) {
           );
         })}
       </Card>
+      <More total={list.length} shown={Math.min(limit, list.length)} onMore={more} />
     </div>
   );
 }
 
 function Polls({ data }) {
   const polls = arr(data.polls);
+  const [limit, more] = useLimit([], 25);
   if (!polls.length) return <Empty text="No polls in this export." />;
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      {polls.map((p, n) => {
+      {polls.slice(0, limit).map((p, n) => {
         const options = arr(p.options);
         const total = options.reduce((s, o) => s + arr(o.votes).length, 0);
         const anon = p.anonymous ?? p.settings?.anonymous;
@@ -471,7 +510,7 @@ function Polls({ data }) {
                       <span>{o.text}</span><span style={{ ...mono, fontSize: 13 }}>{v} · {pct.toFixed(0)}%</span>
                     </div>
                     <Bar pct={pct} />
-                    {!anon && v > 0 && <div style={{ fontSize: 12, marginTop: 6, ...muted }}>{arr(o.votes).map((x) => x.username).filter(Boolean).join(', ')}</div>}
+                    {!anon && v > 0 && <div style={{ fontSize: 12, marginTop: 6, ...muted }}>{arr(o.votes).slice(0, 200).map((x) => x.username).filter(Boolean).join(', ')}{v > 200 ? ` and ${(v - 200).toLocaleString()} more` : ''}</div>}
                   </div>
                 );
               })}
@@ -479,6 +518,7 @@ function Polls({ data }) {
           </Card>
         );
       })}
+      <More total={polls.length} shown={Math.min(limit, polls.length)} onMore={more} />
     </div>
   );
 }
@@ -505,6 +545,7 @@ function Agenda({ data }) {
 function Tasks({ data }) {
   const tasks = arr(data.event?.tasks);
   const [show, setShow] = useState('all');
+  const [limit, more] = useLimit([show]);
   if (!tasks.length) return <Empty text="No tasks in this export." />;
   const done = tasks.filter((t) => t.completed).length;
   const list = tasks.filter((t) => show === 'all' || (show === 'done' ? t.completed : !t.completed));
@@ -515,7 +556,7 @@ function Tasks({ data }) {
         <Select label="Show" value={show} onChange={setShow} options={[['all', 'All tasks'], ['open', 'Open'], ['done', 'Completed']]} />
         <span style={{ fontSize: 13, ...muted }}>{done} of {tasks.length} complete</span>
       </div>
-      {list.map((t, n) => (
+      {list.slice(0, limit).map((t, n) => (
         <Card key={t.id || n} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <CheckSquare size={18} style={{ marginTop: 2, color: t.completed ? 'var(--pi-live)' : 'var(--pi-text-faint)' }} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -530,6 +571,7 @@ function Tasks({ data }) {
           <Badge tone={tone[t.priority] || 'neutral'}>{t.priority || 'medium'}</Badge>
         </Card>
       ))}
+      <More total={list.length} shown={Math.min(limit, list.length)} onMore={more} />
     </div>
   );
 }
@@ -537,6 +579,7 @@ function Tasks({ data }) {
 function Expenses({ data }) {
   const ev = data.event || {};
   const expenses = arr(ev.expenses);
+  const [limit, more] = useLimit([]);
   if (!expenses.length && !ev.budget) return <Empty text="No budget or expenses in this export." />;
   const total = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const budget = Number(ev.budget) || 0;
@@ -546,7 +589,7 @@ function Expenses({ data }) {
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
-        <Stat label="Spent" value={money(total)} />
+        <Stat label="Spent" value={money(total)} sub={`${expenses.length.toLocaleString()} expenses`} />
         <Stat label="Budget" value={budget ? money(budget) : '—'} />
         {budget ? <Stat label={over ? 'Over budget' : 'Remaining'} value={money(Math.abs(budget - total))} /> : null}
       </div>
@@ -572,7 +615,7 @@ function Expenses({ data }) {
             </tr>
           </thead>
           <tbody>
-            {expenses.map((e, n) => (
+            {expenses.slice(0, limit).map((e, n) => (
               <tr key={e.id || n} style={{ borderTop: '1px solid var(--pi-border)' }}>
                 <td style={{ padding: '12px 16px' }}>{e.title}{e.notes && <div style={{ fontSize: 12, ...muted }}>{e.notes}</div>}</td>
                 <td style={{ padding: '12px 16px' }}>{e.category || '—'}</td>
@@ -584,6 +627,7 @@ function Expenses({ data }) {
           </tbody>
         </table>
       </Card>
+      <More total={expenses.length} shown={Math.min(limit, expenses.length)} onMore={more} />
     </div>
   );
 }
@@ -592,26 +636,29 @@ function Notes({ data }) {
   const ev = data.event || {};
   const ann = [...arr(ev.announcements)].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const notes = arr(ev.notes);
+  const [aLim, moreA] = useLimit([], 50);
+  const [nLim, moreN] = useLimit([], 50);
   if (!ann.length && !notes.length) return <Empty text="No notes or announcements in this export." />;
   return (
     <div style={{ display: 'grid', gap: 24 }}>
       {ann.length > 0 && (
         <section style={{ display: 'grid', gap: 10 }}>
           <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 600 }}>Announcements</h3>
-          {ann.map((a, n) => (
+          {ann.slice(0, aLim).map((a, n) => (
             <Card key={a.id || n}>
               <div style={{ fontWeight: 600 }}>{a.title} {a.important && <Badge tone="wait">Important</Badge>}</div>
               <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{a.content}</div>
               <div style={{ marginTop: 8, fontSize: 12, ...muted }}>{a.author} · {fmtDateTime(a.createdAt)}</div>
             </Card>
           ))}
+          <More total={ann.length} shown={Math.min(aLim, ann.length)} onMore={moreA} />
         </section>
       )}
       {notes.length > 0 && (
         <section style={{ display: 'grid', gap: 10 }}>
           <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 600 }}>Shared notes</h3>
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))' }}>
-            {notes.map((n, k) => (
+            {notes.slice(0, nLim).map((n, k) => (
               <div key={n.id || k} style={{ background: /^#[0-9a-f]{3,8}$/i.test(n.color || '') ? n.color : '#fef3c7', color: '#1c1917', borderRadius: 16, padding: 16 }}>
                 <div style={{ fontWeight: 600 }}>{n.title}</div>
                 <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.5, fontSize: 14 }}>{n.content}</div>
@@ -619,6 +666,7 @@ function Notes({ data }) {
               </div>
             ))}
           </div>
+          <More total={notes.length} shown={Math.min(nLim, notes.length)} onMore={moreN} />
         </section>
       )}
     </div>
@@ -629,14 +677,17 @@ function People({ data }) {
   const ev = data.event || {};
   const participants = arr(data.participants).length ? arr(data.participants) : arr(ev.participants);
   const rsvps = arr(ev.rsvps);
-  const rsvpBy = Object.fromEntries(rsvps.map((r) => [r.username, r.status]));
+  const rsvpBy = useMemo(() => Object.fromEntries(rsvps.map((r) => [r.username, r.status])), [rsvps]);
+  const [limit, more] = useLimit([]);
+  const rsvpOnly = useMemo(() => {
+    const names = new Set(participants.map((p) => p.username));
+    return rsvps.filter((r) => !names.has(r.username));
+  }, [participants, rsvps]);
   const tone = { yes: 'live', maybe: 'wait', no: 'alert' };
   if (!participants.length && !rsvps.length) return <Empty text="No participants in this export." />;
-  const names = new Set(participants.map((p) => p.username));
-  const rsvpOnly = rsvps.filter((r) => !names.has(r.username));
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      {participants.map((p, n) => (
+      {participants.slice(0, limit).map((p, n) => (
         <Card key={p._id || n} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
           <div aria-hidden style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--pi-accent-soft)', color: 'var(--pi-accent-ink)', display: 'grid', placeItems: 'center', fontWeight: 600 }}>
             {String(p.username || '?').charAt(0).toUpperCase()}
@@ -649,22 +700,24 @@ function People({ data }) {
           <Badge tone={p.role === 'organizer' ? 'blue' : 'neutral'}>{p.role || 'participant'}</Badge>
         </Card>
       ))}
-      {rsvpOnly.map((r, n) => (
+      {rsvpOnly.slice(0, limit).map((r, n) => (
         <Card key={`r${n}`} style={{ display: 'flex', justifyContent: 'space-between', padding: 14 }}>
           <span style={{ fontWeight: 600 }}>{r.username}</span><Badge tone={tone[r.status]}>RSVP {r.status}</Badge>
         </Card>
       ))}
+      <More total={Math.max(participants.length, rsvpOnly.length)} shown={Math.min(limit, Math.max(participants.length, rsvpOnly.length))} onMore={more} />
     </div>
   );
 }
 
 function Files({ data }) {
   const files = arr(data.files);
+  const [limit, more] = useLimit([]);
   if (!files.length) return <Empty text="No files in this export." />;
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <div style={{ fontSize: 13, ...muted }}>The export holds links to the files, not the files themselves. Save anything you need from these links.</div>
-      {files.map((f, n) => {
+      {files.slice(0, limit).map((f, n) => {
         const url = safeUrl(f.cloudinaryUrl) || safeUrl(f.url);
         return (
           <Card key={f._id || n} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
@@ -678,18 +731,20 @@ function Files({ data }) {
           </Card>
         );
       })}
+      <More total={files.length} shown={Math.min(limit, files.length)} onMore={more} />
     </div>
   );
 }
 
 function Security({ data }) {
   const invites = arr(data.invites);
-  const flagged = invites.filter((i) => arr(i.scanAttempts).length || arr(i.securityFlags).length || i.isBlocked || i.markedAsDuplicate);
+  const flagged = useMemo(() => invites.filter((i) => arr(i.scanAttempts).length || arr(i.securityFlags).length || i.isBlocked || i.markedAsDuplicate), [invites]);
+  const [limit, more] = useLimit([], 50);
   if (!flagged.length) return <Empty text="No scan attempts, flags, or blocked guests were recorded." />;
   const sev = { low: 'neutral', medium: 'wait', high: 'alert', critical: 'alert' };
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      {flagged.map((i, n) => (
+      {flagged.slice(0, limit).map((i, n) => (
         <Card key={i._id || n}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontWeight: 600 }}>{i.guestName || 'Unnamed guest'}</span>
@@ -711,20 +766,27 @@ function Security({ data }) {
           ))}
         </Card>
       ))}
+      <More total={flagged.length} shown={Math.min(limit, flagged.length)} onMore={more} />
     </div>
   );
 }
 
-function Raw({ data }) {
+function Raw({ data, raw }) {
   const [copied, setCopied] = useState(false);
-  const text = useMemo(() => JSON.stringify(data, null, 2), [data]);
-  const shown = text.length > 400000 ? `${text.slice(0, 400000)}\n\n… (truncated for display, the file itself is complete)` : text;
+  // For big files pretty-printing the whole object would freeze the tab, so show the start only.
+  const text = raw || '';
+  const small = text.length <= 400000;
+  const shown = useMemo(() => {
+    if (small) { try { return JSON.stringify(data, null, 2); } catch { return text; } }
+    return `${text.slice(0, 20000)}\n\n… (preview only: showing the first 20,000 of ${text.length.toLocaleString()} characters. The file itself is complete.)`;
+  }, [data, text, small]);
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', gap: 10 }}>
         <Button onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } }}>
           {copied ? 'Copied' : 'Copy JSON'}
         </Button>
+        <Button icon={Download} onClick={() => downloadText('event-backup-copy.json', text, 'application/json')}>Save copy</Button>
       </div>
       <pre style={{ ...mono, fontSize: 12, lineHeight: 1.5, padding: 16, borderRadius: 16, background: 'var(--pi-surface-sunk)', border: '1px solid var(--pi-border)', overflow: 'auto', maxHeight: 600 }}>{shown}</pre>
     </div>
@@ -735,10 +797,11 @@ function Raw({ data }) {
 export default function BackupViewer() {
   const [data, setData] = useState(null);
   const [fileName, setFileName] = useState('');
+  const [raw, setRaw] = useState('');
   const [tab, setTab] = useState('overview');
 
-  const onLoad = useCallback((d, name) => { setData(d); setFileName(name); setTab('overview'); }, []);
-  const close = () => { setData(null); setFileName(''); };
+  const onLoad = useCallback((d, name, text) => { setData(d); setRaw(text || ''); setFileName(name); setTab('overview'); }, []);
+  const close = () => { setData(null); setRaw(''); setFileName(''); };
 
   const tabs = useMemo(() => {
     if (!data) return [];
@@ -794,7 +857,7 @@ export default function BackupViewer() {
                       background: active ? 'var(--pi-action)' : 'transparent', color: active ? 'var(--pi-action-ink)' : 'var(--pi-text-muted)',
                     }}
                   >
-                    <Icon size={15} />{label}{count ? <span style={{ ...mono, fontSize: 12, opacity: 0.7 }}>{count}</span> : null}
+                    <Icon size={15} />{label}{count ? <span style={{ ...mono, fontSize: 12, opacity: 0.7 }}>{count.toLocaleString()}</span> : null}
                   </button>
                 );
               })}
@@ -811,7 +874,7 @@ export default function BackupViewer() {
               {tab === 'notes' && <Notes data={data} />}
               {tab === 'files' && <Files data={data} />}
               {tab === 'security' && <Security data={data} />}
-              {tab === 'raw' && <Raw data={data} />}
+              {tab === 'raw' && <Raw data={data} raw={raw} />}
             </div>
           </>
         )}
