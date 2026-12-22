@@ -22,7 +22,14 @@ jobs:
         with:
           name: PlanIt-dmg
           path: planit-main/desktop/dist/*.dmg
-      - name: Publish the DMG as the latest release
+      - name: Publish the DMG under the version in desktop/package.json
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "mac-v${{ github.run_number }}" dist/PlanIt.dmg --title "PlanIt for Mac (build ${{ github.run_number }})" --notes "Download PlanIt.dmg" --latest
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if gh release view "$v" >/dev/null 2>&1; then
+            gh release upload "$v" dist/PlanIt.dmg --clobber
+            gh release edit "$v" --latest
+          else
+            gh release create "$v" dist/PlanIt.dmg --title "$v" --notes "PlanIt for Mac $v" --latest
+          fi
