@@ -80,7 +80,14 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Mac app only: tell the welcome screen and badge printer about a live door check-in.
+    const { url = '', method, data } = response.config;
+    if (window.planitMac && method === 'post' && /\/events\/[^/]+\/checkin\/[^/]+$/.test(url) && !String(data).includes('"offlineSync":true')) {
+      window.planitMac.checkedIn(response.data?.invite);
+    }
+    return response;
+  },
   (error) => {
     // Remember the failure so toast.error() can explain it (what / why / how to fix).
     try { recordApiError(error); } catch { /* error reporting must never break a request */ }
