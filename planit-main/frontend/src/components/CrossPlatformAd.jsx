@@ -214,6 +214,7 @@ function PrivyNotesMockup() {
 
 /* ── Main Ad Component ────────────────────────────────────────────────────── */
 export default function CrossPlatformAd({ trigger = 'casual', onClose }) {
+  if (window.planitMac) return null; // already in the app
   const [visible,  setVisible]  = useState(false);
   const [closing,  setClosing]  = useState(false);
   const [ctaHover, setCtaHover] = useState(false);
