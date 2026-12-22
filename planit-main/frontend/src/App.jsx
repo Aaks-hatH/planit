@@ -1,4 +1,3 @@
-
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { WhiteLabelProvider, useWhiteLabel } from './context/WhiteLabelContext';
@@ -8,6 +7,8 @@ import ReferralWelcome from './components/ReferralWelcome';
 import BetaLabsTeaser from './components/BetaLabsTeaser';
 import { isEmbedPath } from './utils/embed';
 import BrandedLoader from './components/BrandedLoader';
+import MacGuide from './components/MacGuide';
+import MacHome from './pages/MacHome';
 import { parseEventPath, brandedTitle, getPreload, getCachedBrand, fetchBrand } from './utils/eventBrand';
 
 // ─── Lazy-loaded pages — each page is a separate JS chunk loaded on demand ────
@@ -312,7 +313,9 @@ function MaintenanceGate({ children }) {
 
 function HomeRoute() {
   const { isWL } = useWhiteLabel();
-  const launchWizard = new URLSearchParams(window.location.search).get('new') === '1';
+  const { search } = useLocation(); // re-render when New event adds ?new=1
+  const launchWizard = new URLSearchParams(search).get('new') === '1';
+  if (window.planitMac && !launchWizard) return <MacHome />;
   return isWL && !launchWizard ? <WLHome /> : <Home />;
 }
 
@@ -699,6 +702,7 @@ function App() {
                 <Route path="/careers/:slug?" element={<Careers />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              <MacGuide />
             </Suspense>
           </Router>
         </MaintenanceGate>
