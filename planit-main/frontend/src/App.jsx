@@ -8,6 +8,7 @@ import BetaLabsTeaser from './components/BetaLabsTeaser';
 import { isEmbedPath } from './utils/embed';
 import BrandedLoader from './components/BrandedLoader';
 import MacGuide from './components/MacGuide';
+import MacPanel from './components/MacPanel';
 import MacHome from './pages/MacHome';
 import { parseEventPath, brandedTitle, getPreload, getCachedBrand, fetchBrand } from './utils/eventBrand';
 
@@ -624,6 +625,7 @@ function App() {
             <GlobalOverlays />
 
             <Suspense fallback={<PageLoader />}>
+              <MacPanel />
               <Routes>
                 <Route path="/" element={<HomeRoute />} />
 
