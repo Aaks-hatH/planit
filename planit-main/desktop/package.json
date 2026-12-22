@@ -17,7 +17,8 @@
     "productName": "PlanIt",
     "files": [
       "main.js",
-      "preload.js"
+      "preload.js",
+      "updater.js"
     ],
     "mac": {
       "category": "public.app-category.productivity",
