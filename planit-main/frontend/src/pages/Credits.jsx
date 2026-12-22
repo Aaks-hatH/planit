@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { MAC_DMG_URL, MAC_REPO } from '../utils/macApp';
 import PublicNav from '../components/ui/PublicNav';
 import PublicFooter from '../components/ui/PublicFooter';
 import { useNavigate } from 'react-router-dom';
@@ -29,11 +30,28 @@ const cb = domain => `https://logo.clearbit.com/${domain}`;
 const gh = user   => `https://avatars.githubusercontent.com/${user}?s=64`;
 
 const COMPONENTS = [
-  { id:'comp-a', letter:'A', legalName:'PlanIt Frontend Application',  codeName:'event-planner-frontend', packageVersion:null,     licenseTitle:'PlanIt Frontend Interface License Agreement',      licenseVersion:'Version 3.1.2',  licenseDate:'March 2026',   alias:'"Frontend Application" or "Software"', anchor:'#part-three', dot:'#a78bfa', rgb:'167,139,250' },
+  { id:'comp-a', letter:'A', legalName:'PlanIt Frontend Application',  codeName:'event-planner-frontend', packageVersion:null,     licenseTitle:'PlanIt Frontend Interface License Agreement',      licenseVersion:'Version 3.2.0',  licenseDate:'December 2026',   alias:'"Frontend Application" or "Software"', anchor:'#part-three', dot:'#a78bfa', rgb:'167,139,250' },
   { id:'comp-b', letter:'B', legalName:'PlanIt Backend Application',   codeName:'PlanIT',                 packageVersion:'5.20.26', licenseTitle:'PlanIt Backend Services License Agreement',        licenseVersion:'Version 5.20.26',licenseDate:'January 2026', alias:'"Backend Application" or "Software"',  anchor:'#part-four',  dot:'#86efac', rgb:'134,239,172' },
   { id:'comp-c', letter:'C', legalName:'PlanIt Router Service',        codeName:'planit-router',          packageVersion:null,     licenseTitle:'PlanIt Router Infrastructure License Agreement',   licenseVersion:'Version 3.0.2',  licenseDate:'January 2026', alias:'"Router Service" or "Software"',       anchor:'#part-five',  dot:'#67e8f9', rgb:'103,232,249' },
   { id:'comp-d', letter:'D', legalName:'PlanIt Watchdog Service',      codeName:'planit-watchdog',        packageVersion:null,     licenseTitle:'PlanIt Watchdog Monitoring License Agreement',     licenseVersion:'Version 1.1.0',  licenseDate:'January 2026', alias:'"Watchdog Service" or "Software"',     anchor:'#part-six',   dot:'#fbbf24', rgb:'251,191,36'  },
 ];
+
+function MacAppLine() {
+  const [version, setVersion] = useState('');
+  useEffect(() => {
+    if (!MAC_REPO) return;
+    fetch(`https://api.github.com/repos/${MAC_REPO}/releases/latest`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(release => setVersion(release?.tag_name || ''))
+      .catch(() => { /* the line still shows without a version */ });
+  }, []);
+  return (
+    <p style={{ margin:'12px 0 40px', fontSize:13, color:'rgba(255,255,255,0.6)' }}>
+      PlanIt for Mac{version && ` ${version}`}, the desktop app built with Electron, is covered by the Frontend Application license (component A).
+      {MAC_DMG_URL && <> <a href={MAC_DMG_URL} style={{ color:'#a78bfa' }}>Download</a></>}
+    </p>
+  );
+}
 
 const SECTIONS = [
   {
@@ -79,6 +97,8 @@ const SECTIONS = [
       {name:'Socket.IO',logo:si('socketdotio'),url:'https://socket.io',note:'Real-time server'},
       {name:'bcryptjs',logo:gh('dcodeIO'),url:'https://github.com/dcodeIO/bcrypt.js',note:'Password hashing'},
       {name:'jsonwebtoken',logo:si('jsonwebtokens'),url:'https://github.com/auth0/node-jsonwebtoken',note:'JWT authentication'},
+      {name:'Electron',logo:gh('electron'),url:'https://www.electronjs.org',note:'PlanIt for Mac app'},
+      {name:'electron-builder',logo:gh('electron-userland'),url:'https://www.electron.build',note:'Mac DMG packaging'},
       {name:'Helmet',logo:gh('helmetjs'),url:'https://helmetjs.github.io',note:'Security headers'},
       {name:'express-rate-limit',logo:gh('express-rate-limit'),url:'https://github.com/express-rate-limit/express-rate-limit',note:'Rate limiting'},
       {name:'express-mongo-sanitize',logo:gh('fiznool'),url:'https://github.com/fiznool/express-mongo-sanitize',note:'NoSQL injection prevention'},
@@ -464,6 +484,7 @@ export default function Credits() {
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(300px, 1fr))', gap:14, marginBottom:72 }}>
           {COMPONENTS.map((comp,i) => <ComponentCard key={comp.id} comp={comp} index={i}/>)}
         </div>
+        <MacAppLine/>
 
         <Reveal delay={40}>
           <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginBottom:64 }}>
