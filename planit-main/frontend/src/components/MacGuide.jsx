@@ -39,17 +39,17 @@ export default function MacGuide() {
   if (!window.planitMac?.guide || !current || !(onCheckin || eventId)) return null;
 
   const run = () => { window.planitMac.tour(current.action); setStep(step + 1); };
-  const primary = 'mt-3 w-full rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-neutral-950 hover:bg-emerald-400';
+  const primary = 'mt-3 w-full rounded-lg bg-blue-500 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-600';
 
   return (
     <aside aria-label="Front desk setup" className="fixed bottom-4 left-4 z-40 w-72 rounded-2xl bg-neutral-900 p-4 text-neutral-100 shadow-xl">
       {onCheckin && current.target && (
-        <style>{`[data-guide="${current.target}"]{outline:3px solid #10b981;outline-offset:3px}`}</style>
+        <style>{`[data-guide="${current.target}"]{outline:3px solid #2f5bff;outline-offset:3px}`}</style>
       )}
       <div className="flex gap-1" role="img" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
-        {STEPS.map((s, i) => <span key={s.title} className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-emerald-500' : 'bg-neutral-700'}`} />)}
+        {STEPS.map((s, i) => <span key={s.title} className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-blue-500' : 'bg-neutral-700'}`} />)}
       </div>
-      <h2 className="mt-3 text-base font-bold">{onCheckin ? current.title : 'Set up your front desk'}</h2>
+      <h2 className="mt-3 font-display text-base font-bold">{onCheckin ? current.title : 'Set up your front desk'}</h2>
       <p className="mt-1 text-sm text-neutral-400">{onCheckin ? current.body : 'Practise on this event’s check-in page. It takes five short steps.'}</p>
       {!onCheckin && <button type="button" className={primary} onClick={() => navigate(`/event/${eventId}/checkin`)}>Open check-in</button>}
       {onCheckin && current.action && <button type="button" className={primary} onClick={run}>{current.button}</button>}
