@@ -1,0 +1,57 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CalendarDays, DoorOpen, Plus, X } from 'lucide-react';
+import { listSavedEvents, forgetSavedEvent } from '../utils/offlineEvent';
+
+// The Mac app's own front screen: your events and the door, no marketing page.
+const path = (e) => (e.subdomain ? `/e/${e.subdomain}` : `/event/${e.id}`);
+
+export default function MacHome() {
+  const navigate = useNavigate();
+  const [events, setEvents] = useState(listSavedEvents);
+  const [link, setLink] = useState('');
+  const [error, setError] = useState('');
+
+  const open = (ev) => {
+    ev.preventDefault();
+    const found = link.match(/\/(e|event)\/([\w-]+)(\/checkin)?/);
+    if (found) navigate(`/${found[1]}/${found[2]}${found[3] || ''}`);
+    else if (/^[a-f0-9]{24}$/i.test(link.trim())) navigate(`/event/${link.trim()}`);
+    else setError('Paste the full event link, such as planitapp.onrender.com/event/…');
+  };
+  const side = 'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm';
+
+  return (
+    <div className="flex h-screen select-none bg-neutral-50 font-sans text-neutral-900">
+      <nav className="flex w-52 flex-shrink-0 flex-col gap-1 border-r border-neutral-800 bg-neutral-950 p-3 text-neutral-100">
+        <p className="px-3 pb-3 pt-1 font-display text-lg font-bold">PlanIt</p>
+        <span aria-current="page" className={`${side} bg-blue-500 font-semibold text-white`}><CalendarDays size={16} /> Events</span>
+        <button type="button" className={`${side} hover:bg-neutral-800`} onClick={() => navigate('/?new=1')}><Plus size={16} /> New event</button>
+      </nav>
+
+      <main className="flex-1 overflow-y-auto p-8">
+        <h1 className="font-display text-2xl font-bold">Events on this Mac</h1>
+        <form onSubmit={open} className="mt-4 flex max-w-2xl gap-2">
+          <input value={link} onChange={(e) => { setLink(e.target.value); setError(''); }} aria-label="Event link" placeholder="Paste an event link to open it"
+            className="min-w-0 flex-1 select-text rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" />
+          <button type="submit" className="rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white">Open</button>
+        </form>
+        {error && <p role="alert" className="mt-2 text-sm text-amber-700">{error}</p>}
+
+        {events.length === 0 ? (
+          <p className="mt-10 text-sm text-neutral-500">No events yet. Paste a link above, or choose New event.</p>
+        ) : (
+          <ul className="mt-6 max-w-2xl divide-y divide-neutral-200 border-y border-neutral-200">
+            {events.map((e) => (
+              <li key={e.id} className="flex items-center gap-2 py-3">
+                <button type="button" onClick={() => navigate(path(e))} className="min-w-0 flex-1 truncate text-left font-medium hover:text-blue-600">{e.title || e.subdomain || 'Event'}</button>
+                <button type="button" onClick={() => navigate(`${path(e)}/checkin`)} className="flex items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:border-blue-500"><DoorOpen size={14} /> Check-in</button>
+                <button type="button" aria-label={`Remove ${e.title || 'event'} from this list`} onClick={() => { forgetSavedEvent(e.id); setEvents(listSavedEvents()); }} className="p-2 text-neutral-500 hover:text-neutral-900"><X size={14} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </div>
+  );
+}
