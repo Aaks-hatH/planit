@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, DoorOpen, Plus, X } from 'lucide-react';
-import { listSavedEvents, forgetSavedEvent } from '../utils/offlineEvent';
+import { CalendarDays, DoorOpen, Plus, UtensilsCrossed, X } from 'lucide-react';
+import { listSavedEvents, forgetSavedEvent, saveEventMeta } from '../utils/offlineEvent';
 
 // The Mac app's own front screen: your events and the door, no marketing page.
+const VENUE = [['floor', 'Floor'], ['server', 'Server'], ['kitchen', 'Kitchen screen'], ['wait', 'Wait board']];
+const chip = 'rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:border-blue-500';
 const path = (e) => (e.subdomain ? `/e/${e.subdomain}` : `/event/${e.id}`);
 
 export default function MacHome() {
   const navigate = useNavigate();
-  const [events, setEvents] = useState(listSavedEvents);
+  const [events, setEvents] = useState(() => listSavedEvents(50));
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
 
   const open = (ev) => {
     ev.preventDefault();
-    const found = link.match(/\/(e|event)\/([\w-]+)(\/checkin)?/);
+    const found = link.match(/\/(e|event)\/([\w-]+)(\/(?:checkin|floor|server|kitchen|wait))?/);
+    // A venue link ending in /floor is remembered, so its floor buttons show next time.
+    if (found?.[3] === '/floor') saveEventMeta(found[2], { id: found[2], eventType: 'table-service', title: found[2], subdomain: found[1] === 'e' ? found[2] : '' });
     if (found) navigate(`/${found[1]}/${found[2]}${found[3] || ''}`);
     else if (/^[a-f0-9]{24}$/i.test(link.trim())) navigate(`/event/${link.trim()}`);
     else setError('Paste the full event link, such as planitapp.onrender.com/event/…');
@@ -27,6 +31,7 @@ export default function MacHome() {
         <p className="px-3 pb-3 pt-1 font-display text-lg font-bold">PlanIt</p>
         <span aria-current="page" className={`${side} bg-blue-500 font-semibold text-white`}><CalendarDays size={16} /> Events</span>
         <button type="button" className={`${side} hover:bg-neutral-800`} onClick={() => navigate('/?new=1')}><Plus size={16} /> New event</button>
+        <button type="button" className={`${side} hover:bg-neutral-800`} onClick={() => navigate('/?new=1&mode=table-service')}><UtensilsCrossed size={16} /> New table service venue</button>
       </nav>
 
       <main className="flex-1 overflow-y-auto p-8">
@@ -43,10 +48,15 @@ export default function MacHome() {
         ) : (
           <ul className="mt-6 max-w-2xl divide-y divide-neutral-200 border-y border-neutral-200">
             {events.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 py-3">
-                <button type="button" onClick={() => navigate(path(e))} className="min-w-0 flex-1 truncate text-left font-medium hover:text-blue-600">{e.title || e.subdomain || 'Event'}</button>
-                <button type="button" onClick={() => navigate(`${path(e)}/checkin`)} className="flex items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:border-blue-500"><DoorOpen size={14} /> Check-in</button>
-                <button type="button" aria-label={`Remove ${e.title || 'event'} from this list`} onClick={() => { forgetSavedEvent(e.id); setEvents(listSavedEvents()); }} className="p-2 text-neutral-500 hover:text-neutral-900"><X size={14} /></button>
+              <li key={e.id} className="flex flex-wrap items-center gap-2 py-3">
+                <button type="button" onClick={() => navigate(e.eventType === 'table-service' ? `${path(e)}/floor` : path(e))} className="min-w-[10rem] flex-1 truncate text-left font-medium hover:text-blue-600">{e.title || e.subdomain || 'Event'}</button>
+                {e.eventType === 'table-service' ? VENUE.map(([page, label]) => (
+                  <button key={page} type="button" className={chip}
+                    onClick={() => (page === 'kitchen' || page === 'wait' ? window.open(`${path(e)}/${page}`, '_blank') : navigate(`${path(e)}/${page}`))}>{label}</button>
+                )) : (
+                  <button type="button" onClick={() => navigate(`${path(e)}/checkin`)} className="flex items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:border-blue-500"><DoorOpen size={14} /> Check-in</button>
+                )}
+                <button type="button" aria-label={`Remove ${e.title || 'event'} from this list`} onClick={() => { forgetSavedEvent(e.id); setEvents(listSavedEvents(50)); }} className="p-2 text-neutral-500 hover:text-neutral-900"><X size={14} /></button>
               </li>
             ))}
           </ul>
