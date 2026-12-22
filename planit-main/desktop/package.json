@@ -1,0 +1,41 @@
+{
+  "name": "planit-desktop",
+  "version": "1.2.0",
+  "description": "PlanIt for macOS",
+  "author": "PlanIt",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.planit.desktop",
+    "productName": "PlanIt",
+    "files": [
+      "main.js",
+      "preload.js"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "PlanIt uses the camera to scan guest QR codes.",
+        "NSMicrophoneUsageDescription": "PlanIt uses the microphone for the staff walkie-talkie."
+      },
+      "artifactName": "PlanIt.${ext}"
+    }
+  }
+}
