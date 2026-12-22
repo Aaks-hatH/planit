@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { buildSlugMaps } from '../utils/helpSlug';
+import { MAC_DMG_URL, MAC_STEPS, MAC_TROUBLE } from '../utils/macApp';
 import { bugReportAPI } from '../services/api';
 import PublicNav from '../components/ui/PublicNav';
 import PublicFooter from '../components/ui/PublicFooter';
@@ -1240,6 +1241,19 @@ const ARTICLES_EXTRA = [
     ],
   },
   {
+    id: 'err-mac-app',
+    category: 'Errors & Troubleshooting',
+    title: 'Install PlanIt on a Mac',
+    icon: Download,
+    tags: ['mac', 'macos', 'dmg', 'download', 'install', 'app', 'open anyway', 'privacy', 'security', 'gatekeeper', 'damaged', 'unverified', 'could not verify'],
+    content: [
+      { type: 'intro', text: 'On a Mac, PlanIt is a downloadable app. macOS blocks it the first time you open it, so follow these steps once.' },
+      ...(MAC_DMG_URL ? [{ type: 'links', items: [{ href: MAC_DMG_URL, label: 'Download PlanIt for Mac' }] }] : []),
+      { type: 'steps', items: MAC_STEPS },
+      { type: 'steps', items: MAC_TROUBLE },
+    ],
+  },
+  {
     id: 'err-mobile',
     category: 'Errors & Troubleshooting',
     title: 'Issues on mobile devices',
@@ -1252,7 +1266,7 @@ const ARTICLES_EXTRA = [
         { title: 'Camera not opening for QR scanner', body: 'iOS: Settings → Safari → Camera → Allow. Android: Chrome Site Settings → allow camera for planitapp.onrender.com.' },
         { title: 'Keyboard hides the message input', body: 'Scroll down slightly after the keyboard appears. The input stays accessible — it may just be hidden behind the keyboard on first open.' },
         { title: 'Tab bar cut off on small screens', body: 'The workspace tab bar scrolls horizontally. Swipe left on the tab bar to reveal tabs that are off-screen.' },
-        { title: 'Add to Home Screen', body: 'In Safari or Chrome, use "Add to Home Screen" to install PlanIt as a PWA. This gives it an app icon and removes the browser address bar for a cleaner experience.' },
+        { title: 'Add to Home Screen', body: 'On a phone or tablet, use "Add to Home Screen" in Safari or Chrome to install PlanIt as a PWA. On a Mac, download the app instead: see "Install PlanIt on a Mac". This gives it an app icon and removes the browser address bar for a cleaner experience.' },
       ]},
     ],
   },
