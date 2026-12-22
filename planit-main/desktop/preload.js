@@ -5,6 +5,11 @@ contextBridge.exposeInMainWorld('planitMac', {
   checkedIn: (g) => ipcRenderer.send('checked-in', { name: g?.guestName, table: g?.tableLabel, size: g?.actualAttendees || g?.groupSize }),
   tour: (action) => ipcRenderer.send('tour', action),
   pin: (value) => ipcRenderer.send('pin', value),
+  // Newer apps only: the website checks for this before offering setup inside the page.
+  setup: {
+    get: () => ipcRenderer.invoke('setup:get'),
+    run: (action, arg) => ipcRenderer.invoke('setup:run', action, arg),
+  },
 });
 
 // No autocorrect or red underlines in any field.
