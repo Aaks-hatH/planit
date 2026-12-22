@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { MAC_DMG_URL, MAC_STEPS, MAC_TROUBLE } from '../utils/macApp';
 
 /**
  * InstallGuide
@@ -14,7 +15,8 @@ import { useInstallPrompt } from '../hooks/useInstallPrompt';
  * install banner was dismissed, so it is always available from the "Install the app" button.
  *
  * Browsers install web apps differently, which is why each one has its own steps:
- *   iPhone Safari, iPad Safari, Chrome on iPhone, Android, Mac Safari, and computer Chrome / Edge.
+ *   iPhone Safari, iPad Safari, Chrome on iPhone, Android and Windows / Linux Chrome or Edge.
+ * Macs download the DMG app instead.
  */
 
 // A small picture of the button to look for, so people can match it against their screen.
@@ -63,19 +65,14 @@ const GUIDES = {
     ],
   },
   mac: {
-    tab: 'Mac Safari', heading: 'Safari on Mac', icon: Laptop,
-    requirement: 'Needs macOS Sonoma (14) or newer with Safari 17 or newer. On an older Mac, open PlanIt in Chrome or Edge instead.',
-    steps: (app) => [
-      { title: 'Click the Share button', body: 'It is in Safari\u2019s toolbar: a square with an arrow pointing up. You can also open the File menu.', chip: { icon: Share, label: 'Share' } },
-      { title: 'Choose Add to Dock\u2026', body: 'It is in the Share menu and in the File menu.', chip: { icon: PlusSquare, label: 'Add to Dock\u2026' } },
-      { title: 'Click Add', body: `${app} opens in its own window. Launch it from the Dock or Launchpad.`, chip: { label: 'Add' } },
-    ],
+    tab: 'Mac', heading: 'PlanIt app for Mac', icon: Laptop,
+    steps: () => MAC_STEPS,
   },
   desktop: {
-    tab: 'Computer', heading: 'Chrome or Edge on a computer', icon: Monitor,
+    tab: 'Windows / Linux', heading: 'Chrome or Edge on Windows or Linux', icon: Monitor,
     steps: (app) => [
       { title: 'Find the install icon', body: 'At the right end of the address bar, look for a small screen with a down arrow. No icon? Open the browser menu and choose Install, or Apps \u2192 Install this site as an app in Edge.', chip: { icon: Download, label: 'Install' } },
-      { title: 'Click Install', body: `${app} opens in its own window and gets its own icon in your Dock, taskbar or Start menu.`, chip: { label: 'Install' } },
+      { title: 'Click Install', body: `${app} opens in its own window and gets its own icon in your taskbar or Start menu.`, chip: { label: 'Install' } },
     ],
   },
 };
@@ -162,7 +159,7 @@ export default function InstallGuide({ open, onClose, appName = 'PlanIt' }) {
 
       {!selected && (
         <p className="mt-3 text-sm leading-snug text-neutral-500">
-          We could not tell which browser this is. Pick your device and follow the steps. If you are on an iPhone, iPad or Mac, Safari is the most reliable choice.
+          We could not tell which browser this is. Pick your device and follow the steps. If you are on an iPhone or iPad, Safari is the most reliable choice.
         </p>
       )}
 
@@ -192,6 +189,18 @@ export default function InstallGuide({ open, onClose, appName = 'PlanIt' }) {
             </div>
           )}
 
+          {selected === 'mac' && (
+            <div className="mb-4">
+              {MAC_DMG_URL ? (
+                <a href={MAC_DMG_URL} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-base font-bold text-white hover:bg-blue-700">
+                  <Download className="h-5 w-5" aria-hidden="true" /> Download for Mac
+                </a>
+              ) : (
+                <p className="rounded-xl bg-neutral-100 px-3 py-2.5 text-sm text-neutral-700">The Mac download is not available yet. Please check back soon.</p>
+              )}
+            </div>
+          )}
+
           {guide.requirement && (
             <p className="mb-3 flex items-start gap-2 rounded-xl bg-neutral-100 px-3 py-2.5 text-sm leading-snug text-neutral-700">
               <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-neutral-500" aria-hidden="true" />{guide.requirement}
@@ -210,6 +219,14 @@ export default function InstallGuide({ open, onClose, appName = 'PlanIt' }) {
               </li>
             ))}
           </ol>
+
+          {selected === 'mac' && (
+            <div className="mt-3 space-y-3 rounded-2xl bg-neutral-100 p-3.5 text-sm leading-snug text-neutral-700">
+              {MAC_TROUBLE.map((t) => (
+                <p key={t.title} className="break-words"><strong className="block font-semibold text-neutral-900">{t.title}</strong>{t.body}</p>
+              ))}
+            </div>
+          )}
 
           {guide.fallback && (
             <div className="mt-3 rounded-2xl bg-neutral-100 p-3.5 text-sm leading-snug text-neutral-700">
