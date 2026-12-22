@@ -80,6 +80,35 @@ ipcMain.on('checked-in', (e, g) => {
 });
 
 // ── Actions from the in-page setup guide ──
+// ── Kitchen tickets ──
+const seen = new Map(); // event id -> order ids already on screen or printed
+ipcMain.on('kitchen', (e, id, tickets) => {
+  if (!ours(e.sender.getURL()) || !Array.isArray(tickets)) return;
+  const first = !seen.has(id), done = seen.get(id) || new Set();
+  seen.set(id, done);
+  for (const t of tickets) for (const o of t.orders || []) {
+    if (done.has(o.id)) continue;
+    done.add(o.id); // orders already waiting when the screen opens are not reprinted
+    if (!first && settings.tickets && o.status === 'pending') printTicket(t, o);
+  }
+});
+function printTicket(t, o) {
+  const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const diet = [...new Set([...(t.guestDietary || []), ...(o.dietary || [])])].join(', ');
+  const lines = [diet && `DIETARY: ${diet}`, t.guestDietaryNotes, o.specialRequest].filter(Boolean);
+  const html = `<style>@page{margin:0}body{margin:0;padding:8px;font:14px -apple-system,sans-serif;overflow-wrap:anywhere}h1,h2{margin:4px 0}</style>
+<h1>Table ${esc(t.tableLabel)}</h1><h2>${esc(o.qty || 1)} × ${esc(o.itemName)}</h2>${lines.map(l => `<p><b>${esc(l)}</b></p>`).join('')}<p>${new Date().toLocaleTimeString()}</p>`;
+  const height = 100000 + Math.ceil(lines.join(' ').length / 30) * 6000;
+  queue = queue.then(() => new Promise(resolve => {
+    const win = new BrowserWindow({ show: false });
+    const finish = () => { if (!win.isDestroyed()) win.destroy(); resolve(); };
+    win.loadURL(page(html)).then(() => win.webContents.print({ silent: true, deviceName: settings.ticketPrinter || '', pageSize: { width: 80000, height }, margins: { marginType: 'none' } }, (ok, reason) => {
+      if (!ok) dialog.showErrorBox('Kitchen ticket did not print', `Table ${t.tableLabel}, ${o.itemName}: ${reason}`);
+      finish();
+    })).catch(finish);
+  }));
+}
+
 ipcMain.on('tour', (e, action) => {
   if (e.sender !== main.webContents || !ours(e.sender.getURL()) || doorPin) return;
   if (action === 'welcome') toggleWelcome();
@@ -102,6 +131,10 @@ function buildMenu() {
       { label: 'Print Badge at Check-in', type: 'checkbox', checked: settings.print, click: i => save({ print: i.checked }) },
       { label: 'Printer', submenu: [{ name: '', displayName: 'System default' }, ...printers].map(p => ({ label: p.displayName, type: 'radio', checked: settings.printer === p.name, click: () => save({ printer: p.name }) })) },
       { label: 'Badge Size', submenu: Object.keys(SIZES).map(s => ({ label: s, type: 'radio', checked: settings.size === s, click: () => save({ size: s }) })) },
+      { type: 'separator' },
+      { label: 'Print Kitchen Tickets', type: 'checkbox', checked: !!settings.tickets, click: i => save({ tickets: i.checked }) },
+      { label: 'Ticket Printer', submenu: [{ name: '', displayName: 'System default' }, ...printers].map(p => ({ label: p.displayName, type: 'radio', checked: (settings.ticketPrinter || '') === p.name, click: () => save({ ticketPrinter: p.name }) })) },
+      { type: 'separator' },
       { label: 'Print Test Badge', click: () => printBadge({ name: 'Alex Example', table: '12' }) },
     ] },
     { role: 'windowMenu' },
@@ -115,6 +148,15 @@ function createWindow() {
     if (ours(url) && !doorPin) return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { preload, spellcheck: false } } };
     if (/^(https:|mailto:)/.test(url) && !doorPin) shell.openExternal(url);
     return { action: 'deny' };
+  });
+  // Kitchen screen and wait board go full screen on a second display, if there is one.
+  main.webContents.on('did-create-window', (win, { url }) => {
+    if (!/\/(kitchen|wait)$/.test(url)) return;
+    const here = screen.getDisplayMatching(main.getBounds());
+    const other = screen.getAllDisplays().find(d => d.id !== here.id);
+    if (!other) return;
+    win.setBounds(other.bounds);
+    win.setSimpleFullScreen(true);
   });
   main.webContents.on('will-navigate', (e, url) => {
     if (!ours(url)) { e.preventDefault(); if (url.startsWith('https:') && !doorPin) shell.openExternal(url); }
