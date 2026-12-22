@@ -1,3 +1,4 @@
+import { saveEventMeta } from '../utils/offlineEvent';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -2266,7 +2267,10 @@ export default function Home() {
     return () => { off = true; };
   }, []);
   useEffect(() => { // the white-label landing page links here with ?new=1
-    if ((isWL || window.planitMac) && new URLSearchParams(window.location.search).get('new') === '1') setWizardOpen(true);
+    if ((isWL || window.planitMac) && new URLSearchParams(window.location.search).get('new') === '1') {
+      if (window.planitMac && new URLSearchParams(window.location.search).get('mode') === 'table-service') setMode('table-service');
+      setWizardOpen(true);
+    }
   }, [isWL]);
   useEffect(() => {
     const h = (e) => { if (e.key !== 'Escape') return; setWizardOpen(false); if (window.planitMac && window.location.search.includes('new=1')) window.location.assign('/'); };
@@ -2388,6 +2392,7 @@ export default function Home() {
   const doneLabel = { 'table-service': 'Open floor dashboard', enterprise: 'Set up guest invites', rsvp: 'Open RSVP dashboard' }[mode] || 'Enter your planning hub';
   const enterEvent = () => {
     const base = created.subdomain ? `/e/${created.subdomain}` : `/event/${created.id}`;
+    saveEventMeta(created.subdomain || created.id, { id: created.id, eventType: mode, title: formData.title, subdomain: created.subdomain || '' });
     navigate(mode === 'table-service' ? `${base}/floor` : mode === 'rsvp' ? `${base}/rsvp-dashboard` : `${base}?new=1`);
   };
   const createdView = created && (
