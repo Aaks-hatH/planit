@@ -37,6 +37,7 @@ export function captureInstallPrompt() {
 function detectInstalled() {
   try {
     if (installedFlag) return true;
+    if (/Electron\//.test(navigator.userAgent)) return true; // already inside the Mac app
     if (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches) return true;
     if (window.navigator.standalone === true) return true;
   } catch { /* ignore */ }
@@ -62,8 +63,8 @@ function detectIOSSafari() {
  *   ipad           Safari on iPad (iPadOS reports itself as a Mac, so touch points tell them apart)
  *   iphone-chrome  Chrome on iPhone or iPad (needs iOS 16.4+)
  *   android        Chrome, Samsung Internet and most other Android browsers
- *   mac            Safari on a Mac (Add to Dock, macOS Sonoma / Safari 17+)
- *   desktop        Chrome or Edge on a computer
+ *   mac            any browser on a Mac (DMG download)
+ *   desktop        Chrome or Edge on Windows or Linux
  *   other          anything else (Firefox, in-app browsers, ...). The guide asks which device to show.
  * `inApp` is true inside the Facebook / Instagram / TikTok style browsers, which cannot install apps at all.
  */
@@ -80,7 +81,7 @@ export function detectInstallPlatform() {
       return { id: isPad ? 'ipad' : 'iphone', inApp };
     }
     if (/Android/.test(ua)) return { id: 'android', inApp };
-    if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua)) return { id: 'mac', inApp };
+    if (/Macintosh/.test(ua)) return { id: 'mac', inApp };
     if (/Chrome|Chromium|Edg\//.test(ua) && !/Mobile/.test(ua)) return { id: 'desktop', inApp };
     return { id: 'other', inApp };
   } catch {
