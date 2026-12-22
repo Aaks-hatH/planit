@@ -612,7 +612,8 @@ export default function KitchenView() {
     );
   }
 
-  if (error) {
+  // A network blip must not wipe the orders off the screen: keep the last ones and warn.
+  if (error && !data) {
     return (
       <div style={{ height: '100dvh', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
         <div style={{ textAlign: 'center' }}>
@@ -638,6 +639,11 @@ export default function KitchenView() {
       color: '#fff',
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     }}>
+      {error && (
+        <div role="alert" style={{ background: '#dc2626', color: '#fff', padding: '12px 16px', fontWeight: 700, textAlign: 'center' }}>
+          Cannot update orders. This list may be out of date{lastRefresh ? ` (last updated ${lastRefresh.toLocaleTimeString()})` : ''}.
+        </div>
+      )}
       {/* Header */}
       <div style={{
         position: 'sticky', top: 0, zIndex: 10,
