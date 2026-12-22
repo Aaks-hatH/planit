@@ -2,7 +2,8 @@
 // Apple Developer ID) cannot be used. This downloads the newest DMG from GitHub Releases,
 // checks its SHA-256, and swaps the app bundle.
 const { app, dialog, net } = require('electron');
-const fs = require('fs');
+// original-fs: Electron's own fs treats app.asar as a folder, which breaks deleting or replacing an app bundle.
+const fs = require('original-fs');
 const path = require('path');
 const crypto = require('crypto');
 const run = require('util').promisify(require('child_process').execFile);
