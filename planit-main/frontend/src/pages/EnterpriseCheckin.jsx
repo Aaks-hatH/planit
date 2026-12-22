@@ -2300,6 +2300,7 @@ function EnterpriseCheckinInner() {
     offlineCheckin.pendingCount(eventId).then(n => setPendingSync(n));
     offlineCheckin.cacheInfo(eventId).then(setCacheInfo);
     window.planitMac?.checkedIn({ ...guest, actualAttendees: size });
+    window.dispatchEvent(new Event('planit-checked-in'));
     setAdmittedGuest({ ...guest, checkedIn: true });
     setCurrentGuest(null);
     setShowAdmitSuccess(true);
@@ -2849,7 +2850,7 @@ function EnterpriseCheckinInner() {
           );
         })()}
 
-        <section aria-label="Guest list" className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+        <section data-guide="guests" aria-label="Guest list" className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
           <div className="space-y-3 border-b border-neutral-100 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-neutral-900">Guest list</h2>
@@ -2860,6 +2861,7 @@ function EnterpriseCheckinInner() {
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
                 <input
                   type="search"
+                  data-guide="search"
                   placeholder="Search name, code or email"
                   aria-label="Search guests"
                   value={searchQuery}
