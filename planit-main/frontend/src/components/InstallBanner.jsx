@@ -14,6 +14,7 @@ import InstallGuide from './InstallGuide';
  * variant: 'light' (check-in page) | 'dark' (guest ticket)
  */
 export default function InstallBanner({ variant = 'light', className = '' }) {
+  if (window.planitMac) return null; // already in the app
   const { canInstall: canPrompt, showIOSHelp, isInstalled, dismissed, platform, promptInstall, dismiss } = useInstallPrompt();
   const [busy, setBusy] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
