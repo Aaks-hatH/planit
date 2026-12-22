@@ -13,7 +13,7 @@ import { useInstallPrompt } from '../hooks/useInstallPrompt';
  * Styling is left to the caller (`className`), because the homepage and the app use different button styles.
  */
 export default function InstallAppButton({ className = '', wrapperClassName, hint, children = 'Install the app', appName = 'PlanIt', iconSize = 18, onOpen, ...rest }) {
-  const { isInstalled } = useInstallPrompt();
+  const { isInstalled, platform } = useInstallPrompt();
   const [open, setOpen] = useState(false);
   if (isInstalled) return null;
   const button = (
@@ -25,7 +25,7 @@ export default function InstallAppButton({ className = '', wrapperClassName, hin
       {...rest}
     >
       <Download size={iconSize} aria-hidden="true" />
-      {children}
+      {platform.id === 'mac' ? 'Download for Mac' : children}
     </button>
   );
   return (
