@@ -85,6 +85,7 @@ api.interceptors.response.use(
     const { url = '', method, data } = response.config;
     if (window.planitMac && method === 'post' && /\/events\/[^/]+\/checkin\/[^/]+$/.test(url) && !String(data).includes('"offlineSync":true')) {
       window.planitMac.checkedIn(response.data?.invite);
+      window.dispatchEvent(new Event('planit-checked-in'));
     }
     return response;
   },
