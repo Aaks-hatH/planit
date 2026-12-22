@@ -38,7 +38,7 @@ export function SmoothScroll({ enabled = true }) {
   const lenisRef = useRef(null);
 
   useEffect(() => {
-    if (reducedMotion()) return undefined;
+    if (reducedMotion() || window.planitMac) return undefined; // the Mac trackpad already scrolls smoothly
     const lenis = new Lenis({ autoRaf: true, lerp: 0.09, smoothWheel: true, prevent: isNestedScroller });
     lenisRef.current = lenis;
     window.lenis = lenis;
