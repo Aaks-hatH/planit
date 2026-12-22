@@ -580,6 +580,7 @@ export default function KitchenView() {
     try {
       const res = await eventAPI.getKitchenView(eid);
       setData(res.data);
+      window.planitMac?.kitchen?.(eid, res.data?.tickets || []);
       setLastRefresh(new Date());
       setError(null);
     } catch (err) {
