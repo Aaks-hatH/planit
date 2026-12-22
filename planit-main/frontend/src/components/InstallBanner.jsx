@@ -14,10 +14,14 @@ import InstallGuide from './InstallGuide';
  * variant: 'light' (check-in page) | 'dark' (guest ticket)
  */
 export default function InstallBanner({ variant = 'light', className = '' }) {
-  const { canInstall, showIOSHelp, promptInstall, dismiss } = useInstallPrompt();
+  const { canInstall: canPrompt, showIOSHelp, isInstalled, dismissed, platform, promptInstall, dismiss } = useInstallPrompt();
   const [busy, setBusy] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  if (!canInstall && !showIOSHelp) return null;
+  // Macs get the DMG app (through the guide) rather than the browser's own install.
+  const isMac = platform.id === 'mac';
+  const canInstall = canPrompt && !isMac;
+  const showMac = isMac && !isInstalled && !dismissed;
+  if (!canInstall && !showIOSHelp && !showMac) return null;
 
   const dark = variant === 'dark';
   const shell = dark
@@ -44,6 +48,8 @@ export default function InstallBanner({ variant = 'light', className = '' }) {
           <p className="font-bold">Install PlanIt</p>
           {canInstall ? (
             <p className={`text-xs mt-0.5 ${sub}`}>Opens faster and keeps working with no signal.</p>
+          ) : showMac ? (
+            <p className={`text-xs mt-0.5 ${sub}`}>Get the PlanIt app for your Mac.</p>
           ) : (
             <p className={`text-xs mt-0.5 leading-relaxed ${sub}`}>
               Tap <Share className="inline w-3.5 h-3.5 -mt-0.5 mx-0.5" aria-label="Share" />, then{' '}
