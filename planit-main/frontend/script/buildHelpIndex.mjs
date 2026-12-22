@@ -54,6 +54,8 @@ async function main() {
     jsx: 'automatic',
     logLevel: 'error',
     external: ['react', 'react-dom', 'react-router-dom', 'lucide-react'],
+    // Node has no import.meta.env, which made the whole index get skipped.
+    define: { 'import.meta.env': JSON.stringify({ VITE_MAC_DMG_URL: process.env.VITE_MAC_DMG_URL || '' }) },
     plugins: [plugin],
   });
   const mod = await import(`${pathToFileURL(bundle).href}?t=${Date.now()}`);
