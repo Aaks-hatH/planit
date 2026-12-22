@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { buildSlugMaps } from '../utils/helpSlug';
 import { MAC_DMG_URL, MAC_STEPS, MAC_TROUBLE } from '../utils/macApp';
+import { MAC_ARTICLES } from '../content/macHelp';
 import { bugReportAPI } from '../services/api';
 import PublicNav from '../components/ui/PublicNav';
 import PublicFooter from '../components/ui/PublicFooter';
@@ -1038,6 +1039,7 @@ const CATEGORIES = [
   { label: 'Planning Tools',        icon: Calendar,        id: 'Planning Tools' },
   { label: 'Enterprise & Check-in', icon: UserCheck,       id: 'Enterprise & Check-in' },
   { label: 'Table Service',         icon: UtensilsCrossed, id: 'Table Service' },
+  { label: 'Mac App',               icon: Download,        id: 'Mac App' },
   { label: 'RSVP Pages',            icon: LayoutGrid,      id: 'RSVP Pages' },
   { label: 'White Label & Branding', icon: Globe,          id: 'White Label & Branding' },
   { label: 'Payments & Bitcoin',    icon: DollarSign,      id: 'Payments & Bitcoin' },
@@ -2716,7 +2718,7 @@ const ARTICLES_EXTRA = [
 
 ];
 
-ARTICLES.push(...ARTICLES_EXTRA);
+ARTICLES.push(...ARTICLES_EXTRA, ...MAC_ARTICLES);
 
 // ── RSVP PAGES ─────────────────────────────────────────────────────────────
 const ARTICLES_RSVP = [
