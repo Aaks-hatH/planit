@@ -31,8 +31,8 @@ import CinematicHome from '../components/home3d/CinematicHome';
 ================================================================================
 ================================================================================
 
-                           PlanIt Platform License — Version 2.0
-                                     March 2026
+                           PlanIt Platform License — Version 2.1
+                                     December 2026
 
               Copyright (c) 2026 Aakshat Hariharan. All Rights Reserved.
 
@@ -525,7 +525,7 @@ of the PlanIt platform.
 ================================================================================
 
                      PlanIt Frontend Interface License Agreement
-                              Version 2.0 — January 2026
+                              Version 2.1 — December 2026
 
               Copyright (c) 2026 Aakshat Hariharan. All Rights Reserved.
 
@@ -695,6 +695,14 @@ TERMINATION, ENFORCEMENT, GENERAL PROVISIONS
                   Copyright (c) 2026 Aakshat Hariharan.
                          All Rights Reserved.
 
+PLANIT FOR MAC (DESKTOP APPLICATION)
+
+This license also governs the PlanIt for Mac desktop application, including all
+files in /desktop/, its icon, and every distributed build such as PlanIt.dmg.
+You may download and install an official build to use PlanIt. You may not
+redistribute, modify, or repackage it. Third-party components, including
+Electron, remain under their own licenses.
+
 ================================================================================
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -731,7 +739,7 @@ Key System.
 ================================================================================
 
                       PlanIt Backend Services License Agreement
-                              Version 2.0 — January 2026
+                              Version 2.1 — December 2026
 
               Copyright (c) 2026 Aakshat Hariharan. All Rights Reserved.
 
@@ -908,7 +916,7 @@ and operational tooling associated with the Router Service.
 ================================================================================
 
                      PlanIt Router Infrastructure License Agreement
-                              Version 2.0 — January 2026
+                              Version 2.1 — December 2026
 
               Copyright (c) 2026 Aakshat Hariharan. All Rights Reserved.
 
@@ -1058,7 +1066,7 @@ by the Watchdog Service.
 ================================================================================
 
                     PlanIt Watchdog Monitoring License Agreement
-                              Version 2.0 — January 2026
+                              Version 2.1 — December 2026
 
               Copyright (c) 2026 Aakshat Hariharan. All Rights Reserved.
 
