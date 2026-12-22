@@ -17,3 +17,6 @@ export const MAC_TROUBLE = [
   { title: 'It says PlanIt is damaged', body: 'Open Terminal, paste this and press Return, then open PlanIt again: xattr -dr com.apple.quarantine /Applications/PlanIt.app' },
   { title: 'You clicked Don\u2019t Allow by mistake', body: 'Go to System Settings, Privacy & Security, then Camera or Microphone, switch PlanIt on and reopen it.' },
 ];
+
+// "owner/repo", read from the download link, so the Credits page can ask GitHub for the newest version.
+export const MAC_REPO = MAC_DMG_URL.match(/github\.com\/([^/]+\/[^/]+)\/releases\//)?.[1] || '';
