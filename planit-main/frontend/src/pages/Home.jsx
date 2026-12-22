@@ -2266,10 +2266,10 @@ export default function Home() {
     return () => { off = true; };
   }, []);
   useEffect(() => { // the white-label landing page links here with ?new=1
-    if (isWL && new URLSearchParams(window.location.search).get('new') === '1') setWizardOpen(true);
+    if ((isWL || window.planitMac) && new URLSearchParams(window.location.search).get('new') === '1') setWizardOpen(true);
   }, [isWL]);
   useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape') setWizardOpen(false); };
+    const h = (e) => { if (e.key !== 'Escape') return; setWizardOpen(false); if (window.planitMac && window.location.search.includes('new=1')) window.location.assign('/'); };
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
   }, []);
   useEffect(() => {
@@ -2408,7 +2408,7 @@ export default function Home() {
     wizardOpen && !created && (
         <div className="ov" role="dialog" aria-modal="true" aria-label="Create">
           <div className="wz">
-            <button className="x" onClick={() => setWizardOpen(false)} aria-label="Close">×</button>
+            <button className="x" onClick={() => { setWizardOpen(false); if (window.planitMac) window.location.assign('/'); }} aria-label="Close">×</button>
             {mode !== 'table-service' && (
               <div className="seg">
                 {MODES.filter((x) => x.id !== 'table-service').map((x) => <button key={x.id} className={mode === x.id ? 'on' : ''} onClick={() => pickMode(x.id)}>{x.tab}</button>)}
