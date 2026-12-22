@@ -1,13 +1,15 @@
 const { app, BrowserWindow, Menu, shell, session, screen, ipcMain, powerSaveBlocker, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const updater = require('./updater');
 const HOME = 'https://planitapp.onrender.com';
 const ours = url => { try { return new URL(url).origin === HOME; } catch { return false; } };
 const preload = path.join(__dirname, 'preload.js');
 const page = html => 'data:text/html;charset=utf-8,' + encodeURIComponent('<meta charset="utf-8">' + html);
+const screenPage = body => page(`<style>body{margin:0;height:100vh;display:grid;place-content:center;text-align:center;background:#07070b;color:#fff;font:16px -apple-system,sans-serif}a{color:#34d399}</style><div>${body}</div>`);
 const SIZES = { '4 × 3 in badge': [101600, 76200], '4 × 2.25 in label': [101600, 57150] };
 
-let main, welcome, pinWin, tour, doorPin = null, blocker = null, printers = [];
+let main, welcome, pinWin, doorPin = null, blocker = null, printers = [];
 let settings = { print: false, printer: '', size: '4 × 3 in badge' };
 const file = () => path.join(app.getPath('userData'), 'settings.json');
 const save = patch => { Object.assign(settings, patch); fs.writeFileSync(file(), JSON.stringify(settings)); buildMenu(); };
@@ -47,7 +49,6 @@ h1{font-size:32px;margin:0 12px;overflow-wrap:anywhere}p{font-size:18px;margin:8
 
 // ── Door mode ──
 function setDoor(pin) {
-  if (pin) tour?.close();
   doorPin = pin;
   if (pin) blocker = powerSaveBlocker.start('prevent-display-sleep');
   else if (blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
@@ -78,42 +79,25 @@ ipcMain.on('checked-in', (e, g) => {
   if (settings.print) printBadge(guest);
 });
 
-// ── First-launch tutorial ──
-const STEPS = [
-  ['Welcome to PlanIt for Mac', 'Sign in as you normally would, open your event and go to its door check-in page. The front desk tools are in the <b>Front Desk</b> menu at the top of your screen.'],
-  ['Guest welcome screen', 'Connect a TV or monitor as a second display (not mirrored). Guests see their name and table when you check them in on this Mac.<br><kbd>⌘ ⇧ W</kbd>', 'welcome', 'Turn welcome screen on or off'],
-  ['Door mode', 'Locks PlanIt full screen and keeps the display awake. Set a staff PIN; use the same shortcut and PIN to leave. If you forget it, hold the power button to shut down.<br><kbd>⌘ ⇧ D</kbd>', 'door', 'Start door mode'],
-  ['Name badges', 'In the Front Desk menu, pick your <b>Printer</b> and <b>Badge Size</b>, print a test, then tick <b>Print Badge at Check-in</b>.', 'badge', 'Print a test badge'],
-  ['You are ready', 'Do one test check-in before guests arrive. Reopen this any time from <b>Front Desk → Show Tutorial</b>.'],
-];
-const TOUR = `<style>:root{color-scheme:light dark}body{font:15px/1.5 -apple-system,sans-serif;margin:0;padding:28px;height:100vh;box-sizing:border-box;display:flex;flex-direction:column}
-h1{font-size:24px;margin:0 0 10px}main{flex:1}button{font:inherit;padding:6px 14px}kbd{display:inline-block;margin-top:10px;font-weight:600}nav{display:flex;justify-content:space-between;align-items:center}</style>
-<main><h1 id="h"></h1><p id="p"></p><button id="t"></button></main><nav><button id="b">Back</button><span id="c"></span><button id="n"></button></nav>
-<script>const S=${JSON.stringify(STEPS)};let i=0;function draw(){const [title,text,action,label]=S[i];h.textContent=title;p.innerHTML=text;t.hidden=!action;t.textContent=label||'';t.onclick=()=>planitMac.tour(action);
-b.style.visibility=i?'visible':'hidden';c.textContent=(i+1)+' of '+S.length;n.textContent=i<S.length-1?'Next':'Done'}
-b.onclick=()=>{i--;draw()};n.onclick=()=>{if(i<S.length-1){i++;draw()}else window.close()};draw()</script>`;
-
-function showTour() {
-  if (tour) return tour.focus();
-  tour = new BrowserWindow({ parent: main, width: 460, height: 400, resizable: false, minimizable: false, fullscreenable: false, title: 'PlanIt tutorial', webPreferences: { preload } });
-  tour.on('closed', () => { tour = null; });
-  tour.loadURL(page(TOUR));
-}
-
+// ── Actions from the in-page setup guide ──
 ipcMain.on('tour', (e, action) => {
-  if (!tour || e.sender !== tour.webContents) return;
+  if (e.sender !== main.webContents || !ours(e.sender.getURL()) || doorPin) return;
   if (action === 'welcome') toggleWelcome();
   if (action === 'badge') printBadge({ name: 'Alex Example', table: '12' });
-  if (action === 'door') { tour.close(); askPin(); }
+  if (action === 'door') askPin();
 });
+const showGuide = () => main.webContents.executeJavaScript("window.dispatchEvent(new Event('planit-guide'))").catch(() => {});
 
 function buildMenu() {
   const door = { label: doorPin ? 'Leave Door Mode…' : 'Start Door Mode…', accelerator: 'Cmd+Shift+D', click: askPin };
   const screenItem = { label: 'Guest Welcome Screen', accelerator: 'Cmd+Shift+W', click: toggleWelcome };
   Menu.setApplicationMenu(Menu.buildFromTemplate(doorPin ? [{ label: 'PlanIt', submenu: [door] }, { role: 'editMenu' }] : [
-    { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' },
+    { label: 'PlanIt', submenu: [
+      { role: 'about' }, { label: 'Check for Updates…', click: () => updater.check({ manual: true, locked: () => !!doorPin }) },
+      { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' },
+    ] }, { role: 'editMenu' }, { role: 'viewMenu' },
     { label: 'Front Desk', submenu: [
-      { label: 'Show Tutorial', click: showTour }, { type: 'separator' },
+      { label: 'Show Setup Guide', click: showGuide }, { type: 'separator' },
       door, screenItem, { type: 'separator' },
       { label: 'Print Badge at Check-in', type: 'checkbox', checked: settings.print, click: i => save({ print: i.checked }) },
       { label: 'Printer', submenu: [{ name: '', displayName: 'System default' }, ...printers].map(p => ({ label: p.displayName, type: 'radio', checked: settings.printer === p.name, click: () => save({ printer: p.name }) })) },
@@ -125,8 +109,10 @@ function buildMenu() {
 }
 
 function createWindow() {
-  main = new BrowserWindow({ width: 1280, height: 820, minWidth: 420, minHeight: 600, backgroundColor: '#07070b', webPreferences: { preload } });
+  main = new BrowserWindow({ width: 1280, height: 820, minWidth: 420, minHeight: 600, backgroundColor: '#07070b', webPreferences: { preload, spellcheck: false } });
   main.webContents.setWindowOpenHandler(({ url }) => {
+    // PlanIt's own pages open in the app, where you are still signed in.
+    if (ours(url) && !doorPin) return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { preload, spellcheck: false } } };
     if (/^(https:|mailto:)/.test(url) && !doorPin) shell.openExternal(url);
     return { action: 'deny' };
   });
@@ -136,7 +122,11 @@ function createWindow() {
   main.on('close', e => { if (doorPin) e.preventDefault(); });
   main.on('closed', () => welcome?.close());
   main.webContents.once('did-finish-load', async () => { printers = await main.webContents.getPrintersAsync(); buildMenu(); });
-  main.loadURL(HOME);
+  // A sleeping server can take a while to answer: show that instead of a blank window.
+  main.webContents.on('did-fail-load', (e, code, reason, url, isMainFrame) => {
+    if (isMainFrame && code !== -3) main.loadURL(screenPage(`<p>PlanIt could not load. Check your connection.</p><a href="${HOME}">Try again</a>`));
+  });
+  main.loadURL(screenPage('<p>Opening PlanIt…</p>')).then(() => main.loadURL(HOME)).catch(() => {});
 }
 
 app.on('before-quit', e => { if (doorPin) e.preventDefault(); });
@@ -147,7 +137,9 @@ app.whenReady().then(() => {
     done(ours(wc.getURL()) && ['media', 'notifications', 'clipboard-sanitized-write', 'geolocation'].includes(permission)));
   buildMenu();
   createWindow();
-  if (!settings.toured) { showTour(); save({ toured: true }); }
+  const update = () => updater.check({ locked: () => !!doorPin });
+  setTimeout(update, 10_000);
+  setInterval(update, 60 * 60 * 1000);
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
