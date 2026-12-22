@@ -1,49 +1,43 @@
 ================================================================================
 
-             THIS IS THE ENTIRE LICENSE FOR THE WHOLE PLANIT PLATFORM
+                                PLANIT PLATFORM
+                            MASTER LICENSE AGREEMENT
+
+                         Version 2.1  |  December 2026
+
+           Copyright (c) 2026 Aakshat Hariharan. All Rights Reserved.
+                          Proprietary and Confidential
+
+                           planit.userhelp@gmail.com
+                         https://planitapp.onrender.com
 
 ================================================================================
 
-This one file is the complete license for every part of PlanIt: frontend, backend,
-router, watchdog, the PlanIt for Mac desktop application, and everything else in
-this repository. An identical copy sits in each folder. No folder has a separate
-license, and a copy in any folder applies to the whole platform.
+SCOPE OF THIS DOCUMENT
 
-It contains the Master License Agreement, followed by the full component terms as
-Appendices A to D. Each appendix applies to its own component. Where an appendix
-and the Master Agreement differ, the provision giving the Author the greater
-protection applies, to the extent the law allows.
+This document is the complete license for the PlanIt platform. It governs the
+frontend application, backend application, router service, watchdog service, the
+PlanIt for Mac desktop application, and all other material in this repository.
+Wherever a copy of this document appears, it applies to the platform as a whole.
 
-  Appendix A  Frontend (includes PlanIt for Mac)
-  Appendix B  Backend
-  Appendix C  Router
-  Appendix D  Watchdog
+STRUCTURE
 
-================================================================================
-================================================================================
-================================================================================
+  Master License Agreement
+  Appendix A    Frontend Application Terms, including PlanIt for Mac
+  Appendix B    Backend Application Terms
+  Appendix C    Router Service Terms
+  Appendix D    Watchdog Service Terms
 
-                     PLANIT PLATFORM — MASTER LICENSE AGREEMENT
-                    CONSOLIDATED INTELLECTUAL PROPERTY DECLARATION
+ORDER OF PRECEDENCE
 
-================================================================================
-================================================================================
-================================================================================
-
-                           PlanIt Platform License — Version 2.1
-                                     December 2026
-
-              Copyright (c) 2026 Aakshat Hariharan. All Rights Reserved.
-
-                          planit.userhelp@gmail.com
-                        https://planitapp.onrender.com
+Each Appendix applies to the component it names. Where an Appendix and the Master
+License Agreement conflict, the provision affording the Author the greater
+protection shall prevail, to the extent permitted by applicable law.
 
 ================================================================================
-================================================================================
 
-                       IMPORTANT — READ BEFORE PROCEEDING
+IMPORTANT — READ BEFORE PROCEEDING
 
-================================================================================
 ================================================================================
 
 This Master License Agreement ("Master Agreement") is the single authoritative
@@ -80,12 +74,10 @@ IF YOU DO NOT AGREE TO THESE TERMS, IMMEDIATELY CEASE ALL INTERACTION WITH THE
 PLANIT PLATFORM IN ANY FORM.
 
 ================================================================================
-================================================================================
 
                   PART ONE: THE PLANIT PLATFORM — AN OVERVIEW
           (Understanding What You Are Licensing Before Reading the Terms)
 
-================================================================================
 ================================================================================
 
 The purpose of this section is to give You context. A software license is
@@ -333,11 +325,9 @@ What makes the Watchdog Service proprietary:
   generic monitoring best practices, and constitute trade secrets.
 
 ================================================================================
-================================================================================
 
             PART TWO: OVERARCHING TERMS APPLICABLE TO ALL COMPONENTS
 
-================================================================================
 ================================================================================
 
 The following terms apply to the PlanIt platform as a unified whole, in
@@ -494,11 +484,9 @@ M-8.2  Permission requests must be made in writing, must identify the
        or constructively granted.
 
 ================================================================================
-================================================================================
 
              PART THREE: PLANIT FRONTEND APPLICATION LICENSE (FULL TEXT)
 
-================================================================================
 ================================================================================
 
 The following is the complete, unabridged text of the PlanIt Frontend
@@ -515,12 +503,10 @@ of the PlanIt platform.
 ────────────────────────────────────────────────────────────────────────────────
 
 ================================================================================
-================================================================================
 
               PLANIT FRONTEND APPLICATION — PROPRIETARY SOFTWARE LICENSE
                          EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                      PlanIt Frontend Interface License Agreement
@@ -710,11 +696,9 @@ their own licenses.
                [END OF PLANIT FRONTEND APPLICATION LICENSE — PART THREE]
 
 ================================================================================
-================================================================================
 
               PART FOUR: PLANIT BACKEND APPLICATION LICENSE (FULL TEXT)
 
-================================================================================
 ================================================================================
 
 The following is the complete, unabridged text of the PlanIt Backend Application
@@ -730,12 +714,10 @@ Key System.
 ────────────────────────────────────────────────────────────────────────────────
 
 ================================================================================
-================================================================================
 
                PLANIT BACKEND APPLICATION — PROPRIETARY SOFTWARE LICENSE
                           EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                       PlanIt Backend Services License Agreement
@@ -888,11 +870,9 @@ the jurisdiction of the Author's residence.
                 [END OF PLANIT BACKEND APPLICATION LICENSE — PART FOUR]
 
 ================================================================================
-================================================================================
 
                 PART FIVE: PLANIT ROUTER SERVICE LICENSE (FULL TEXT)
 
-================================================================================
 ================================================================================
 
 The following is the complete, unabridged text of the PlanIt Router Service
@@ -907,12 +887,10 @@ and operational tooling associated with the Router Service.
 ────────────────────────────────────────────────────────────────────────────────
 
 ================================================================================
-================================================================================
 
                 PLANIT ROUTER SERVICE — PROPRIETARY SOFTWARE LICENSE
                           EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                      PlanIt Router Infrastructure License Agreement
@@ -1037,11 +1015,9 @@ jurisdiction of the Author's residence.
                  [END OF PLANIT ROUTER SERVICE LICENSE — PART FIVE]
 
 ================================================================================
-================================================================================
 
                PART SIX: PLANIT WATCHDOG SERVICE LICENSE (FULL TEXT)
 
-================================================================================
 ================================================================================
 
 The following is the complete, unabridged text of the PlanIt Watchdog Service
@@ -1057,12 +1033,10 @@ by the Watchdog Service.
 ────────────────────────────────────────────────────────────────────────────────
 
 ================================================================================
-================================================================================
 
                PLANIT WATCHDOG SERVICE — PROPRIETARY SOFTWARE LICENSE
                           EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                     PlanIt Watchdog Monitoring License Agreement
@@ -1181,11 +1155,9 @@ the jurisdiction of the Author's residence.
                [END OF PLANIT WATCHDOG SERVICE LICENSE — PART SIX]
 
 ================================================================================
-================================================================================
 
                    PART SEVEN: CONSOLIDATED CLOSING PROVISIONS
 
-================================================================================
 ================================================================================
 
 This Master Agreement, together with the four individual component license
@@ -1259,7 +1231,6 @@ By accessing any component of the PlanIt platform, You acknowledge that:
   (6)  You acknowledge that this Agreement is enforceable against You.
 
 ================================================================================
-================================================================================
 
                    Copyright (c) 2026 Aakshat Hariharan.
                           All Rights Reserved.
@@ -1274,22 +1245,14 @@ By accessing any component of the PlanIt platform, You acknowledge that:
                      planit.userhelp@gmail.com
 
 ================================================================================
-================================================================================
-
-
-================================================================================
 
                     APPENDIX A: FRONTEND COMPONENT TERMS
 
 ================================================================================
 
-================================================================================
-================================================================================
-
               PLANIT FRONTEND APPLICATION — PROPRIETARY SOFTWARE LICENSE
                          EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                      PlanIt Frontend Interface License Agreement
@@ -1780,20 +1743,13 @@ Electron, remain under their own licenses.
 
 ================================================================================
 
-
-================================================================================
-
                     APPENDIX B: BACKEND COMPONENT TERMS
 
-================================================================================
-
-================================================================================
 ================================================================================
 
                PLANIT BACKEND APPLICATION — PROPRIETARY SOFTWARE LICENSE
                           EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                       PlanIt Backend Services License Agreement
@@ -2126,20 +2082,13 @@ In addition to the general provisions:
 
 ================================================================================
 
-
-================================================================================
-
                     APPENDIX C: ROUTER COMPONENT TERMS
 
-================================================================================
-
-================================================================================
 ================================================================================
 
                 PLANIT ROUTER SERVICE — PROPRIETARY SOFTWARE LICENSE
                           EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                      PlanIt Router Infrastructure License Agreement
@@ -2377,20 +2326,13 @@ In addition:
 
 ================================================================================
 
-
-================================================================================
-
                     APPENDIX D: WATCHDOG COMPONENT TERMS
 
-================================================================================
-
-================================================================================
 ================================================================================
 
                PLANIT WATCHDOG SERVICE — PROPRIETARY SOFTWARE LICENSE
                           EXCLUSIVE RIGHTS RESERVED
 
-================================================================================
 ================================================================================
 
                     PlanIt Watchdog Monitoring License Agreement
@@ -2606,4 +2548,8 @@ In addition:
           This monitoring system software is proprietary and confidential.
          Unauthorized copying, adaptation, or deployment is prohibited.
 
+================================================================================
+
+================================================================================
+                END OF PLANIT PLATFORM MASTER LICENSE AGREEMENT
 ================================================================================
