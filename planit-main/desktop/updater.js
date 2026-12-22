@@ -15,14 +15,30 @@ let busy = false, ready = null;
 
 const newer = (a, b) => a.localeCompare(b, undefined, { numeric: true }) > 0;
 
+// Replaces what is inside PlanIt.app rather than the app itself, so the Dock icon keeps pointing at it.
+// If macOS does not allow that, falls back to swapping the whole app.
+function swap(from, to, old) {
+  fs.rmSync(old, { recursive: true, force: true });
+  fs.renameSync(to, old);
+  try { fs.renameSync(from, to); } catch (e) { fs.renameSync(old, to); throw e; }
+}
 function install() {
-  const old = bundle + '.old';
-  fs.rmSync(old, { recursive: true, force: true });
-  fs.renameSync(bundle, old);
-  try { fs.renameSync(staged, bundle); } catch (e) { fs.renameSync(old, bundle); throw e; }
-  fs.rmSync(old, { recursive: true, force: true });
+  if (!fs.existsSync(path.join(staged, 'Contents/MacOS/PlanIt'))) { ready = null; throw new Error('The downloaded update is incomplete'); }
+  try {
+    swap(path.join(staged, 'Contents'), path.join(bundle, 'Contents'), path.join(bundle, 'Contents.old'));
+  } catch (e) {
+    console.error('Could not replace contents, swapping the whole app', e);
+    swap(staged, bundle, bundle + '.old');
+  }
   app.relaunch();
   app.quit();
+}
+// Runs at the next launch: the previous version is only removed once the new one has started.
+function cleanup() {
+  if (!app.isPackaged) return;
+  for (const old of [path.join(bundle, 'Contents.old'), bundle + '.old', staged]) {
+    try { fs.rmSync(old, { recursive: true, force: true }); } catch (e) { console.error('Could not remove', old, e); }
+  }
 }
 
 async function download() {
@@ -65,13 +81,18 @@ async function check({ manual = false, locked = () => false } = {}) {
     const { response } = await dialog.showMessageBox({
       message: `PlanIt ${ready} is ready`,
       detail: 'Restart to finish updating. macOS may ask for camera and microphone access again.',
-      buttons: ['Restart now', 'Later'], defaultId: 0, cancelId: 1,
+      buttons: ['Restart now', 'Later'], defaultId: 1, cancelId: 1,
     });
-    if (response === 0 && !locked()) install();
+    if (response === 0 && !locked()) {
+      try { install(); } catch (e) {
+        console.error('Install failed', e);
+        dialog.showMessageBox({ type: 'warning', message: 'The update could not be installed', detail: `${e.message}. PlanIt has not changed. You can download it again from the website.` });
+      }
+    }
   } catch (e) {
     console.error('Update failed', e);
     say(`Could not update: ${e.message}`);
   } finally { busy = false; }
 }
 
-module.exports = { check };
+module.exports = { check, cleanup };
