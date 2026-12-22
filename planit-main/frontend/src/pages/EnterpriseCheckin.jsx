@@ -2299,6 +2299,7 @@ function EnterpriseCheckinInner() {
     await offlineCheckin.queueCheckin(eventId, guest.inviteCode, size, { pinVerified });
     offlineCheckin.pendingCount(eventId).then(n => setPendingSync(n));
     offlineCheckin.cacheInfo(eventId).then(setCacheInfo);
+    window.planitMac?.checkedIn({ ...guest, actualAttendees: size });
     setAdmittedGuest({ ...guest, checkedIn: true });
     setCurrentGuest(null);
     setShowAdmitSuccess(true);
