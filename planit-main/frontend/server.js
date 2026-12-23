@@ -346,6 +346,45 @@ app.use(async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ── Admin-only homepage tests ──
+// The test pages are static files, and a browser cannot attach the admin token to an iframe or script
+// request. So the app trades its token for a short-lived signed cookie, and the files require that cookie.
+const HPT_SECRET = crypto.randomBytes(32);
+const HPT_TTL_S = 60 * 60;
+const signHpt = (exp) => crypto.createHmac('sha256', HPT_SECRET).update(String(exp)).digest('hex');
+
+function hasHptCookie(req) {
+  const m = (req.headers.cookie || '').match(/(?:^|;\s*)hpt=(\d+)\.([a-f0-9]{64})(?:;|$)/);
+  if (!m || Number(m[1]) < Date.now()) return false;
+  return crypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(signHpt(m[1])));
+}
+
+app.post('/homepage-tests-session', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const authorization = req.headers.authorization;
+  if (!authorization) return res.sendStatus(401);
+  try {
+    // The backend decides who is an admin.
+    const r = await fetch(`${API_BASE}/admin/me`, { headers: { authorization }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return res.sendStatus(r.status === 401 || r.status === 403 ? r.status : 502);
+    const exp = Date.now() + HPT_TTL_S * 1000;
+    res.set('Set-Cookie', `hpt=${exp}.${signHpt(exp)}; Path=/; Max-Age=${HPT_TTL_S}; HttpOnly; Secure; SameSite=Strict`);
+    return res.sendStatus(204);
+  } catch {
+    return res.sendStatus(502);
+  }
+});
+
+app.use((req, res, next) => {
+  // Decode and normalise first, the way express.static will, so encoded or doubled slashes cannot slip past.
+  let p;
+  try { p = path.posix.normalize(decodeURIComponent(req.path)).toLowerCase(); } catch { return res.sendStatus(400); }
+  if (p !== '/homepage-tests' && !p.startsWith('/homepage-tests/')) return next();
+  res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' });
+  if (!hasHptCookie(req)) return res.status(401).type('text').send('Admin sign-in required.');
+  return next();
+});
+
 // Hashed JS/CSS/image assets under dist/assets, etc. — served as-is, long
 // cache, exactly like a static site would (Vite fingerprints these
 // filenames, so caching them aggressively is always safe).
