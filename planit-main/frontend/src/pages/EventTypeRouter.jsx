@@ -53,7 +53,7 @@ export default function EventTypeRouter() {
           setEventType(ev?.eventType || 'standard');
           // Remember which kind of event this is so it can open with no internet.
           const id = ev?.id || ev?._id || eventId;
-          if (id) saveEventMeta(subdomain || eventId, { id, eventType: ev?.eventType || 'standard', title: ev?.title || ev?.name || '', subdomain: ev?.subdomain || subdomain || '' });
+          if (id) saveEventMeta(subdomain || eventId, { id, venue: !!ev?.isTableServiceMode, eventType: ev?.eventType || 'standard', title: ev?.title || ev?.name || '', subdomain: ev?.subdomain || subdomain || '' });
         })
         .catch((err) => {
           if (cancelled) return;
