@@ -1,7 +1,9 @@
 /**
  * CinematicHome: the PlanIt homepage.
  *   - Dark, quiet, Apple / Linear / Vercel direction (Geist type, hairlines, one accent).
- *   - Short fade-in entrances; content is never held back or scroll-locked.
+ *   - Unnamed agent cursors drag a selection frame over each element and reveal it. The cursor, the frame
+ *     and the reveal all run off ONE progress value read from the element's live rect every frame, so they
+ *     always match the asset exactly (even while the page is scrolling).
  *   - Spatial world: a pinned WebGL fly-through of the four products, scroll drives the camera.
  *   - Scroll motion everywhere: tilt-back stages, parallax layers, scroll-driven marquees, words that light up,
  *     count-ups, zoom-in sections and focus-on-scroll steps. All inside one rAF loop using individual transform
@@ -9,7 +11,7 @@
  *   - Liquid reveal canvas, spotlight cards, feature bento.
  * All product logic (create wizard, finder, saved events...) is passed in from pages/Home.jsx.
  */
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Menu, X, AlertCircle, MousePointer2, Calendar, Zap, CheckSquare, Share2 } from 'lucide-react';
 import { SmoothScroll } from '../liquid/LiquidKit';
 import LiveSky from '../../live/LiveSky';
@@ -25,13 +27,91 @@ const hasWebGL = () => { try { const c = document.createElement('canvas'); retur
 /* ── helpers ───────────────────────────────────────────────────────────── */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, k) => a + (b - a) * k;
+const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const smooth = (t) => t * t * (3 - 2 * t);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const prefersReduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/* ── 1. Entrance: a short fade. Never hides content for long or holds the scroll. ── */
-const reveal = (el, delay = 0) => { el.style.animationDelay = delay ? `${delay}ms` : ''; el.classList.add('bd-on'); el.__st = 2; };
 if (typeof window !== 'undefined' && window.location.pathname === '/') new Image().src = '/media/home-hero.webp';
+
+/* ── 1. Agent cursors ──────────────────────────────────────────────────── */
+const AGENTS = [{ c: '#ffffff' }, { c: '#7c8cff' }, { c: '#c58bff' }, { c: '#46e3a0' }];
+const Cur = { els: [], pos: AGENTS.map(() => ({ x: -80, y: -80 })), busy: AGENTS.map(() => false), skip: false, max: 4 };
+
+// The arrow's tip sits at (3,2) inside the svg, so offset by that to land the tip exactly on (x,y).
+function place(i, x, y) {
+  Cur.pos[i] = { x, y };
+  const el = Cur.els[i];
+  if (el) el.style.transform = `translate3d(${x - 3}px,${y - 2}px,0)`;
+}
+const showCur = (i, on) => { const el = Cur.els[i]; if (el) el.style.opacity = on ? '1' : '0'; };
+const grab = (i, on) => Cur.els[i]?.classList.toggle('grab', on);
+
+function tween(ms, fn, ez = easeIO) {
+  return new Promise((res) => {
+    if (Cur.skip || ms <= 0) { fn(1); res(); return; }
+    const t0 = performance.now();
+    const step = (now) => {
+      if (Cur.skip) { fn(1); res(); return; }
+      const k = clamp((now - t0) / ms);
+      fn(ez(k));
+      if (k < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function moveTo(i, getTarget, ms, arc = 0) {
+  const s = { ...Cur.pos[i] };
+  return tween(ms, (k) => { const t = getTarget(); place(i, lerp(s.x, t.x, k), lerp(s.y, t.y, k) + Math.sin(k * Math.PI) * arc); });
+}
+function makeFrame(a) {
+  const f = document.createElement('div');
+  f.className = 'h3d-frame';
+  f.style.setProperty('--c', a.c);
+  f.innerHTML = '<i></i><i></i><i></i><i></i>';
+  document.body.appendChild(f);
+  return f;
+}
+const dropFrame = (f) => { f.classList.add('out'); setTimeout(() => f.remove(), 380); };
+const reveal = (el) => { el.style.clipPath = ''; el.classList.add('bd-on'); el.__st = 2; };
+
+/** One cursor drags a frame from an element's top-left to its bottom-right while that same progress reveals it. */
+async function dragReveal(i, el) {
+  el.__st = 1;
+  const r0 = el.getBoundingClientRect();
+  if (Cur.skip || !r0.width || !r0.height) { reveal(el); return; }
+  Cur.busy[i] = true;
+  showCur(i, true);
+  const dist = Math.hypot(r0.left - Cur.pos[i].x, r0.top - Cur.pos[i].y);
+  await moveTo(i, () => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top }; }, clamp(dist * 0.2, 180, 360), (Math.random() - 0.5) * 70);
+  grab(i, true);
+  const f = makeFrame(AGENTS[i]);
+  await tween(clamp(r0.width * 0.32, 280, 480), (k) => {
+    const r = el.getBoundingClientRect();
+    const w = r.width * k, h = r.height * k;
+    f.style.left = `${r.left}px`; f.style.top = `${r.top}px`; f.style.width = `${w}px`; f.style.height = `${h}px`;
+    place(i, r.left + w, r.top + h);
+    el.style.clipPath = `inset(0 ${(1 - k) * 100}% ${(1 - k) * 100}% 0)`;
+  }, easeOut);
+  reveal(el);
+  grab(i, false);
+  dropFrame(f);
+  Cur.busy[i] = false;
+  setTimeout(() => { if (!Cur.busy[i]) showCur(i, false); }, 650);
+}
+
+function AgentLayer() {
+  return (
+    <div className="h3d-agents" aria-hidden="true">
+      {AGENTS.map((a, i) => (
+        <div key={a.c} ref={(el) => { Cur.els[i] = el; }} className="acur" style={{ transform: 'translate3d(-80px,-80px,0)' }}>
+          <svg width="20" height="24" viewBox="0 0 20 24"><path d="M3 2v17.2l4.4-4.1 2.9 6.6 2.6-1.1-2.8-6.5h6.2L3 2z" fill={a.c} stroke="#050507" strokeWidth="1.3" strokeLinejoin="round" /></svg>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /* ── 2. Liquid reveal ──────────────────────────────────────────────────── */
 const REVEALS = [
@@ -176,6 +256,7 @@ export default function CinematicHome(props) {
   const mouse = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const [reduced] = useState(prefersReduced);
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 820);
+  const [building, setBuilding] = useState(() => !selectedBranch && !prefersReduced() && !isMacApp() && typeof window !== 'undefined' && window.scrollY < 48);
   const [gl, setGl] = useState(false);
   const [worldOn, setWorldOn] = useState(false);
   const [active, setActive] = useState(0);
@@ -195,17 +276,70 @@ export default function CinematicHome(props) {
 
   useEffect(() => () => { document.body.style.background = ''; }, []);
 
-  /* A. Opening: fade in whatever is on screen, lightly staggered. */
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    if (selectedBranch && !started.current) window.scrollTo(0, 0);
+  /* A. Opening build: cursors draw each hero element into place (any scroll attempt finishes it instantly). */
+  useEffect(() => {
+    if (started.current) return undefined;
     started.current = true;
-    [...el.querySelectorAll('[data-b]')]
-      .filter((n) => n.getBoundingClientRect().top < window.innerHeight)
-      .forEach((n, i) => reveal(n, Math.min(i * 45, 270)));
-    armed.current = true;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const el = root.current;
+    if (!el || reduced) { armed.current = true; setBuilding(false); return undefined; }
+    if (selectedBranch) { // a type's detail page: no opening theatre, start at the top, show the nav straight away
+      window.scrollTo(0, 0);
+      el.querySelectorAll('[data-b]').forEach(reveal);
+      armed.current = true; setBuilding(false);
+      return undefined;
+    }
+    const vw = window.innerWidth, vh = window.innerHeight;
+    Cur.max = vw < 820 ? 2 : 4;
+    const all = [...el.querySelectorAll('[data-b]')];
+    const fresh = window.scrollY < 48 && !isMacApp();
+    if (!fresh) { // reloaded mid-page: no theatre, just show what is on screen
+      all.forEach((n) => { if (n.getBoundingClientRect().top < vh) reveal(n); });
+      armed.current = true; setBuilding(false);
+      return undefined;
+    }
+    window.scrollTo(0, 0);
+    const intro = all.filter((n) => n.getBoundingClientRect().top < vh - 48);
+    const groups = Array.from({ length: Cur.max }, () => []);
+    intro.forEach((n, j) => { n.__st = 1; groups[j % Cur.max].push(n); });
+
+    const stop = (e) => {
+      if (!el.isConnected) { off(); return; } // eslint-disable-line no-use-before-define
+      if (e.type === 'keydown') {
+        if (!['PageDown', 'PageUp', 'End', 'Home', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) return;
+        if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) return;
+      }
+      finish(); // eslint-disable-line no-use-before-define
+    };
+    const off = () => { window.removeEventListener('wheel', stop); window.removeEventListener('touchmove', stop); window.removeEventListener('keydown', stop); };
+    window.addEventListener('wheel', stop, { passive: false });
+    window.addEventListener('touchmove', stop, { passive: false });
+    window.addEventListener('keydown', stop);
+
+    const corners = [[-40, -40], [vw + 40, -40], [vw + 40, vh + 40], [-40, vh + 40]];
+    for (let i = 0; i < Cur.max; i++) { place(i, corners[i][0], corners[i][1]); }
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return; finished = true;
+      Cur.skip = true;
+      intro.forEach(reveal);
+      document.querySelectorAll('.h3d-frame').forEach((f) => f.remove());
+      for (let i = 0; i < 4; i++) { grab(i, false); showCur(i, false); Cur.busy[i] = false; }
+      off();
+      armed.current = true;
+      setBuilding(false);
+      setTimeout(() => { Cur.skip = false; }, 160);
+    };
+    el.__skipBuild = finish;
+
+    Cur.skip = false;
+    // Start once fonts are in (max 600ms), so frames are drawn around text at its final size.
+    Promise.race([document.fonts?.ready, sleep(600)]).then(() => (finished ? null : Promise.race([
+      Promise.all(groups.map(async (g, i) => { await sleep(i * 100); for (const n of g) await dragReveal(i, n); })),
+      sleep(4500),
+    ]))).then(() => sleep(120)).then(finish);
+    return undefined;
+  }, [reduced]);
 
   /* B. One scroll loop: every scroll-linked effect lives here. Reads first, writes second. */
   useEffect(() => {
@@ -239,6 +373,18 @@ export default function CinematicHome(props) {
       const step = (now) => { const k = clamp((now - t0) / 1600); n.textContent = String(Math.round(to * easeOut(k))); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     };
+    const startBuild = async (n) => {
+      n.__st = 1;
+      let i = -1;
+      for (let tries = 0; tries < 30 && i < 0; tries++) {
+        i = Cur.busy.slice(0, Cur.max).indexOf(false);
+        if (i < 0) await sleep(150);
+      }
+      if (i < 0 || n.getBoundingClientRect().bottom < 0) { reveal(n); return; }
+      if (Cur.els[i] && Cur.els[i].style.opacity !== '1') place(i, Math.random() < 0.5 ? -60 : window.innerWidth + 60, window.innerHeight * (0.3 + Math.random() * 0.5));
+      await dragReveal(i, n);
+    };
+
     const update = () => {
       raf = 0;
       const vh = window.innerHeight, vw = window.innerWidth, y = window.scrollY;
@@ -335,10 +481,17 @@ export default function CinematicHome(props) {
       if (y >= max - 6) {
         rvs.forEach((n) => n.classList.add('in'));
         counts.forEach((n) => { if (!n.__cnt) startCount(n); });
-        builds.forEach((n) => { if (!n.__st) reveal(n); });
+        if (armed.current) builds.forEach((n) => { if (!n.__st) reveal(n); });
       }
-      // section entrances
-      if (armed.current) builds.forEach((n, k) => { const r = bdR[k]; if (r && !n.__st && r.top < vh * 0.92) reveal(n); });
+      // section builds
+      if (armed.current) {
+        builds.forEach((n, k) => {
+          const r = bdR[k];
+          if (!r) return;
+          if (r.bottom < 0 || vw < 820) { if (r.top < vh * 0.9) reveal(n); return; }
+          if (r.top < vh * 0.82) startBuild(n);
+        });
+      }
     };
     const req = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
@@ -534,10 +687,18 @@ export default function CinematicHome(props) {
   }
 
   return (
-    <div ref={root} className={`h3d${reduced ? ' h3d-reduced' : ' h3d-hide'}`}>
-      <SmoothScroll enabled={!isMacApp()} />
+    <div ref={root} className={`h3d${reduced ? ' h3d-reduced' : ' h3d-hide'}${building ? ' h3d-building' : ''}`}>
+      <SmoothScroll enabled={!building && !isMacApp()} />
+      <AgentLayer />
       <div className="h3d-bg" aria-hidden="true"><i /><i /><b className="orb o1" /><b className="orb o2" /><b className="orb o3" /></div>
       <div className="h3d-progress" aria-hidden="true"><i /></div>
+
+      {building && (
+        <div className="h3d-status" role="status" aria-live="polite">
+          <span className="pulse" /> Building your page
+          <button type="button" onClick={() => root.current?.__skipBuild?.()}>Skip</button>
+        </div>
+      )}
 
       <HolidayDecor holiday={holiday} on={festive} onToggle={toggleFestive} />
 
