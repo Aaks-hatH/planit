@@ -77,6 +77,8 @@ const Careers           = lazy(() => import('./pages/Careers'));
 const HomepageTest      = lazy(() => import('./pages/homepageTests/HomepageTest'));
 
 function PageLoader() {
+  // The homepage chunk arrives quickly; a logo flashing for a split second looks like a glitch.
+  if (window.location.pathname === '/') return <div style={{ minHeight: '100dvh', background: '#05050f' }} />;
   return <BrandedLoader dark />;
 }
 
@@ -289,8 +291,10 @@ function MaintenanceGate({ children }) {
     };
 
     check();
+    // Don't hold a blank screen on a slow router: show the app, and swap if maintenance turns out to be on.
+    const giveUp = setTimeout(() => setChecked(true), 400);
     const t = setInterval(check, 30_000);
-    return () => clearInterval(t);
+    return () => { clearTimeout(giveUp); clearInterval(t); };
   }, []);
 
   const path = window.location.pathname;
