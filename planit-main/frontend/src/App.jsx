@@ -74,6 +74,7 @@ const ForgotPassword    = lazy(() => import('./pages/ForgotPassword'));
 const OrganizerLink     = lazy(() => import('./pages/OrganizerLink'));
 const ClaudeConnect     = lazy(() => import('./pages/ClaudeConnect'));
 const Careers           = lazy(() => import('./pages/Careers'));
+const HomepageTest      = lazy(() => import('./pages/homepageTests/HomepageTest'));
 
 function PageLoader() {
   return <BrandedLoader dark />;
@@ -498,6 +499,7 @@ const PAGE_TITLES = {
 };
 
 const PATTERN_TITLES = [
+  [/^\/admin\/homepage-test(\/[^/]+)?\/?$/,   'Homepage Tests · PlanIt Admin'],
   [/^\/rsvp\/[^/]+$/,                        'RSVP · PlanIt'],
   [/^\/rsvp\/manage\//,                      'Manage Your RSVP · PlanIt'],
   [/^\/(e|event)\/[^/]+\/rsvp-dashboard$/,   'RSVP Dashboard · PlanIt'],
@@ -600,7 +602,7 @@ function RouteFade() {
 
 function GlobalOverlays() {
   const { pathname } = useLocation();
-  if (isEmbedPath(pathname)) return null;
+  if (isEmbedPath(pathname) || pathname.startsWith('/admin/homepage-test')) return null;
 
   return (
     <>
@@ -676,6 +678,7 @@ function App() {
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/admin/bug-reports" element={<Admin />} />
                 <Route path="/admin/security" element={<SecurityDashboard />} />
+                <Route path="/admin/homepage-test/:testId?" element={<HomepageTest />} />
                 <Route path="/dashboard" element={<ClientPortal />} />
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/privacy" element={<Privacy />} />
