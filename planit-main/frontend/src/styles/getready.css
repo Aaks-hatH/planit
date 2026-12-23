@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Hanken+Grotesk:wght@400;500;700&display=swap');
 /* Mac app "Get ready" flow and warnings. Colours come from tokens.css. */
 .gr { --c: var(--pi-blue-500); --on: var(--pi-white); --soft: var(--pi-blue-50); min-height: 100vh; background: var(--soft); color: var(--pi-ink-900); font-family: var(--font-body); padding-bottom: 3rem; }
 .gr-kitchen { --c: var(--pi-venue); --on: var(--pi-ink-950); --soft: var(--pi-venue-soft); }
@@ -40,3 +41,13 @@
 .gr-pill { position: fixed; right: 1rem; bottom: 1rem; z-index: var(--z-dropdown); display: flex; gap: .5rem; }
 .gr-pill > * { min-height: 3rem; display: flex; align-items: center; padding: 0 1.25rem; border: 0; border-radius: var(--r-pill); background: var(--pi-blue-500); color: var(--pi-white); font-weight: 700; box-shadow: var(--elev-3); cursor: pointer; }
 .gr-drawer { position: fixed; right: 1rem; bottom: 5rem; z-index: var(--z-modal); width: min(24rem, calc(100vw - 2rem)); max-height: 60vh; overflow: auto; background: var(--pi-white); color: var(--pi-ink-900); border-radius: var(--r-2xl); box-shadow: var(--elev-4); padding: 1rem; font-family: var(--font-body); }
+
+/* Same identity as the homepage and the Mac home screen. */
+.gr { --pi-ink-900: #0d0e1c; --c: #2236ff; --soft: #eceeff; font-family: 'Hanken Grotesk', var(--font-body); }
+.gr-kitchen { --c: var(--pi-venue); --soft: var(--pi-venue-soft); }
+.gr-manager { --c: var(--pi-live); --soft: var(--pi-live-soft); }
+.gr-head h1 { font-family: Unbounded, var(--font-display); letter-spacing: -.04em; }
+.gr-card { border: 2px solid var(--pi-ink-900); border-radius: 12px; box-shadow: 8px 8px 0 var(--pi-ink-900); }
+.gr-btn { border-radius: 8px; box-shadow: 3px 3px 0 var(--pi-ink-900); }
+.gr-role { border: 2px solid var(--pi-ink-900); background: #2236ff; }
+.gr-party { contain: strict; }
