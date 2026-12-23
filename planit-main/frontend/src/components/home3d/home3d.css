@@ -497,3 +497,6 @@
   .pi3d .h3d .br-grid{padding-left:18px;padding-right:18px}
 }
 @media(max-width:640px){.pi3d .h3d .br-hero{padding:104px 20px 40px}.pi3d .h3d .vcard dl div{flex-direction:column;gap:2px}.pi3d .h3d .vcard dd{text-align:left;max-width:none}}
+
+/* "Plan the night." stays on one line beside the signup panel */
+@media(min-width:1021px){.pi3d .h3d .h3d-hero h1{font-size:clamp(46px,4.7vw,76px)}}
