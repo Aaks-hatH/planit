@@ -12,57 +12,74 @@ const make = (category) => (id, title, icon, tags, { what, when, steps, test, fa
     { type: 'faq', items: fail.map(([q, a]) => ({ q, a })) },
   ],
 });
-const mac = make('Mac App');
 const ts = make('Table Service');
 
+// Mac articles: short words, exact button names, one action per step.
+const mac = (id, title, icon, tags, { intro, before, steps, done, fail }) => ({
+  id, title, icon, category: 'Mac App', tags,
+  content: [
+    { type: 'intro', text: intro },
+    ...(before ? [{ type: 'callout', variant: 'info', text: `Before you start: ${before}` }] : []),
+    { type: 'steps', items: steps.map(([t, body]) => ({ title: t, body })) },
+    { type: 'callout', variant: 'info', text: `You are done when: ${done}` },
+    { type: 'faq', items: fail.map(([q, a]) => ({ q, a })) },
+  ],
+});
+
 export const MAC_ARTICLES = [
-  mac('mac-overview', 'What the Mac app does', Laptop, ['mac', 'desktop', 'get ready', 'setup'], {
-    what: 'PlanIt on your Mac, with printing, a guest welcome screen and a door lock.', when: 'At the front door, in the kitchen, or for the person running the room.',
-    steps: [['Open your event', 'Choose it in the list, or paste its link.'], ['Choose Get ready', 'Say whether this Mac is for the front door, the kitchen or a manager.'], ['Follow one step at a time', 'Each step has a test.'], ['Check the readiness list', 'A green tick means PlanIt checked it or you said it worked.']],
-    test: 'The readiness list shows what is still missing.',
-    fail: [['I do not see Get ready', 'Open an event first. If the page asks you to update, see Updating the Mac app.']],
+  mac('mac-overview', 'Start here: set up your Mac', Laptop, ['mac', 'desktop', 'get ready', 'setup'], {
+    intro: 'The Mac app can print name badges and kitchen tickets, greet guests on a second screen, and lock a check-in station. The Get ready list walks you through setting up and testing each one.',
+    before: 'Create your event, or have opened it on this Mac once.',
+    steps: [['Open Get ready', 'On the home page, find your event under Events on this device and click Get ready. If you are already on the event page, click Get ready there.'], ['Pick what this Mac is for', 'For an event: Front door or Manager. For a restaurant or venue: Host stand, Kitchen or Manager.'], ['Do each step', 'Click the blue button, then answer the question about what happened. You can skip a step and come back.'], ['Check the list', 'A green tick means it is checked. Ticks from your tests last 2 days, so test again close to your event.']],
+    done: 'The title says your station is ready. The door lock is optional.',
+    fail: [['I cannot find Get ready', 'Open your event first. The Get Ready item in the menu bar only works while an event page is open.'], ['I picked the wrong job for this Mac', 'At the top of Get ready, click Change what this Mac does.']],
   }),
-  mac('mac-printing', 'Name badges and kitchen tickets', Printer, ['mac', 'badge', 'printer'], {
-    what: 'A badge with the guest’s name and table, printed when they check in on this Mac.', when: 'When guests should wear their names.',
-    steps: [['Connect the printer', 'Turn it on, load labels and add it in System Settings, Printers and Scanners.'], ['Open Get ready', 'Choose Front door.'], ['Choose the printer and badge size', 'Then press Use this printer. Badge printing turns on.'], ['Print a test badge', 'Answer whether it looked right.']],
-    test: 'Press Print test badge and look at the paper.',
-    fail: [['Nothing came out', 'Check power, paper and cable. Open the printer queue on the Mac, remove stuck jobs and test again.'], ['It is cut off or blank', 'Choose the badge size that matches the labels, and check the roll is the right way up.'], ['A real badge failed', 'Press Print it again in the warning, or write the badge by hand.']],
+  mac('mac-printing', 'Print name badges', Printer, ['mac', 'badge', 'printer'], {
+    intro: 'When you check a guest in on this Mac, it can print a badge with their name and table.',
+    before: 'Turn the printer on, load labels, and add it on your Mac under System Settings, then Printers & Scanners.',
+    steps: [['Open Get ready', 'Choose Front door, then the badge step.'], ['Choose your printer and badge size', 'Sizes are 4 × 3 in and 4 × 2.25 in. Pick the one that matches your labels.'], ['Click Use this printer and turn printing on', 'This button shows when something needs saving.'], ['Click Print test badge', 'Look at the paper, then answer Did it print correctly?']],
+    done: 'The test badge looks right and the step has a green tick.',
+    fail: [['Nothing came out', 'Check power, labels and cable. Open the printer’s queue on your Mac, delete stuck jobs and print the test again.'], ['The badge is cut off or blank', 'Change the badge size, and check the labels are loaded the right way up.'], ['A guest’s badge did not print', 'Click Print it again in the warning, or write the badge by hand.'], ['Guests checked in on a phone get no badge', 'Badges only print for check-ins made on this Mac.']],
   }),
-  mac('mac-kitchen', 'Kitchen tickets on the Mac', ChefHat, ['mac', 'ticket', 'kitchen', 'allergy', 'dietary', 'reprint'], {
-    what: 'A paper copy of each new order, with allergies in a large box. It is a backup, not your only allergy check.', when: 'Table service, on the Mac in the kitchen.',
-    steps: [['Connect an 80 mm receipt printer', 'Load paper and add it on the Mac.'], ['Open Get ready and choose Kitchen', 'Pick the ticket printer. Ticket printing turns on.'], ['Print a test ticket', 'Check the allergy box is easy to read.'], ['Open the kitchen screen', 'Leave it open all service. Tickets only print while it is open.']],
-    test: 'Press Print test ticket. It is marked TEST. DO NOT COOK.',
-    fail: [['A ticket did not print', 'Tell the kitchen now, using the order and allergy shown in the warning. Then press Print again.'], ['An order is listed as not printed', 'Printing was off when it arrived. Press Tickets, then Print.'], ['I need another copy', 'Press Tickets and choose Print again. The copy is marked reprint.'], ['The connection dropped', 'The last orders stay on screen but may be out of date. Take new orders on paper.'], ['Allergies', 'Always confirm allergies with the server, out loud. A printer can fail or a ticket can get lost.']],
+  mac('mac-kitchen', 'Print kitchen tickets', ChefHat, ['mac', 'ticket', 'kitchen', 'allergy', 'dietary', 'reprint'], {
+    intro: 'For restaurants and venues. The Mac prints each new order, with allergies in a large box. Tickets are a backup, so always confirm allergies with the server out loud.',
+    before: 'Connect an 80 mm receipt printer and add it under System Settings, then Printers & Scanners.',
+    steps: [['Open Get ready', 'Choose Kitchen, then the ticket step.'], ['Choose your ticket printer', 'Click Use this printer and turn printing on.'], ['Click Print test ticket', 'The paper says TEST. DO NOT COOK. Check the allergy box is easy to read.'], ['Open the kitchen screen', 'Leave it open for the whole service. Tickets only print while it is open.']],
+    done: 'Both steps have green ticks and the kitchen screen says it is receiving orders.',
+    fail: [['A warning says a ticket did not print', 'Tell the kitchen the order and allergy shown. Then click Print again, or I told the kitchen.'], ['Some orders were not printed', 'Printing was off when they arrived. Click Tickets, then Print next to each one.'], ['I need another copy', 'Click Tickets, then Print again. The copy is marked reprint.'], ['The connection dropped', 'The screen may be out of date. Take new orders on paper until it is back.']],
   }),
-  mac('mac-welcome', 'Guest welcome screen', Laptop, ['mac', 'welcome', 'second screen'], {
-    what: 'A screen facing guests that greets them by name and shows their table.', when: 'At a front door with a second display.',
-    steps: [['Connect a second screen', 'Use a cable, or an iPad as a display.'], ['Open Get ready', 'Choose Front door and go to the welcome screen step.'], ['Press Show a test guest', 'The screen should greet Alex Example.']],
-    test: 'Stand where guests stand and read the test greeting.',
-    fail: [['It opened on my own screen', 'In System Settings, Displays, turn mirroring off. Close the welcome screen and open it again.']],
+  mac('mac-welcome', 'Greet guests on a second screen', Laptop, ['mac', 'welcome', 'second screen'], {
+    intro: 'A screen that faces your guests. After a check-in on this Mac it shows their name and table for a few seconds.',
+    before: 'Connect a second display. In System Settings, then Displays, make sure it is not mirroring your main screen.',
+    steps: [['Open Get ready', 'Choose Front door, then the welcome screen step.'], ['Click Show a test guest', 'The second screen should greet Alex Example.'], ['Stand where guests will stand', 'Check you can read it from there.']],
+    done: 'You answer Yes to Did it look right? Press Command + Shift + W any time to open or close the screen.',
+    fail: [['It opened on my own screen', 'Turn off mirroring, close the welcome screen, then open it again.']],
   }),
   mac('mac-checkin', 'Practise a check-in', DoorOpen, ['mac', 'check in', 'practice'], {
-    what: 'One real check-in of a pretend guest.', when: 'Before doors open, especially with a new volunteer.',
-    steps: [['Add a guest called Test', 'A practice check-in is saved like any other.'], ['Open check-in', 'Type Test in the search box.'], ['Check them in', 'The badge and welcome screen respond if they are set up.']],
-    test: 'Readiness shows a tick once PlanIt sees the check-in.',
-    fail: [['I cannot find the guest', 'Check the spelling and that you are in the right event.']],
+    intro: 'Try one check-in before guests arrive. It is a good way to train a new volunteer.',
+    before: 'Add a guest named Test. The practice check-in is saved like a real one.',
+    steps: [['Open Get ready', 'Choose Front door, then the practice step, and click Open check-in.'], ['Find your test guest', 'Type Test in the search box.'], ['Check them in', 'The badge prints and the welcome screen updates if you set them up.'], ['Go back', 'Click Get ready to return to your list.']],
+    done: 'The practice step has a green tick.',
+    fail: [['I cannot find the guest', 'Check the spelling and that you opened the right event.']],
   }),
-  mac('mac-camera', 'QR scanner camera', Camera, ['mac', 'camera', 'qr'], {
-    what: 'The Mac camera reading guests’ QR codes.', when: 'When guests arrive with QR invites.',
-    steps: [['Open Get ready', 'Go to the camera step.'], ['Press Test camera', 'Click Allow if the Mac asks.'], ['Hold up a QR code', 'Check the picture is clear.']],
-    test: 'You should see yourself in the preview.',
-    fail: [['No picture', 'In System Settings, Privacy and Security, Camera, switch PlanIt on and reopen it.'], ['Still not working', 'Search for guests by name. It works without a camera.']],
+  mac('mac-camera', 'Scan QR codes with the camera', Camera, ['mac', 'camera', 'qr'], {
+    intro: 'Your Mac’s camera can read the QR codes on guests’ invites.',
+    steps: [['Open Get ready', 'Choose Front door or Host stand, then the camera step.'], ['Click Test camera', 'If your Mac asks to use the camera, click Allow.'], ['Hold up a QR code', 'Check that the picture is clear.']],
+    done: 'You can see the picture and answer Yes to Did it look right?',
+    fail: [['There is no picture', 'Go to System Settings, then Privacy & Security, then Camera. Turn PlanIt on and reopen the app.'], ['The code will not scan', 'Find the guest by name instead.']],
   }),
-  mac('mac-door', 'Welcome screen and door mode', DoorOpen, ['mac', 'door', 'pin', 'kiosk', 'lock'], {
-    what: 'Door mode fills the screen with check-in until someone types your staff PIN.', when: 'When volunteers or guests can reach the Mac.',
-    steps: [['Open Get ready', 'Go to the door lock step.'], ['Press Set PIN and lock', 'Type 4 to 8 digits. Check-in opens full screen.'], ['Unlock once', 'Press Command, Shift and D, then type the PIN.']],
-    test: 'Unlocking with your PIN earns the tick.',
-    fail: [['Forgot the PIN', 'Hold the power button to shut down the Mac, then start it again.']],
+  mac('mac-door', 'Lock the Mac to check-in (door mode)', DoorOpen, ['mac', 'door', 'pin', 'kiosk', 'lock'], {
+    intro: 'Door mode keeps the Mac full screen on check-in until someone enters your staff PIN. Use it if guests or volunteers can reach the Mac.',
+    steps: [['Open Get ready', 'Choose Front door or Manager, then the door lock step.'], ['Click Set PIN and lock', 'Type a PIN of 4 to 8 digits. Check-in fills the screen.'], ['Practise unlocking', 'Press Command + Shift + D and type the same PIN.'], ['Lock it again for your event', 'Press Command + Shift + D and choose a PIN.']],
+    done: 'You have unlocked it once with your PIN.',
+    fail: [['I forgot the PIN', 'Hold the power button until the Mac turns off, then start it again.']],
   }),
-  mac('mac-updates', 'Updating the Mac app', RefreshCw, ['mac', 'update', 'version', 'question mark'], {
-    what: 'The Mac app can replace itself with a newer version.', when: 'Before your event day, not during it.',
-    steps: [['Keep PlanIt in Applications', 'Updates do not work from the disk image.'], ['Check now', 'In the menu bar, click PlanIt, then Check for Updates.'], ['Choose Restart now', 'macOS may ask for the camera and microphone again.']],
-    test: 'Check for Updates should say you are up to date.',
-    fail: [['There is a question mark in the Dock', 'Drag that icon off the Dock. Download PlanIt again, drag it into Applications and open it. Events stored online are not affected.'], ['The update could not be installed', 'Download PlanIt again from the website and replace the old copy.']],
+  mac('mac-updates', 'Update the Mac app', RefreshCw, ['mac', 'update', 'version', 'question mark'], {
+    intro: 'The app can update itself. Do this before your event day, not during it.',
+    before: 'PlanIt must be in your Applications folder. Leave door mode.',
+    steps: [['Open the PlanIt menu', 'It is in the bar at the top of your screen.'], ['Click Check for Updates', 'If there is a new version, choose to restart.'], ['Allow access again if asked', 'Your Mac may ask about the camera and microphone.']],
+    done: 'Check for Updates says PlanIt is up to date.',
+    fail: [['There is a question mark in the Dock', 'Drag that icon off the Dock. Download PlanIt again, drag it into Applications and open it. Your online events are safe.'], ['The update could not be installed', 'Download PlanIt again from the website and replace the old copy.']],
   }),
 
   ts('ts-overview', 'Getting started with Table Service mode', UtensilsCrossed, ['table service', 'restaurant', 'setup', 'create', 'floor', 'kitchen', 'server'], {
