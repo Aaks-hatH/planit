@@ -67,6 +67,8 @@ export default defineConfig({
         // the fresh HTML. Without a cached shell, any page not visited before could not open offline.
         globPatterns: ['index.html', '**/*.{js,css,ico,png,svg,woff,woff2}'],
         importScripts: ['sw-offline-shell.js'],
+        // Admin-only homepage tests are not part of the offline app.
+        globIgnores: ['**/homepage-tests/**'],
         // Navigations are handled by sw-offline-shell.js (network first, precached shell as fallback)
         // and the NetworkFirst runtime route below, so the built-in precache fallback stays off.
         navigateFallback: null,
