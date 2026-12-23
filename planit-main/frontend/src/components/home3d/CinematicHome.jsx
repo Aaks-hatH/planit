@@ -17,6 +17,8 @@ import { SmoothScroll } from '../liquid/LiquidKit';
 import './home3d.css';
 
 const SpatialWorld = lazy(() => import('./SpatialWorld'));
+// The Mac app keeps the same homepage but skips its heaviest effects so it stays smooth.
+const isMacApp = () => typeof window !== 'undefined' && !!window.planitMac;
 const hasWebGL = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
 
 /* ── helpers ───────────────────────────────────────────────────────────── */
@@ -249,7 +251,7 @@ export default function CinematicHome(props) {
   const mouse = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const [reduced] = useState(prefersReduced);
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 820);
-  const [building, setBuilding] = useState(() => !selectedBranch && !prefersReduced() && typeof window !== 'undefined' && window.scrollY < 48);
+  const [building, setBuilding] = useState(() => !selectedBranch && !prefersReduced() && !isMacApp() && typeof window !== 'undefined' && window.scrollY < 48);
   const [gl, setGl] = useState(false);
   const [worldOn, setWorldOn] = useState(false);
   const [active, setActive] = useState(0);
@@ -258,7 +260,7 @@ export default function CinematicHome(props) {
   const [brandIdx, setBrandIdx] = useState(0);
   const BRANDS = [['#6d7dff', 'Midnight'], ['#ff7ac6', 'Rosé'], ['#12a36b', 'Evergreen'], ['#ff7a2f', 'Ember']];
 
-  useEffect(() => { setGl(hasWebGL()); }, []);
+  useEffect(() => { setGl(!isMacApp() && hasWebGL()); }, []);
   useEffect(() => {
     const on = () => setMobile(window.innerWidth < 820);
     window.addEventListener('resize', on); return () => window.removeEventListener('resize', on);
@@ -279,7 +281,7 @@ export default function CinematicHome(props) {
     const vw = window.innerWidth, vh = window.innerHeight;
     Cur.max = vw < 820 ? 2 : 4;
     const all = [...el.querySelectorAll('[data-b]')];
-    const fresh = window.scrollY < 48;
+    const fresh = window.scrollY < 48 && !isMacApp();
     if (!fresh) { // reloaded mid-page: no theatre, just show what is on screen
       all.forEach((n) => { if (n.getBoundingClientRect().top < vh) reveal(n); });
       armed.current = true; setBuilding(false);
@@ -675,7 +677,7 @@ export default function CinematicHome(props) {
 
   return (
     <div ref={root} className={`h3d${reduced ? ' h3d-reduced' : ' h3d-hide'}${building ? ' h3d-building' : ''}`}>
-      <SmoothScroll enabled={!building} />
+      <SmoothScroll enabled={!building && !isMacApp()} />
       <AgentLayer />
       <div className="h3d-bg" aria-hidden="true"><i /><i /><b className="orb o1" /><b className="orb o2" /><b className="orb o3" /></div>
       <div className="h3d-progress" aria-hidden="true"><i /></div>
