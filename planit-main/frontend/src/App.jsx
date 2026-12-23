@@ -9,7 +9,6 @@ import { isEmbedPath } from './utils/embed';
 import BrandedLoader from './components/BrandedLoader';
 import MacAlerts from './components/MacAlerts';
 import GetReady from './pages/GetReady';
-import MacHome from './pages/MacHome';
 import { parseEventPath, brandedTitle, getPreload, getCachedBrand, fetchBrand } from './utils/eventBrand';
 
 // ─── Lazy-loaded pages — each page is a separate JS chunk loaded on demand ────
@@ -316,7 +315,6 @@ function HomeRoute() {
   const { isWL } = useWhiteLabel();
   const { search } = useLocation(); // re-render when New event adds ?new=1
   const launchWizard = new URLSearchParams(search).get('new') === '1';
-  if (window.planitMac && !launchWizard) return <MacHome />;
   return isWL && !launchWizard ? <WLHome /> : <Home />;
 }
 
