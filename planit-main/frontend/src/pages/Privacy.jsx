@@ -2,8 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import PublicLayout from '../components/ui/PublicLayout';
 
-const LAST_UPDATED = 'June 9, 2026';
-const EFFECTIVE_DATE = 'June 9, 2026';
+const LAST_UPDATED = 'December 23, 2026';
+const EFFECTIVE_DATE = 'December 23, 2026';
 
 function Section({ number, title, children }) {
   return (
@@ -236,6 +236,7 @@ export default function Privacy() {
                 <li><strong>Render:</strong> Our cloud hosting provider. The PlanIt backend and frontend are deployed on Render's infrastructure.</li>
                 <li><strong>Cloudflare:</strong> Cloudflare infrastructure is used for network routing and provides IP-derived country and city signals used by our analytics system. No raw IP addresses are stored by PlanIt; only an anonymised daily-rotating hash is retained.</li>
                 <li><strong>Google Fonts:</strong> Font files are loaded from Google's CDN for display purposes. This involves your browser making a request to Google's servers. No personally identifiable information beyond standard HTTP headers (including IP address) is sent as part of this request.</li>
+                <li><strong>Open-Meteo, CelesTrak and wheretheiss.at:</strong> The homepage shows live weather and space station passes. Your browser contacts these services directly, which sends them your IP address. The city is taken from your device&rsquo;s time zone. Only if you choose &ldquo;Use my location&rdquo; are coordinates, rounded to roughly 10&nbsp;km, saved in your browser and sent to Open-Meteo. PlanIt&rsquo;s servers do not receive them.</li>
                 <li><strong>Google Analytics 4 (GA4):</strong> PlanIt uses Google Analytics 4 (measurement ID G-4H00MP64BG), a web analytics service operated by Google LLC, to collect page-view, session, and navigation data. GA4 uses cookies and similar technologies to measure platform usage in aggregate. Data collected by GA4 is transmitted to and processed by Google on servers which may be located outside your country. GA4 data collection is subject to your consent choice via the cookie consent banner — if you decline, the GA4 consent state is set to 'denied' and no data is sent to Google. Google's handling of data collected through GA4 is governed by Google's Privacy Policy (policies.google.com/privacy). You can also opt out of GA4 tracking globally at tools.google.com/dlpage/gaoptout.</li>
               </ul>
               <p className="mt-2">
