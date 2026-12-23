@@ -22,3 +22,37 @@ body .pl-test{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-in
 }
 body .pl-foot a{display:inline-block}
 @media (max-width:1000px){body .cp-nav ul.cp-nav__links{justify-content:flex-start}body .cp-nav__links li:first-child{margin-left:0}body .cp-nav__inner{padding-left:6px}}
+
+/* ── Readability ── */
+body .cp-nav__inner,body .cp-nav__inner[class]{background:#0b1730f2!important;border:2px solid #2b4670!important;padding-top:14px;padding-bottom:8px}
+body{--mu:#d6e4ea}
+body .g-hero h1{text-shadow:0 5px 0 var(--edge),0 0 34px #05091acc}
+body .g-hero h1 span{color:var(--leaf)}
+body .g-lead{color:#fff;font-size:1.22rem;text-shadow:0 2px 6px #05091a,0 0 18px #05091a}
+body .g-where,body .g-dive,body .g-mission{text-shadow:0 2px 6px #05091a}
+body .cp-section>.cp-container{background-color:#0b1730f5}
+body .cp-section .cp-card p,body .pl-faq p{font-size:1.02rem;line-height:1.65}
+body .cp-section,body [id]{scroll-margin-top:90px}
+/* the submarine's fact cards only show where there is a side margin for them */
+@media (max-width:1650px){body .fact{display:none}}
+body :focus-visible{outline:3px solid #ffd166;outline-offset:3px}
+
+/* ── Motion ── */
+@media (prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  body .g-hero>*{animation:pi-rise .7s cubic-bezier(.2,.8,.2,1) backwards}
+  body .g-hero h1{animation-delay:.08s}
+  body .g-hero h1 span{display:block;animation:pi-rise .7s .28s backwards}
+  body .g-lead{animation-delay:.4s}
+  body .g-hero .g-acts{animation-delay:.52s}
+  body .g-dive{animation:pi-bob 1.8s ease-in-out infinite}
+  body .pi-in{opacity:0;translate:0 34px;transition:opacity .6s,translate .6s cubic-bezier(.2,.8,.2,1)}
+  body .pi-in.pi-seen{opacity:1;translate:0 0}
+  body .cp-card,body .cp-btn{transition:transform .2s,box-shadow .2s,border-color .2s,opacity .6s,translate .6s}
+  body .cp-card:hover{transform:translateY(-6px);border-color:var(--leaf)}
+  body .cp-btn:hover{transform:translateY(-3px)}
+  body .cp-btn:active{transform:translateY(1px)}
+  body .pl-faq details[open] p{animation:pi-rise .35s}
+}
+@keyframes pi-rise{from{opacity:0;translate:0 24px}}
+@keyframes pi-bob{50%{translate:0 7px}}
