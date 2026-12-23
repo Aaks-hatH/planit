@@ -1488,6 +1488,8 @@ By accessing any component of the PlanIt platform, You acknowledge that:
     <link rel="dns-prefetch" href="//fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700;800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
+
     <!-- ═══════════════════════════════════════════════════
          SECURITY HEADERS (supplementary — main headers on server)
     ═══════════════════════════════════════════════════ -->
@@ -1533,6 +1535,10 @@ By accessing any component of the PlanIt platform, You acknowledge that:
       </div>
     </noscript>
     <div id="root"></div>
+    <script>
+      // Paint the homepage's own dark colour before React loads, so there is no white flash.
+      if (location.pathname === '/' && /^(localhost|(www\.)?planitapp\.(live|onrender\.com))$/.test(location.hostname)) document.body.style.background = '#05050f';
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
