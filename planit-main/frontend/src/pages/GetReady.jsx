@@ -3,17 +3,21 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Printer, DoorOpen, ChefHat, ClipboardList, Monitor, Camera, Lock, UserCheck, LayoutGrid, Clock, PartyPopper } from 'lucide-react';
 import { canSetup, confirm, getRole, inMac, run, saveRole, testedOk, useMacState } from '../utils/macSetup';
 import { useConnection } from '../components/MacAlerts';
-import { listSavedEvents } from '../utils/offlineEvent';
+import { useVenue } from '../utils/venue';
 import '../styles/getready.css';
 
 const ROLES = {
+  host: ['Host stand', 'Seat parties and manage the wait', LayoutGrid],
   door: ['Front door', 'Check guests in and print badges', DoorOpen],
   kitchen: ['Kitchen', 'Print order tickets and show the kitchen screen', ChefHat],
   manager: ['Manager', 'Look after the floor, the team and the door', ClipboardList],
 };
-const stepsFor = (role, venue) => (role === 'door' ? ['badge', 'welcome', 'checkin', 'camera', 'door']
-  : role === 'kitchen' ? ['ticket', 'kitchen']
-    : venue === false ? ['checkin', 'door'] : ['floor', 'server', 'wait', 'kitchen']);
+// Venues and events are different jobs, so they never share roles or steps.
+const rolesFor = (venue) => (venue ? ['host', 'kitchen', 'manager'] : ['door', 'manager']);
+const stepsFor = (role, venue) => {
+  if (venue) return role === 'host' ? ['floor', 'wait', 'camera'] : role === 'kitchen' ? ['ticket', 'kitchen'] : ['floor', 'server', 'wait', 'kitchen'];
+  return role === 'door' ? ['badge', 'welcome', 'checkin', 'camera', 'door'] : ['checkin', 'door'];
+};
 
 // name, icon, heading, explanation, help article
 const STEPS = {
@@ -39,9 +43,10 @@ export default function GetReady() {
   const navigate = useNavigate();
   const state = useMacState();
   const online = useConnection(base);
-  const saved = listSavedEvents(50).find((e) => base.endsWith(`/${e.subdomain || e.id}`) || base.endsWith(`/${e.id}`));
-  const venue = saved?.eventType ? saved.eventType === 'table-service' : undefined;
-  const [role, setRole] = useState(() => (getRole()?.base === base ? getRole().role : null));
+  const { venue, failed, retry } = useVenue(base);
+  const [picked, setRole] = useState(() => (getRole()?.base === base ? getRole().role : null));
+  // A role saved for the wrong kind of event is ignored.
+  const role = venue !== undefined && rolesFor(venue).includes(picked) ? picked : null;
   const [at, setAt] = useState(null); // step id, or null for the readiness list
   const [asking, setAsking] = useState(false);
   const [fix, setFix] = useState('');
@@ -55,7 +60,8 @@ export default function GetReady() {
   const go = (next) => { stopCamera(); setAt(next); setAsking(false); setFix(''); setDraft({}); };
 
   if (!inMac()) return <Navigate to={base} replace />;
-  if (!state) return <div className="gr"><p style={{ padding: 24 }}>Checking this Mac…</p></div>;
+  if (venue === undefined && failed) return <div className="gr"><div style={{ padding: 24 }}><p>Cannot reach PlanIt to load this event.</p><button type="button" className="gr-btn go" onClick={retry}>Try again</button></div></div>;
+  if (!state || venue === undefined) return <div className="gr"><p style={{ padding: 24 }}>Checking this Mac…</p></div>;
 
   const old = !canSetup();
   const list = role ? stepsFor(role, venue) : [];
@@ -140,9 +146,9 @@ export default function GetReady() {
         <div className="gr-card">
           {old && <div className="gr-box warn" style={{ margin: '0 0 1rem' }}>This copy of the Mac app is older. To choose printers and turn printing on, use Front Desk in the menu bar, then update PlanIt (PlanIt menu, Check for Updates).</div>}
 
-          {!role && Object.entries(ROLES).filter(([k]) => k !== 'kitchen' || venue !== false).map(([k, [title, sub, RoleIcon]]) => (
+          {!role && rolesFor(venue).map((k) => [k, ROLES[k]]).map(([k, [title, sub, RoleIcon]]) => (
             <button key={k} type="button" className={`gr-btn gr-role ${k}`} onClick={() => { setRole(k); saveRole({ role: k, base }); go(stepsFor(k, venue)[0]); }}>
-              <RoleIcon size={36} aria-hidden="true" /><span>{title}<small>{sub}</small></span>
+              <RoleIcon size={36} aria-hidden="true" /><span>{title}<small>{k === 'manager' && !venue ? 'Look after the door and check-in' : sub}</small></span>
             </button>
           ))}
 
@@ -200,7 +206,7 @@ export default function GetReady() {
                 );
               })}
               {role === 'kitchen' && <div className="gr-box warn">Printed tickets are a backup, not your only allergy check. Read the kitchen screen and confirm allergies with the server.</div>}
-              <button type="button" className="gr-btn go" onClick={() => navigate(role === 'door' || venue === false ? `${base}/checkin` : `${base}/${role === 'kitchen' ? 'kitchen' : 'floor'}`)}>
+              <button type="button" className="gr-btn go" onClick={() => navigate(!venue ? `${base}/checkin` : `${base}/${role === 'kitchen' ? 'kitchen' : 'floor'}`)}>
                 {done ? <><PartyPopper aria-hidden="true" /> Start the event</> : 'Start anyway'}
               </button>
             </>
