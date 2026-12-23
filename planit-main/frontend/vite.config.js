@@ -195,12 +195,8 @@ export default defineConfig({
           if (id.includes('/src/components/ui/')) {
             return 'ui-shared';
           }
-          // Admin panel is large and only ever used by organizers — keep it isolated
-          if (id.includes('/src/pages/Admin') ||
-              id.includes('/src/pages/SecurityDashboard') ||
-              id.includes('/src/components/PlatformAnalyticsDashboard')) {
-            return 'admin';
-          }
+          // No manual 'admin' chunk: it swallowed shared code, so every visitor downloaded the whole
+          // admin panel before the homepage could start. Lazy routes already split it.
           // Venue and white-label pages are already lazy routes, so Rollup splits them on the dynamic imports.
           // (Manual 'venue' and 'whitelabel' chunks imported each other, which crashed the app with a
           // circular-chunk error: "Cannot access 'Qr' before initialization".)
