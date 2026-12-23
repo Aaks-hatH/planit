@@ -36,7 +36,7 @@ function Alerts() {
   const state = useMacState();
   const online = useConnection(base);
   const [show, setShow] = useState(false);
-  const mine = getRole()?.base === base ? getRole().role : null;
+  const mine = base && getRole()?.base === base ? getRole().role : null;
 
   useEffect(() => {
     // The app menu's "Get Ready" (and the old guide item) sends this event.
