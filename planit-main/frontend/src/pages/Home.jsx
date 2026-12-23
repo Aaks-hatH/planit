@@ -1,5 +1,5 @@
 import { saveEventMeta } from '../utils/offlineEvent';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calendar, Users, MessageSquare, BarChart3, FileText, Shield, Copy, Check, Lock, ArrowRight, ArrowUpRight,
@@ -1558,7 +1558,7 @@ background:var(--bg);color:var(--ink);font:400 16px/1.6 'Hanken Grotesk',system-
 `;
 
 function InjectCSS() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const id = 'planit-home-styles';
     let s = document.getElementById(id);
     if (!s) { s = document.createElement('style'); s.id = id; s.textContent = CSS; document.head.appendChild(s); }
