@@ -11,6 +11,7 @@ Disallow: /e/*/staff
 Disallow: /e/*/checkin
 Disallow: /dashboard
 Disallow: /admin
+Disallow: /homepage-tests/
 Disallow: /api/
 
 # Allow important public pages explicitly
