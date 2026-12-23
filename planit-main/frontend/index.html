@@ -1537,7 +1537,11 @@ By accessing any component of the PlanIt platform, You acknowledge that:
     <div id="root"></div>
     <script>
       // Paint the homepage's own dark colour before React loads, so there is no white flash.
-      if (location.pathname === '/' && /^(localhost|(www\.)?planitapp\.(live|onrender\.com))$/.test(location.hostname)) document.body.style.background = '#05050f';
+      if (location.pathname === '/' && /^(localhost|(www\.)?planitapp\.(live|onrender\.com))$/.test(location.hostname)) {
+        document.body.style.background = '#05050f';
+        // Logo and moving bar while the app downloads. React replaces this.
+        document.getElementById('root').innerHTML = '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px"><img src="/planit-icon.svg" alt="" width="48" height="48"><span style="width:96px;height:2px;background:rgba(255,255,255,.12);overflow:hidden"><i style="display:block;width:40%;height:100%;background:#5f84ff;animation:boot 1.1s ease-in-out infinite"></i></span></div><style>@keyframes boot{from{transform:translateX(-100%)}to{transform:translateX(250%)}}</style>';
+      }
     </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
