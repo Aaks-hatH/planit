@@ -21,6 +21,7 @@ import { eventAPI } from '../services/api';
 import toast from '../utils/toast';
 import SeatingMap from '../components/SeatingMap';
 import QrScanner from '../components/QrScanner';
+import { saveEventMeta } from '../utils/offlineEvent';
 import FeatureTour from '../components/tour/FeatureTour';
 
 // ── Utilities ────────────────────────────────────────────────────────────────
@@ -2796,6 +2797,11 @@ export default function TableService() {
   const settings   = floorData.settings || {};
   const isTableService = !!floorData.isTableServiceMode;
   const isEnterprise   = !!floorData.isEnterpriseMode;
+
+  // Remember this as a venue, so the Mac app lists it with venue screens only.
+  useEffect(() => {
+    if (eid && isTableService) saveEventMeta(subdomain || eid, { id: eid, venue: true, title: floorData.restaurantName, subdomain });
+  }, [eid, isTableService, floorData.restaurantName, subdomain]);
 
   const tableCounts = {
     available: tables.filter(t => { const s = tableStates.find(x => x.tableId === t.id); return !s || s.status === 'available'; }).length,
