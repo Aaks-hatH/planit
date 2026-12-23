@@ -14,6 +14,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Menu, X, AlertCircle, MousePointer2, Calendar, Zap, CheckSquare, Share2 } from 'lucide-react';
 import { SmoothScroll } from '../liquid/LiquidKit';
+import LiveSky from '../../live/LiveSky';
+import HolidayDecor, { HolidayHat } from '../../live/HolidayDecor';
+import { activeHolidays } from '../../live/holidays';
 import './home3d.css';
 
 const SpatialWorld = lazy(() => import('./SpatialWorld'));
@@ -258,6 +261,9 @@ export default function CinematicHome(props) {
   const armed = useRef(false);
   const started = useRef(false);
   const [brandIdx, setBrandIdx] = useState(0);
+  const [holiday] = useState(() => activeHolidays()[0] || null);
+  const [festive, setFestive] = useState(() => { try { return localStorage.getItem('planit-decor') !== 'off'; } catch { return true; } });
+  const toggleFestive = () => setFestive((v) => { try { localStorage.setItem('planit-decor', v ? 'off' : 'on'); } catch { /* storage blocked */ } return !v; });
   const BRANDS = [['#6d7dff', 'Midnight'], ['#ff7ac6', 'Rosé'], ['#12a36b', 'Evergreen'], ['#ff7a2f', 'Ember']];
 
   useEffect(() => { setGl(!isMacApp() && hasWebGL()); }, []);
@@ -689,9 +695,11 @@ export default function CinematicHome(props) {
         </div>
       )}
 
+      <HolidayDecor holiday={holiday} on={festive} onToggle={toggleFestive} />
+
       {/* NAV */}
       <header className="h3d-nav" data-b>
-        <a href="#top" className="brand" aria-label={`${brand} home`} onClick={(e) => goHash(e, '#top')}><Logo size={28} /><span>{brand}</span></a>
+        <a href="#top" className="brand" aria-label={`${brand} home`} onClick={(e) => goHash(e, '#top')}><Logo size={28} />{festive && <HolidayHat holiday={holiday} />}<span>{brand}</span></a>
         <nav className="links" aria-label="Primary">
           {nav.map(([l, h]) => <a key={l} href={h} onClick={(e) => goHash(e, h)}>{l}</a>)}
         </nav>
@@ -711,6 +719,7 @@ export default function CinematicHome(props) {
         {inBranch ? branchNode : (<>
         {/* HERO */}
         <section className="h3d-hero" onPointerMove={onHeroMove}>
+          <LiveSky festive={festive} />
           <div className="hero-copy">
             <span className="kick" data-b><i /> For event teams &amp; venues</span>
             <h1 data-b>Plan the night.<br /><em>Run the door.</em></h1>
