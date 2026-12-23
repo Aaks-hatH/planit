@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WifiOff, X } from 'lucide-react';
 import { listSavedEvents, forgetSavedEvent } from '../utils/offlineEvent';
+import { venueFromMeta, fetchVenue } from '../utils/venue';
 
 /**
  * SavedEvents — "Events on this device" for the home page.
@@ -22,6 +23,19 @@ export default function SavedEvents() {
     return () => { window.removeEventListener('offline', down); window.removeEventListener('online', up); };
   }, []);
 
+  // Mac app: table service venues get Floor instead of Check-in, so look up any we don't know yet.
+  const isMac = typeof window !== 'undefined' && !!window.planitMac;
+  useEffect(() => {
+    if (!isMac) return undefined;
+    let live = true;
+    const unknown = listSavedEvents().filter((m) => venueFromMeta(m) === undefined);
+    if (unknown.length) {
+      Promise.allSettled(unknown.map((m) => fetchVenue(m.subdomain ? 'e' : 'event', m.subdomain || m.id)))
+        .then(() => { if (live) refresh(); });
+    }
+    return () => { live = false; };
+  }, [isMac, refresh]);
+
   if (events.length === 0) return null;
 
   const base = (m) => (m.subdomain ? `/e/${m.subdomain}` : `/event/${m.id}`);
@@ -38,7 +52,12 @@ export default function SavedEvents() {
           <li key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,.14)', borderRadius: 10, padding: '8px 8px 8px 12px' }}>
             <span style={{ flex: 1, minWidth: 0, color: '#fff', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title || m.subdomain || 'Event'}</span>
             <button onClick={() => navigate(base(m))} style={{ ...btn, background: '#fff', color: '#0d0e1c' }}>Open</button>
-            <button onClick={() => navigate(`${base(m)}/checkin`)} style={{ ...btn, background: 'transparent', color: '#fff' }}>Check-in</button>
+            {isMac && venueFromMeta(m) ? (
+              <button onClick={() => navigate(`${base(m)}/floor`)} style={{ ...btn, background: 'transparent', color: '#fff' }}>Floor</button>
+            ) : (
+              <button onClick={() => navigate(`${base(m)}/checkin`)} style={{ ...btn, background: 'transparent', color: '#fff' }}>Check-in</button>
+            )}
+            {isMac && <button onClick={() => navigate(`${base(m)}/get-ready`)} style={{ ...btn, background: 'transparent', color: '#fff', whiteSpace: 'nowrap' }}>Get ready</button>}
             <button onClick={() => { forgetSavedEvent(m.id); refresh(); }} aria-label={`Remove ${m.title || 'event'} from this list`} style={{ minWidth: 44, minHeight: 44, background: 'transparent', border: 0, color: 'rgba(255,255,255,.75)', cursor: 'pointer' }}><X size={16} /></button>
           </li>
         ))}
