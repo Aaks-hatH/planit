@@ -56,6 +56,72 @@ function paintParticles(g, fx, colors, W, H, T) {
   g.globalAlpha = 1;
 }
 
+/* Cloud and fog texture: tileable fractal noise, built once per look and reused every frame. */
+const sheets = {};
+function noiseSheet(key, rgb, cover, seed) {
+  if (sheets[key]) return sheets[key];
+  const W = 512, H = 256, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x2 = c.getContext('2d'), img = x2.createImageData(W, H);
+  const at = (x, y) => rnd(seed + x * 57 + y * 131);
+  const ease = (t) => t * t * (3 - 2 * t);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = 0, amp = 0.5;
+    for (let o = 0; o < 5; o++) {
+      const cols = 4 << o, fx = (x / W) * cols, fy = (y / H) * (cols * 0.9), ix = Math.floor(fx), iy = Math.floor(fy), u = ease(fx - ix), w = ease(fy - iy), nx = (ix + 1) % cols;
+      const top = at(ix, iy) + (at(nx, iy) - at(ix, iy)) * u, bot = at(ix, iy + 1) + (at(nx, iy + 1) - at(ix, iy + 1)) * u;
+      v += (top + (bot - top) * w) * amp; amp *= 0.5;
+    }
+    const d = ease(Math.max(0, Math.min(1, (v - (1 - cover) * 0.75) * 2.6)));
+    const edge = ease(Math.min(1, y / 40, (H - y) / 130)); // soft top and bottom, never a straight line
+    const i = (y * W + x) * 4;
+    img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255 * d * edge;
+  }
+  x2.putImageData(img, 0, 0);
+  sheets[key] = c;
+  return c;
+}
+function drift(g, sheet, W, y, h, speed, alpha, T) {
+  const tile = Math.max(W, 900), off = wrap(T * speed, tile);
+  g.globalAlpha = alpha;
+  for (let x = off - tile; x < W; x += tile) g.drawImage(sheet, x, y, tile + 1, h);
+  g.globalAlpha = 1;
+}
+
+/* Rain in three depths: far drops are short, faint and slow; near ones long and quick. */
+function paintRain(g, W, H, T, slant) {
+  [[0.45, 9, 520, 0.14, 0.7], [0.35, 18, 760, 0.22, 1], [0.2, 32, 1050, 0.3, 1.4]].forEach(([share, len, speed, alpha, width], layer) => {
+    g.strokeStyle = `rgba(190,212,245,${alpha})`; g.lineWidth = width; g.beginPath();
+    for (let i = 0, n = Math.round((W / 3.2) * share); i < n; i++) {
+      const k = i + layer * 1000, v = speed * (0.85 + rnd(k + 7) * 0.3), l = len * (0.7 + rnd(k + 9) * 0.6);
+      const y = wrap(rnd(k + 500) * (H + 60) + T * v, H + 60) - 30, x = wrap(rnd(k + 400) * W + (y / speed) * slant * speed, W);
+      g.moveTo(x, y); g.lineTo(x + slant * l, y + l);
+    }
+    g.stroke();
+  });
+}
+
+/* Snow in three depths, each flake soft-edged and swaying on its own. */
+let flake;
+function paintSnow(g, W, H, T, slant) {
+  if (!flake) {
+    flake = document.createElement('canvas'); flake.width = flake.height = 32;
+    const f = flake.getContext('2d'), r = f.createRadialGradient(16, 16, 0, 16, 16, 16);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    f.fillStyle = r; f.fillRect(0, 0, 32, 32);
+  }
+  [[0.55, 2.5, 22, 0.4], [0.32, 4.5, 36, 0.6], [0.13, 8, 58, 0.75]].forEach(([share, size, speed, alpha], layer) => {
+    g.globalAlpha = alpha;
+    for (let i = 0, n = Math.round((W / 5) * share); i < n; i++) {
+      const k = i + layer * 1000, d = size * (0.7 + rnd(k + 3) * 0.7);
+      const y = wrap(rnd(k + 50) * (H + 20) + T * speed * (0.75 + rnd(k + 99) * 0.5), H + 20) - 10;
+      const x = wrap(rnd(k + 1) * W + Math.sin(T * (0.4 + rnd(k) * 0.6) + k) * (8 + size * 2) + T * slant * speed, W);
+      g.drawImage(flake, x, y, d, d);
+    }
+  });
+  g.globalAlpha = 1;
+}
+
 function paint(g, W, H, T, s) {
   g.clearRect(0, 0, W, H);
   const now = Date.now(), a = astronomy(now, s.place);
@@ -82,26 +148,31 @@ function paint(g, W, H, T, s) {
   }
 
   const wind = s.weather?.wind ?? 8, dir = Math.sin(((s.weather?.windDir ?? 270) * Math.PI) / 180) >= 0 ? -1 : 1;
-  if (['cloudy', 'rain', 'snow', 'storm'].includes(kind)) for (let i = 0; i < 7; i++) {
-    const r = 90 + rnd(i + 11) * 150, x = wrap(rnd(i + 12) * W + T * dir * (4 + wind / 4), W + r * 2) - r, y = H * (0.02 + rnd(i + 13) * 0.3);
-    const c = g.createRadialGradient(x, y, 0, x, y, r);
-    c.addColorStop(0, 'rgba(170,184,210,.16)'); c.addColorStop(1, 'rgba(170,184,210,0)');
-    g.save(); g.translate(x, y); g.scale(1, 0.45); g.translate(-x, -y); g.fillStyle = c; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore();
+  const slant = dir * Math.min(0.28, 0.05 + wind / 120), wet = kind === 'rain' || kind === 'storm';
+  if (kind === 'cloudy' || kind === 'snow' || wet) {
+    const heavy = wet || (s.weather?.cloud ?? 60) > 75;
+    const tone = wet ? [92, 104, 132] : [150, 162, 190];
+    const speed = dir * (3 + wind / 4);
+    drift(g, noiseSheet(`far${wet}${heavy}`, tone, heavy ? 0.72 : 0.52, 11), W, -H * 0.04, H * 0.62, speed * 0.55, wet ? 0.6 : 0.34, T);
+    drift(g, noiseSheet(`near${wet}${heavy}`, tone, heavy ? 0.6 : 0.42, 907), W, -H * 0.08, H * 0.48, speed, wet ? 0.55 : 0.3, T);
   }
-  if (kind === 'rain' || kind === 'storm') {
-    g.strokeStyle = 'rgba(180,208,255,.38)'; g.lineWidth = 1.2; g.beginPath();
-    for (let i = 0; i < W / 11; i++) { const x = wrap(rnd(i + 400) * W + T * dir * wind * 6, W), y = wrap(rnd(i + 500) * H + T * 620, H); g.moveTo(x, y); g.lineTo(x + dir * wind * 0.12, y + 13); }
-    g.stroke();
+  if (kind === 'fog') {
+    const haze = g.createLinearGradient(0, 0, 0, H);
+    haze.addColorStop(0, 'rgba(170,182,204,.06)'); haze.addColorStop(0.55, 'rgba(170,182,204,.17)'); haze.addColorStop(1, 'rgba(170,182,204,0)');
+    g.fillStyle = haze; g.fillRect(0, 0, W, H);
+    const mist = noiseSheet('mist', [184, 194, 214], 0.66, 313);
+    drift(g, mist, W, H * 0.12, H * 0.6, 7, 0.3, T);
+    drift(g, mist, W, H * 0.34, H * 0.55, -11, 0.24, T);
   }
-  if (kind === 'storm' && T % 9 < 0.12) { g.fillStyle = 'rgba(215,224,255,.14)'; g.fillRect(0, 0, W, H); }
-  if (kind === 'fog') { g.fillStyle = 'rgba(190,200,215,.12)'; g.fillRect(0, 0, W, H * 0.8); }
-  if (kind === 'snow') paintParticles(g, 'snow', ['#fff'], W, H, T);
+  if (wet) paintRain(g, W, H, T, slant);
+  if (kind === 'storm' && T % 9 < 0.12) { g.fillStyle = 'rgba(215,224,255,.1)'; g.fillRect(0, 0, W, H); }
+  if (kind === 'snow') paintSnow(g, W, H, T, slant * 0.6);
 
   if (s.festive && !s.still) {
     const h = HOLIDAYS[s.holiday];
     // Falling snow once is enough when it is really snowing; bats and fireworks wait for dusk.
     const dusk = h && (h.fx === 'bats' || h.fx === 'fireworks') && alt > 6 && !s.previewing;
-    if (h && h.fx !== 'lights' && !dusk && !(h.fx === 'snow' && kind === 'snow')) paintParticles(g, h.fx, h.colors, W, H, T);
+    if (h && h.fx !== 'lights' && !dusk && !(h.fx === 'snow' && ['snow', 'rain', 'storm', 'fog'].includes(kind))) paintParticles(g, h.fx, h.colors, W, H, T);
   }
 }
 
@@ -152,7 +223,7 @@ export default function LiveSky({ festive }) {
       const d = Math.min(window.devicePixelRatio || 1, 1.5);
       W = c.clientWidth; H = c.clientHeight; c.width = W * d; c.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); draw();
     };
-    const loop = (t) => { raf = requestAnimationFrame(loop); if (seen && !document.hidden && t - last > 32) { last = t; draw(t); } };
+    const loop = (t) => { raf = requestAnimationFrame(loop); if (seen && !document.hidden && t - last > 15) { last = t; draw(t); } };
     redraw.current = () => draw();
     const ro = new ResizeObserver(size); ro.observe(c);
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); io.observe(c);
