@@ -11,6 +11,7 @@ const { setting } = require('./settings');
 const { predict } = require('../botmodel/score');
 const S = mongoose.Schema, month = 30 * 86400;
 const Signal = mongoose.model('BotSignal', new S({ ip: { type: String, index: true }, kind: String, name: String, email: String, title: String, text: String, eventId: String,
+  vid: { type: String, index: true }, sid: { type: String, index: true },
   risk: Number, label: String, action: String, flagged: Boolean, verdict: String, ref: { type: String, index: true }, source: String, at: { type: Date, default: Date.now, expires: month } }));
 // Admin decisions are kept separately and do not expire. Only junk is stored: real people's details are not training data.
 const Lesson = mongoose.model('BotLesson', new S({ kind: String, name: String, email: String, title: String, text: String, label: String }, { timestamps: true }));
@@ -65,7 +66,7 @@ async function untagIp(ip) {
   await Signal.updateMany({ ip, action: 'allow' }, { $set: { flagged: false } });
 }
 
-async function record(ip, input, result, eventId) {
+async function record(ip, input, result, eventId, ids) {
   if (result.action !== 'block') {
     await redis.incrWithExpiry(`risk:recent:${ip}:${input.kind}`, 3600);
     await redis.incrWithExpiry(sameKey(input), 3600);
@@ -74,7 +75,33 @@ async function record(ip, input, result, eventId) {
   const flagged = result.action !== 'allow' || !!(await redis.get(`risk:tag:${ip}`));
   // Names, emails and text are kept only for flagged submissions.
   const { kind, name, email, title, text } = input;
-  await Signal.create({ ip, ...(flagged ? { kind, name, email, title, text } : { kind, title }), ...result, flagged, eventId });
+  await Signal.create({ ip, ...(flagged ? { kind, name, email, title, text } : { kind, title }), ...result, flagged, eventId, ...(ids || {}) });
+}
+
+// What the model alone thinks of some input. junk = sure enough to block with no other signal.
+function judge(input) {
+  const model = store.current();
+  if (!model) return { label: 'normal', bad: 0, junk: false };
+  const r = predict(model, input, undefined, false), bad = r.label === 'normal' ? 1 - r.confidence : r.confidence;
+  return { label: r.label, bad, junk: bad >= setting('bot.blockAt') };
+}
+const eventInput = e => ({ kind: 'event', name: e.organizerName || '', email: e.organizerEmail || '', title: e.title || '', text: e.description || '' });
+
+// Blocks an event that already exists. Returns true if it is blocked afterwards.
+// Needs e loaded with +spamVerdict +spamCleared. Nothing is deleted; "clear" in the admin panel undoes it.
+async function enforceEvent(e) {
+  if (e.spamCleared) return false;
+  if (e.spamVerdict === 'block') return true;
+  if (!setting('bot.blocking') || !judge(eventInput(e)).junk) return false;
+  const eventId = String(e._id);
+  // Events real people are already using are only flagged, for an admin to decide.
+  if (await require('../models/RSVPSubmission').exists({ eventId: e._id })) return false;
+  if (await require('../models/EventParticipant').exists({ eventId: e._id, role: { $nin: ['organizer', 'staff'] } })) return false;
+  if (await Signal.exists({ eventId, verdict: 'real' })) return false;
+  await require('../models/Event').updateOne({ _id: e._id, spamCleared: { $ne: true } }, { $set: { spamVerdict: 'block' } });
+  await Signal.updateMany({ eventId, verdict: null }, { $set: { action: 'block', flagged: true } });
+  require('../middleware/blockedEvents').invalidate();
+  return true;
 }
 
 let job = { state: 'idle' };
@@ -97,23 +124,25 @@ async function retrain() {
   w.on('error', e => { job = { state: 'error', error: e.message }; });
   w.on('exit', c => { if (c && job.state === 'running') job = { state: 'error', error: 'Training ran out of memory or stopped.' }; });
 }
-// Walks every existing event, 50 a minute, then starts again. It only flags: nothing is changed or deleted.
-const scan = { checked: 0, flagged: 0, rounds: 0, lastRun: null, error: null };
+// Walks every existing event, 50 a minute, then starts again. Obvious junk with no guests is blocked, the rest only flagged.
+const scan = { checked: 0, flagged: 0, blocked: 0, rounds: 0, lastRun: null, error: null };
 let cursor = null;
 async function scanStep() {
   const model = store.current();
   if (!model || mongoose.connection.readyState !== 1) return;
   if ((await redis.incrWithExpiry('risk:scanlock', 55)) !== 1) return; // one backend at a time
   const Event = require('../models/Event');
-  const events = await Event.find(cursor ? { _id: { $gt: cursor } } : {}, { title: 1, description: 1, organizerName: 1, organizerEmail: 1 }).sort({ _id: 1 }).limit(50).lean();
+  const events = await Event.find(cursor ? { _id: { $gt: cursor } } : {}, { title: 1, description: 1, organizerName: 1, organizerEmail: 1, spamVerdict: 1, spamCleared: 1 }).sort({ _id: 1 }).limit(50).lean();
   for (const e of events) {
-    const input = { kind: 'event', name: e.organizerName || '', email: e.organizerEmail || '', title: e.title || '', text: e.description || '' };
-    const r = predict(model, input), bad = r.label === 'normal' ? 1 - r.confidence : r.confidence;
+    const input = eventInput(e), r = judge(input), bad = r.bad;
     scan.checked++;
     if (bad < 0.5) continue;
     const eventId = String(e._id);
+    // Enforce first: events flagged by earlier rounds must still get blocked.
+    const blocked = await enforceEvent(e);
+    if (blocked && e.spamVerdict !== 'block') scan.blocked++;
     if (await Signal.exists({ eventId })) continue; // already listed or already reviewed
-    await Signal.create({ ...input, eventId, label: r.label, risk: Math.round(bad * 100), action: 'flag', flagged: true, source: 'scan' });
+    await Signal.create({ ...input, eventId, label: r.label, risk: Math.round(bad * 100), action: blocked ? 'block' : 'flag', flagged: true, source: 'scan' });
     scan.flagged++;
   }
   if (events.length) cursor = events[events.length - 1]._id;
@@ -131,4 +160,4 @@ setInterval(async () => {
   } catch (e) { console.warn('[risk] auto-train', e.message); }
 }, 3600000).unref();
 
-module.exports = { assess, record, tagIp, untagIp, retrain, status: () => job, scan, Signal, Lesson, Model };
+module.exports = { judge, eventInput, enforceEvent, assess, record, tagIp, untagIp, retrain, status: () => job, scan, Signal, Lesson, Model };
