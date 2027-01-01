@@ -243,7 +243,7 @@ router.get('/public/wl', async (req, res, next) => {
     const limit = Math.min(parseInt(rawLimit) || 12, 50);
     const events = await Event.find({
       wlDomain: domain.toLowerCase().trim(),
-      'settings.isPublic': true,
+      'settings.isPublic': true, spamVerdict: { $ne: 'block' },
       status: 'active',
     })
     .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isTableServiceMode isPasswordProtected ${JOIN_TARGET_SELECT}`)
@@ -305,7 +305,7 @@ router.get('/public/landing/:key', availabilityLimiter, async (req, res, next) =
       if (banned) return res.status(404).json({ error: 'Not found' });
     }
 
-    const ev = await Event.findOne({ ...(isId ? { _id: key } : { subdomain: key }), 'settings.isPublic': true, status: { $ne: 'draft' } })
+    const ev = await Event.findOne({ ...(isId ? { _id: key } : { subdomain: key }), 'settings.isPublic': true, spamVerdict: { $ne: 'block' }, status: { $ne: 'draft' } })
       .select('subdomain title description date timezone location organizerName coverImage coverImageMobile themeColor tags maxParticipants status isPasswordProtected isEnterpriseMode eventType isTableServiceMode settings.allowChat settings.allowPolls settings.allowFileSharing settings.requireApproval settings.rsvpShowCount rsvpPage.enabled rsvpPage.accessMode rsvpPage.hideBranding rsvpPage.issueTicket agenda landingPage participants.username waitlist.username')  // landingPage incl. joinMode
       .lean();
     if (!ev || ev.isTableServiceMode) return res.status(404).json({ error: 'Not found' });
@@ -911,7 +911,7 @@ router.get('/public', async (req, res, next) => {
     const skip  = (page - 1) * limit;
 
     const query = {
-      'settings.isPublic': true,
+      'settings.isPublic': true, spamVerdict: { $ne: 'block' },
       status: 'active',
       date: { $gte: new Date() }
     };
