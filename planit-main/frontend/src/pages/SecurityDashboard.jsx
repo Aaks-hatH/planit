@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import authEventSource from '../services/authEventSource';
 import api, { routerAPI } from '../services/api';
 
 const VIEWS = [
@@ -86,8 +87,7 @@ function useLiveStream(max = 800) {
   const [ok, setOk] = useState(false);
   useEffect(() => {
     const token = localStorage.getItem('adminToken');
-    const url = API_URL + '/admin/logs/stream' + (token ? '?token=' + encodeURIComponent(token) : '');
-    const es = new EventSource(url);
+    const es = authEventSource(API_URL + '/admin/logs/stream', token);
     es.onopen = () => setOk(true);
     es.onerror = () => setOk(false);
     es.onmessage = e => {
