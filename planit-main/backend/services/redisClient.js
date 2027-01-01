@@ -112,6 +112,16 @@ const redis = {
     console.log('[redis] Config cache reset — will re-initialize on next operation');
   },
 
+  // For security decisions: throws when Redis cannot answer, so "unreachable" never reads as "not set".
+  async getStrict(key) {
+    if (cfg().use) {
+      const r = await _upstash('GET', key);
+      if (!r.ok) throw new Error('Security store unavailable. Try again shortly.');
+      return r.result != null ? String(r.result) : null;
+    }
+    return this.get(key);
+  },
+
   async get(key) {
     if (cfg().use) {
       const r = await _upstash('GET', key);
