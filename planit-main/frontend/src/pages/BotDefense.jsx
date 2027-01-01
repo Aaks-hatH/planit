@@ -35,6 +35,8 @@ export default function BotDefense() {
   const [d, setD] = useState(null), [error, setError] = useState('');
   const [view, setView] = useState('flagged'), [q, setQ] = useState('');
   const [dark] = useState(savedDark);
+  const [picked, setPicked] = useState([]), [gone, setGone] = useState([]);
+  const [busy, setBusy] = useState(false), [notice, setNotice] = useState('');
   const fail = (e) => setError(e.response?.data?.error || e.message);
   const load = () => api.get('/admin/security-bots', { params: { view, q } }).then(r => { setD(r.data); setError(''); }).catch(fail);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [view, q]);
@@ -43,6 +45,32 @@ export default function BotDefense() {
     return () => document.documentElement.classList.remove('admin-dark-html');
   }, [dark]);
   const post = (path, body) => api.post(`/admin/security-bots/${path}`, body).then(load).catch(fail);
+
+  // Only event submissions: deleting from an RSVP row would take the whole event with it.
+  const deletable = (s) => s.kind === 'event' && s.eventId && !gone.includes(s.eventId);
+  const toggle = (id) => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
+  const remove = async (ids) => {
+    const what = ids.length === 1 ? 'this event' : `these ${ids.length} events`;
+    if (!window.confirm(`Permanently delete ${what}, including messages, files and RSVPs?`)) return;
+    setBusy(true); setNotice('');
+    const done = [], failed = [];
+    for (const id of ids) {
+      try { await api.delete(`/admin/events/${id}`); done.push(id); }
+      catch (e) {
+        if (e.response?.status === 404) done.push(id); // already deleted
+        else failed.push(e.response?.data?.error || e.message);
+      }
+    }
+    setGone(g => [...g, ...done]);
+    setPicked(p => p.filter(id => !done.includes(id)));
+    setNotice(`Deleted ${done.length}.${failed.length ? ` ${failed.length} failed: ${failed[0]}` : ''}`);
+    setBusy(false);
+  };
+
+  // Marked as junk by you, or unreviewed and high risk. Anything marked real is never included.
+  const isSpam = (s) => s.verdict ? s.verdict !== 'real' : s.risk >= 75 && s.label !== 'normal';
+  const spamIds = [...new Set((d?.items || []).filter(s => deletable(s) && isSpam(s)).map(s => s.eventId))]
+    .filter(id => !d.items.some(s => s.eventId === id && s.verdict === 'real'));
 
   const shell = `min-h-screen bg-neutral-100 ${dark ? 'admin-dark' : ''}`;
   if (!d) return <div className={shell}><p className="p-8 text-sm text-neutral-600">{error || 'Loading…'}</p></div>;
@@ -109,12 +137,33 @@ export default function BotDefense() {
           </div>
         )}
 
+        {notice && <p role="status" className="card px-4 py-3 text-sm text-neutral-700">{notice}</p>}
+        {d.items.some(deletable) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {spamIds.length > 0 && (
+              <button className={`${BTN} bg-red-600 border-red-600 text-white`} disabled={busy} onClick={() => remove(spamIds)}>
+                {busy ? 'Deleting…' : `Delete all spam (${spamIds.length})`}
+              </button>
+            )}
+            <button className={PLAIN} onClick={() => setPicked([...new Set(d.items.filter(deletable).map(s => s.eventId))])}>Select all events</button>
+            {picked.length > 0 && <>
+              <button className={PLAIN} onClick={() => setPicked([])}>Clear</button>
+              <button className={`${BTN} bg-red-600 border-red-600 text-white`} disabled={busy} onClick={() => remove(picked)}>
+                {busy ? 'Deleting…' : `Delete selected (${picked.length})`}
+              </button>
+            </>}
+          </div>
+        )}
+
         <div className="space-y-3">
           {d.items.length === 0 && <p className="card p-8 text-center text-sm text-neutral-500">Nothing to show here.</p>}
           {d.items.map(s => (
             <article key={s._id} className="card p-4 break-words">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
+                {deletable(s) && (
+                  <input type="checkbox" className="mt-1.5" aria-label="Select event" checked={picked.includes(s.eventId)} onChange={() => toggle(s.eventId)} />
+                )}
+                <div className="min-w-0 flex-1">
                   <h2 className="font-semibold text-neutral-900">{s.title || s.kind}</h2>
                   <p className="text-sm text-neutral-500">{[s.name, s.email].filter(Boolean).join(' · ')}</p>
                 </div>
@@ -129,6 +178,10 @@ export default function BotDefense() {
                 {Object.entries(LABELS).map(([l, label]) => (
                   <button key={l} className={s.verdict === l ? SOLID : PLAIN} onClick={() => post('decide', { id: s._id, label: l })}>{label}</button>
                 ))}
+                {deletable(s) && (
+                  <button className={`${BTN} ml-auto border-red-200 text-red-700 hover:bg-red-50`} disabled={busy} onClick={() => remove([s.eventId])}>Delete event</button>
+                )}
+                {gone.includes(s.eventId) && s.kind === 'event' && <span className="ml-auto text-xs text-red-700">Event deleted</span>}
               </div>
             </article>
           ))}
