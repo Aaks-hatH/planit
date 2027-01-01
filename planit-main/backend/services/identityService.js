@@ -250,4 +250,4 @@ async function findFootprint(seed, { limit = 40 } = {}) {
   return out;
 }
 
-module.exports = { recordIdentity, recordGuestIdentity, resolveVisitor, visitorsForIdentity, findFootprint };
+module.exports = { readIds, recordIdentity, recordGuestIdentity, resolveVisitor, visitorsForIdentity, findFootprint };
