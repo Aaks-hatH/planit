@@ -79,6 +79,7 @@ const { trafficGuard }            = require('./middleware/security');
 // ── Cat-4: Tarpit middleware ──────────────────────────────────────────────────
 const { tarpit } = require('./middleware/tarpit');
 const { botGuard } = require('./middleware/botGuard');
+const { blockedEvents } = require('./middleware/blockedEvents');
 
 // ─── Maintenance state cache ──────────────────────────────────────────────────
 let _backendMaintenance = { active: false, message: '', eta: null };
@@ -378,6 +379,7 @@ app.use(['/api/whitelabel', '/api/wl-portal'], express.json({ limit: '500kb' }))
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use('/api/', botGuard); // after every body parser, before every route
+app.use('/api/', blockedEvents); // after botGuard, which marks real admins
 
 app.use(cookieParser());
 app.use(mongoSanitize());
