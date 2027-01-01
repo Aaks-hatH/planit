@@ -372,6 +372,10 @@ async function handleCreateEvent(req, res, params) {
       userError('Missing required fields: name, date, time, timezone, organizerName, organizerEmail, organizerPassword.');
     }
     if (organizerPassword.length < 6) userError('Organiser password must be at least 6 characters.');
+    const { judge, eventInput } = require('../services/botRisk');
+    if (require('../services/settings').setting('bot.blocking') && judge(eventInput({ title: String(name), description: String(description || ''), organizerName: String(organizerName), organizerEmail: String(organizerEmail) })).junk) {
+      userError('This event was flagged as spam or bot activity and was not created.');
+    }
 
     const rawSubdomain = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
     const suffix = crypto.randomBytes(3).toString('hex');
