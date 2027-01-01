@@ -774,6 +774,7 @@ const adminOnlySchema = {
   spamScore:          { type: Number, default: 0, select: false },
   spamFlags:          { type: [String], default: [], select: false },
   spamVerdict:        { type: String, enum: ['clean', 'review', 'block'], default: 'clean', select: false },
+  spamCleared:        { type: Boolean, default: false, select: false }, // admin said it is real: never auto-block
   creatorIp:          { type: String, default: null, select: false },
   creatorUserAgent:   { type: String, default: null, select: false },
   creatorFingerprint: { type: String, default: null, select: false },
