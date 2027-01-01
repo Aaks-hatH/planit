@@ -1121,6 +1121,9 @@ router.delete('/events/:eventId', verifyAdmin, requirePermission('canDeleteEvent
       Event.findByIdAndDelete(event._id), require('../models/RSVPSubmission').deleteMany({ eventId: event._id }), require('../models/RSVPPageView').deleteMany({ eventId: event._id }), require('../models/Invite').deleteMany({ eventId: event._id }), require('../models/File').deleteMany({ eventId: event._id }), require('../models/EventParticipant').deleteMany({ eventId: event._id }),
     ]);
 
+    // Drop its Bot Defense entries too, so the next ones in line show up. Training lessons are kept.
+    await require('../services/botRisk').Signal.deleteMany({ eventId: String(event._id) });
+
     res.json({ message: 'Event and all related data deleted successfully' });
   } catch (error) {
     next(error);
