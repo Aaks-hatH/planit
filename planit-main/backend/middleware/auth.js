@@ -449,13 +449,9 @@ const verifyOrganizer = async (req, res, next) => {
 // signature is still valid. This closes the gap where a suspended employee's
 // 24-hour token would otherwise continue to work until natural expiry.
 const verifyAdmin = async (req, res, next) => {
-  // req.query.token is accepted ONLY for SSE (EventSource) routes because the
-  // browser EventSource API cannot send custom headers. On all other routes the
-  // query param is ignored to prevent tokens appearing in server logs / Referer headers.
-  const isSSE = req.headers.accept === 'text/event-stream';
+  // Never read the token from the URL: URLs end up in logs.
   const token = req.headers.authorization?.split(' ')[1]
-              || req.cookies.adminToken
-              || (isSSE ? req.query.token : null);
+              || req.cookies.adminToken;
 
   if (!token) {
     return res.status(401).json({ error: 'Admin login required.' });
