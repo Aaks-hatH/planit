@@ -1352,14 +1352,9 @@ router.post('/:eventId/submissions/bulk-decline', verifyOrganizer, async (req, r
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/rsvp/:eventId/export.csv
 // Organizer — export all submissions as CSV
-// Auth: accepts token via Authorization header OR ?token= query param
+// Auth: Authorization header
 // ─────────────────────────────────────────────────────────────────────────────
-// The download link can only carry its token in the query string.
-const tokenFromQuery = (req, _res, next) => {
-  if (!req.headers.authorization && typeof req.query.token === 'string') req.headers.authorization = `Bearer ${req.query.token}`;
-  next();
-};
-router.get('/:eventId/export.csv', tokenFromQuery, verifyOrganizer, async (req, res, next) => {
+router.get('/:eventId/export.csv', verifyOrganizer, async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId).select('title rsvpPage').lean();
     if (!event) return res.status(404).json({ error: 'Event not found.' });
