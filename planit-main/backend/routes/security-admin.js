@@ -31,6 +31,12 @@ router.post('/decide', h(async (req, res) => {
   s.verdict = label;
   if (label === 'real') s.at = undefined; // never expires, so the scanner does not flag it again
   await s.save();
+  // The decision applies to the event itself, not only to this list.
+  if (s.kind === 'event' && /^[a-f0-9]{24}$/i.test(s.eventId || '')) {
+    const real = label === 'real';
+    await require('../models/Event').updateOne({ _id: s.eventId }, { $set: { spamVerdict: real ? 'clean' : 'block', spamCleared: real } });
+    require('../middleware/blockedEvents').invalidate();
+  }
   res.json({ ok: true });
 }));
 router.post('/train', h(async (req, res) => { await risk.retrain(); res.json(risk.status()); }));
