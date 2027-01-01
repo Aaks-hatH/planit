@@ -1091,7 +1091,7 @@ router.patch(
 // Read-only report. It contains personal data, so it needs the same permission as PII lookup.
 router.get('/events/:eventId/deep-scan', verifyAdmin, requirePermission('canExportData'), async (req, res, next) => {
   try {
-    const report = await require('../services/eventScan').scanEvent(req.params.eventId);
+    const report = await require('../services/eventScan').scanEvent(req.params.eventId, { enforce: !req.admin?.isDemo });
     if (!report) return res.status(404).json({ error: 'Event not found' });
     console.log(`[pii] deep scan of event ${req.params.eventId} by ${req.admin?.email || req.admin?.username || 'admin'}`);
     res.json(report);
@@ -1575,6 +1575,7 @@ router.patch('/events/:eventId/admin-notes', verifyAdmin, requirePermission('can
       { new: true, select: '+adminNotes' }
     ).lean();
     if (!event) return res.status(404).json({ error: 'Event not found' });
+    require('../middleware/blockedEvents').invalidate();
 
     await audit({
       action:   'admin_notes_updated',
@@ -1763,10 +1764,11 @@ router.patch('/spam/events/:eventId/verdict', verifyAdmin, requirePermission('ca
 
     const event = await Event.findByIdAndUpdate(
       req.params.eventId,
-      { $set: { spamVerdict: verdict } },
+      { $set: { spamVerdict: verdict, spamCleared: verdict === 'clean' } },
       { new: true, select: '+spamScore +spamFlags +spamVerdict +adminNotes' }
     ).lean();
     if (!event) return res.status(404).json({ error: 'Event not found' });
+    require('../middleware/blockedEvents').invalidate();
 
     await audit({
       action:    'spam_verdict_override',
@@ -1805,13 +1807,13 @@ router.post('/spam/events/bulk-action', verifyAdmin, requirePermission('canDelet
     if (action === 'clear') {
       const r = await Event.updateMany(
         { _id: { $in: eventIds } },
-        { $set: { spamVerdict: 'clean', spamScore: 0, spamFlags: [] } }
+        { $set: { spamVerdict: 'clean', spamCleared: true, spamScore: 0, spamFlags: [] } }
       );
       result = { modified: r.modifiedCount };
     } else if (action === 'block') {
       const r = await Event.updateMany(
         { _id: { $in: eventIds } },
-        { $set: { spamVerdict: 'block', status: 'cancelled' } }
+        { $set: { spamVerdict: 'block', spamCleared: false, status: 'cancelled' } }
       );
       result = { modified: r.modifiedCount };
     } else if (action === 'delete') {
@@ -1828,7 +1830,7 @@ router.post('/spam/events/bulk-action', verifyAdmin, requirePermission('canDelet
       // Block the events
       await Event.updateMany(
         { _id: { $in: eventIds } },
-        { $set: { spamVerdict: 'block', status: 'cancelled' } }
+        { $set: { spamVerdict: 'block', spamCleared: false, status: 'cancelled' } }
       );
       // Ban unique IPs
       const ips = [...new Set(events.map(e => e.creatorIp).filter(Boolean))];
