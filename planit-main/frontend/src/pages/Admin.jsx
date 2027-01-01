@@ -34,12 +34,14 @@ import {
   Sun, Moon,
 } from 'lucide-react';
 import '../styles/adminDark.css';
+import authEventSource from '../services/authEventSource';
 import api, { adminAPI, uptimeAPI, watchdogAPI, routerAPI, bugReportAPI, blogAPI } from '../services/api';
 import AdminPayments from '../components/AdminPayments';
 import AdminCareers from '../components/AdminCareers';
 import TeamPage from '../components/TeamPage';
 import PlatformAnalyticsDashboard from '../components/PlatformAnalyticsDashboard';
 import PiiLookupPanel from '../components/PiiLookupPanel';
+import EventScan from '../components/EventScan';
 import { SERVICE_CATEGORIES, ALL_SERVICES_FLAT } from '../utils/serviceCategories';
 import { formatNumber, formatFileSize } from '../utils/formatters';
 import { DateTime } from 'luxon';
@@ -1185,6 +1187,8 @@ function EventDetail({ event: initialEvent, onBack, onDelete, onUpdate }) {
             {/* ── PII & COMPLIANCE TAB ──────────────────────────────────── */}
             {tab === 'pii' && (
               <div className="space-y-6">
+
+                <EventScan key={event._id} eventId={event._id} />
 
                 {/* Spam Detector */}
                 <div className="card p-5 border-2 border-amber-100">
@@ -2649,7 +2653,7 @@ function LogsPanel() {
     if (esRef.current) return;
     const token  = localStorage.getItem('adminToken');
     const apiUrl = import.meta.env?.VITE_API_URL || '';
-    const es = new EventSource(`${apiUrl}/api/admin/logs/stream?token=${encodeURIComponent(token)}`, { withCredentials: false });
+    const es = authEventSource(`${apiUrl}/api/admin/logs/stream`, token);
     esRef.current = es;
     es.onmessage = (e) => {
       try {
@@ -5362,7 +5366,7 @@ function SecurityPanel() {
     if (esRef.current || isDemo) return;
     const token  = localStorage.getItem('adminToken');
     const apiUrl = import.meta.env?.VITE_API_URL || '';
-    const es = new EventSource(`${apiUrl}/api/admin/security/stream?token=${encodeURIComponent(token)}`);
+    const es = authEventSource(`${apiUrl}/api/admin/security/stream`, token);
     esRef.current = es;
     es.onopen  = () => setLiveConnected(true);
     es.onerror = () => setLiveConnected(false);
