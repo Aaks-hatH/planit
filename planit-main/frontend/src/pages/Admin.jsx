@@ -10601,7 +10601,10 @@ export default function Admin() {
     try {
       const r = await adminAPI.login(loginForm.username, loginForm.password, turnstileToken);
       if (r.data.requiresTOTP) {
-        // Password correct, TOTP needed — advance to second step
+        // Password correct, TOTP needed — advance to second step.
+        // Turnstile tokens are single-use, so the 2FA step needs a fresh one.
+        setTurnstileToken('');
+        setTurnstileKey(k => k + 1);
         setLoginStep('totp');
         setLoggingIn(false);
         return;
@@ -11134,6 +11137,10 @@ export default function Admin() {
                     />
                   </div>
 
+                  <div style={{ marginBottom: 18, display: 'flex', justifyContent: 'center' }}>
+                    <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileKey} theme="dark" />
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => { setLoginStep('credentials'); setTotpCode(''); setTurnstileKey(k => k + 1); setTurnstileToken(''); }}
@@ -11155,15 +11162,15 @@ export default function Admin() {
               {/* Submit button */}
               <button
                 type="submit"
-                disabled={loggingIn || (loginStep === 'credentials' && !!'0x4AAAAAACvGuW0fbNIYbAiK' && !turnstileToken)}
+                disabled={loggingIn || (!!'0x4AAAAAACvGuW0fbNIYbAiK' && !turnstileToken)}
                 style={{
                   width: '100%', padding: '11px 16px',
                   borderRadius: 7,
                   border: '1px solid rgba(255,255,255,0.12)',
-                  background: (loggingIn || (loginStep === 'credentials' && !!'0x4AAAAAACvGuW0fbNIYbAiK' && !turnstileToken))
+                  background: (loggingIn || (!!'0x4AAAAAACvGuW0fbNIYbAiK' && !turnstileToken))
                     ? 'rgba(255,255,255,0.06)'
                     : 'rgba(255,255,255,0.92)',
-                  color: (loggingIn || (loginStep === 'credentials' && !!'0x4AAAAAACvGuW0fbNIYbAiK' && !turnstileToken))
+                  color: (loggingIn || (!!'0x4AAAAAACvGuW0fbNIYbAiK' && !turnstileToken))
                     ? 'rgba(255,255,255,0.2)'
                     : '#09090b',
                   fontSize: '0.875rem', fontWeight: 600,
