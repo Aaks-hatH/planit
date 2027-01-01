@@ -7399,6 +7399,12 @@ function CareersPanel({ currentUser }) {
 }
 
 // ─── Nav Items ────────────────────────────────────────────────────────────────
+const PAGE_LINKS = [
+  { href: '/admin/bots',          label: 'Bot Defense',     icon: ShieldAlert, show: ({ hasFlag }) => hasFlag('canManageBlocklist') },
+  { href: '/admin/secure',        label: 'Secure Settings', icon: Lock,        show: ({ isSuper }) => isSuper },
+  { href: '/admin/homepage-test', label: 'Homepage Tests',  icon: Layers,      show: () => true },
+];
+
 const NAV_ITEMS = [
   { id: 'dashboard',          label: 'Dashboard',          icon: Monitor    },
   { id: 'events',             label: 'Events',             icon: Calendar   },
@@ -11254,6 +11260,15 @@ export default function Admin() {
                   </React.Fragment>
                 );
               })}
+              <div className="mx-2 my-2 border-t border-white/10" />
+              {PAGE_LINKS.filter(p => p.show({ hasFlag, isSuper: !!currentUser && (!currentUser.isEmployee || currentUser.role === 'super_admin') })).map(({ href, label, icon: I }) => (
+                <a key={href} href={href}
+                  className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium text-neutral-400 hover:bg-white/5 hover:text-white transition-all">
+                  <I className="w-4 h-4 flex-shrink-0" />
+                  <span>{label}</span>
+                  <span className="ml-auto text-xs opacity-30">↗</span>
+                </a>
+              ))}
             </nav>
             <div className="p-2 border-t border-white/5 space-y-0.5">
               {hasFlag('canRunCleanup') && (
@@ -11311,6 +11326,15 @@ export default function Admin() {
               </React.Fragment>
             );
           })}
+          <div className="mx-2 my-2 border-t border-white/10" />
+          {PAGE_LINKS.filter(p => p.show({ hasFlag, isSuper: !!currentUser && (!currentUser.isEmployee || currentUser.role === 'super_admin') })).map(({ href, label, icon: I }) => (
+            <a key={href} href={href} title={!sidebarOpen ? label : undefined}
+              className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium text-neutral-400 hover:bg-white/5 hover:text-white transition-all">
+              <I className="w-4 h-4 flex-shrink-0" />
+              {sidebarOpen && <span>{label}</span>}
+              {sidebarOpen && <span className="ml-auto text-xs opacity-30">↗</span>}
+            </a>
+          ))}
         </nav>
 
         {/* Bottom actions */}
