@@ -7,7 +7,8 @@ const { realIp } = require('./realIp');
 const { isAdminRequest } = require('../services/adminBypass');
 const { emailProblem } = require('../services/emailCheck');
 const { botAlert } = require('../services/botAlert');
-const { assess, record } = require('../services/botRisk');
+const { assess, record, judge } = require('../services/botRisk');
+const { readIds } = require('../services/identityService');
 const { block } = require('../services/blocked');
 const { setting } = require('../services/settings');
 
@@ -29,15 +30,30 @@ const countSuccess = (res, key, ttl) => res.on('finish', () => {
   if (res.statusCode < 300) count(key, ttl).catch(() => {});
 });
 
+const REJECTED = 'Our automated security measures flagged this action as spam or bot activity, so it was not completed. If you are a real person, email planit.userhelp@gmail.com';
+const formInput = (kind, b = {}) => {
+  const str = v => typeof v === 'string' ? v : '';
+  return kind === 'create'
+    ? { kind: 'event', name: str(b.organizerName), email: str(b.organizerEmail), title: str(b.title), text: str(b.description) }
+    : { kind: 'rsvp', name: `${str(b.firstName)} ${str(b.lastName)}`.trim(), email: str(b.email), title: '', text: str(b.guestNote) };
+};
+
 async function botGuard(req, res, next) {
-  if (await isAdminRequest(req)) { req.isBotExempt = true; return next(); }
-  // The model judges what was typed, so it does not depend on knowing the IP.
   const form = req.method === 'POST' && LIMITS.find(l => l[1].test(req.path));
+  if (await isAdminRequest(req)) {
+    req.isBotExempt = true;
+    // Admins skip limits and bans, but junk typed into a public form is still junk.
+    // (The site attaches a logged-in admin's token to these forms.)
+    if (form && setting('bot.blocking') && judge(formInput(form[0], req.body)).junk) return res.status(400).json({ error: REJECTED + '.' });
+    return next();
+  }
+  const ids = readIds(req);
+  // A browser an admin flagged cannot submit forms, whatever address it uses.
+  if (form && ids && await redis.get(`sec:vid:${ids.vid}`)) return res.status(403).json({ error: REJECTED + '.' });
+  // The model judges what was typed, so it does not depend on knowing the IP.
   if (form) {
-    const b = req.body || {}, str = v => typeof v === 'string' ? v : '';
-    const input = form[0] === 'create'
-      ? { kind: 'event', name: str(b.organizerName), email: str(b.organizerEmail), title: str(b.title), text: str(b.description) }
-      : { kind: 'rsvp', name: `${str(b.firstName)} ${str(b.lastName)}`.trim(), email: str(b.email), title: '', text: str(b.guestNote) };
+    const b = req.body || {};
+    const input = formInput(form[0], b);
     // The first request only asks for the human check, so score the one that carries it.
     input.target = req.path; // the same guest may RSVP to several events
     if (b.turnstileToken || process.env.TURNSTILE_ENABLED === 'false') try {
@@ -48,10 +64,10 @@ async function botGuard(req, res, next) {
       const json = res.json.bind(res);
       res.json = body => { eventId = body?.event?.id || body?.event?._id; return json(body); };
       res.on('finish', () => {
-        if (result.action === 'block' || res.statusCode < 300) record(ip, input, result, eventId && String(eventId)).catch(() => {});
+        if (result.action === 'block' || res.statusCode < 300) record(ip, input, result, eventId && String(eventId), ids).catch(() => {});
       });
       if (result.action === 'block') {
-        return res.status(400).json({ error: 'Our automated security measures flagged this action as spam or bot activity, so it was not completed. If you are a real person, email planit.userhelp@gmail.com and quote ' + result.ref + '.' });
+        return res.status(400).json({ error: REJECTED + ' and quote ' + result.ref + '.' });
       }
     } catch (err) { console.warn('[risk]', err.message); }
   }
