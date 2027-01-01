@@ -128,4 +128,11 @@ async function botGuard(req, res, next) {
   } catch (err) { console.warn('[botGuard]', err.message); }
   next();
 }
-module.exports = { botGuard };
+// Express 4 does not catch a rejected async middleware: the request would never be
+// answered. Log it and let the request through, as the inner catch already does.
+const safeBotGuard = (req, res, next) => botGuard(req, res, next).catch(err => {
+  console.error('[botGuard] crashed:', err.stack || err);
+  if (!res.headersSent) next();
+});
+
+module.exports = { botGuard: safeBotGuard };
