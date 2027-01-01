@@ -41,6 +41,18 @@ export default function EventScan({ eventId }) {
               {f.detail && <p className="text-neutral-700">{f.detail}</p>}
             </div>
           ))}
+          {report.visitors.length > 0 && (
+            <div className="rounded-lg border border-neutral-200 p-3">
+              <p className="font-semibold text-neutral-900">Browsers (vid) and sessions (sid)</p>
+              {report.visitors.map(v => (
+                <div key={v.vid} className="mt-2 text-xs text-neutral-600">
+                  <p className="font-mono">{v.vid}{v.suspected && <span className="ml-2 font-semibold text-red-700">flagged</span>}</p>
+                  <p className="font-mono text-neutral-400">{v.sids.join(', ') || 'no sessions'}</p>
+                  <p>{v.records} record(s){v.identities.length ? ` · ${v.identities.join(', ')}` : ''}</p>
+                </div>
+              ))}
+            </div>
+          )}
           <button onClick={download} className="underline text-neutral-700">Download full report (includes vid and sid list)</button>
         </div>
       )}
