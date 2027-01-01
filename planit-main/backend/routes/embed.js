@@ -167,7 +167,7 @@ router.get('/events', availabilityLimiter, async (req, res, next) => {
     }
 
     const filter = {
-      'settings.isPublic': true,
+      'settings.isPublic': true, spamVerdict: { $ne: 'block' },
       status: 'active',
       isTableServiceMode: { $ne: true },
       'embed.enabled': { $ne: false },   // also matches older events that have no `embed` at all
