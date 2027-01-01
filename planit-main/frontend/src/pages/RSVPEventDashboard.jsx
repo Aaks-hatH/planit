@@ -112,7 +112,7 @@ export default function RSVPEventDashboard() {
           if (err.response?.status === 404) { navigate('/not-found', { replace: true }); return; }
           if (err.response?.status === 429) {
             const retryAfter = err.response.headers?.['retry-after'];
-            navigate('/429', { replace: true, state: { retryAfter: retryAfter ? parseInt(retryAfter) : 5, blockedAt: Date.now(), returnTo: window.location.pathname } });
+            if (!err.response.data?.page) navigate('/429', { replace: true, state: { retryAfter: retryAfter ? parseInt(retryAfter) : 5, blockedAt: Date.now(), returnTo: window.location.pathname } });
             return;
           }
           attempts++;
@@ -174,7 +174,7 @@ export default function RSVPEventDashboard() {
         navigate('/');
       } else if (err.response?.status === 429) {
         const retryAfter = err.response.headers?.['retry-after'];
-        navigate('/429', { state: { retryAfter: retryAfter ? parseInt(retryAfter) : 60, blockedAt: Date.now(), returnTo: window.location.pathname } });
+        if (!err.response.data?.page) navigate('/429', { state: { retryAfter: retryAfter ? parseInt(retryAfter) : 60, blockedAt: Date.now(), returnTo: window.location.pathname } });
         return;
       } else if (!err.response && attempt < 2) {
         setTimeout(() => loadEvent(attempt + 1), (attempt + 1) * 3000);

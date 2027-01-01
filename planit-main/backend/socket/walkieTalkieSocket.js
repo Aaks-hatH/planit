@@ -63,6 +63,8 @@ function getLocalPeers(eventId) {
   return localPeers.get(eventId);
 }
 
+const { canUseSocket } = require('../middleware/auth');
+
 module.exports = function walkieTalkieSocket(io) {
 
   // chatSocket.js attaches a JWT-verifying io.use() middleware on the default
@@ -70,13 +72,14 @@ module.exports = function walkieTalkieSocket(io) {
   // by the time our handlers run.
 
   io.on('connection', (socket) => {
+    require('./safeSocket')(socket);
     if (!socket.user) return; // safety guard; should never happen
 
     // ------------------------------------------------------------------
     // walkie:join
     // ------------------------------------------------------------------
-    socket.on('walkie:join', ({ eventId } = {}) => {
-      if (!eventId || !isAuthorized(socket, eventId)) {
+    socket.on('walkie:join', async ({ eventId } = {}) => {
+      if (!eventId || !(await isAuthorized(socket, eventId, true))) {
         socket.emit('walkie:error', { message: 'Unauthorized' });
         return;
       }
@@ -112,10 +115,12 @@ module.exports = function walkieTalkieSocket(io) {
     // ------------------------------------------------------------------
     // walkie:offer — forward encrypted SDP offer to a specific peer
     // ------------------------------------------------------------------
-    socket.on('walkie:offer', ({ eventId, to, encryptedPayload } = {}) => {
+    socket.on('walkie:offer', async ({ eventId, to, encryptedPayload } = {}) => {
       if (!eventId || !to || !encryptedPayload) return;
-      if (!isAuthorized(socket, eventId)) return;
+      if (!(await isAuthorized(socket, eventId))) return;
       if (typeof encryptedPayload !== 'string' || encryptedPayload.length > 65536) return;
+
+      if (!(await isStaffPeer(socket, eventId, to))) return;
 
       io.to(to).emit('walkie:offer', {
         from:            socket.id,
@@ -127,10 +132,12 @@ module.exports = function walkieTalkieSocket(io) {
     // ------------------------------------------------------------------
     // walkie:answer — forward encrypted SDP answer to a specific peer
     // ------------------------------------------------------------------
-    socket.on('walkie:answer', ({ eventId, to, encryptedPayload } = {}) => {
+    socket.on('walkie:answer', async ({ eventId, to, encryptedPayload } = {}) => {
       if (!eventId || !to || !encryptedPayload) return;
-      if (!isAuthorized(socket, eventId)) return;
+      if (!(await isAuthorized(socket, eventId))) return;
       if (typeof encryptedPayload !== 'string' || encryptedPayload.length > 65536) return;
+
+      if (!(await isStaffPeer(socket, eventId, to))) return;
 
       io.to(to).emit('walkie:answer', {
         from:            socket.id,
@@ -142,10 +149,12 @@ module.exports = function walkieTalkieSocket(io) {
     // ------------------------------------------------------------------
     // walkie:candidate — forward encrypted ICE candidate to a specific peer
     // ------------------------------------------------------------------
-    socket.on('walkie:candidate', ({ eventId, to, encryptedPayload } = {}) => {
+    socket.on('walkie:candidate', async ({ eventId, to, encryptedPayload } = {}) => {
       if (!eventId || !to || !encryptedPayload) return;
-      if (!isAuthorized(socket, eventId)) return;
+      if (!(await isAuthorized(socket, eventId))) return;
       if (typeof encryptedPayload !== 'string' || encryptedPayload.length > 4096) return;
+
+      if (!(await isStaffPeer(socket, eventId, to))) return;
 
       io.to(to).emit('walkie:candidate', {
         from:            socket.id,
@@ -157,8 +166,8 @@ module.exports = function walkieTalkieSocket(io) {
     // ------------------------------------------------------------------
     // walkie:ptt_start — broadcast "this user is now transmitting"
     // ------------------------------------------------------------------
-    socket.on('walkie:ptt_start', ({ eventId } = {}) => {
-      if (!eventId || !isAuthorized(socket, eventId)) return;
+    socket.on('walkie:ptt_start', async ({ eventId } = {}) => {
+      if (!eventId || !(await isAuthorized(socket, eventId))) return;
       socket.to(roomName(eventId)).emit('walkie:ptt_start', {
         from:     socket.id,
         username: socket.user.username,
@@ -168,8 +177,8 @@ module.exports = function walkieTalkieSocket(io) {
     // ------------------------------------------------------------------
     // walkie:ptt_stop — broadcast "this user stopped transmitting"
     // ------------------------------------------------------------------
-    socket.on('walkie:ptt_stop', ({ eventId } = {}) => {
-      if (!eventId || !isAuthorized(socket, eventId)) return;
+    socket.on('walkie:ptt_stop', async ({ eventId } = {}) => {
+      if (!eventId || !(await isAuthorized(socket, eventId))) return;
       socket.to(roomName(eventId)).emit('walkie:ptt_stop', {
         from:     socket.id,
         username: socket.user.username,
@@ -189,11 +198,25 @@ module.exports = function walkieTalkieSocket(io) {
   // Helpers
   // -----------------------------------------------------------------------
 
-  function isAuthorized(socket, eventId) {
-    const { role, eventId: tokenEventId, isAdminAccess } = socket.user || {};
+  // Signaling may only reach a socket in the same event's staff room, as may its sender.
+  async function isStaffPeer(socket, eventId, to) {
+    const room = roomName(eventId);
+    if (!socket.rooms.has(room)) return false;
+    return (await io.in(room).fetchSockets()).some(s => s.id === to);
+  }
+
+  // Same live check as chat. Signalling is frequent, so an answer is reused for a few seconds
+  // (joining always asks again). A session that has ended also leaves the staff room.
+  async function isAuthorized(socket, eventId, fresh) {
+    const { role } = socket.user || {};
     if (role !== 'staff' && role !== 'organizer') return false;
-    if (isAdminAccess) return true;
-    return tokenEventId?.toString() === eventId.toString();
+    let c = socket._walkieCheck;
+    if (fresh || !c || c.eventId !== String(eventId) || Date.now() - c.at > 5000) {
+      c = socket._walkieCheck = { eventId: String(eventId), at: Date.now(), ok: canUseSocket(socket.user, socket.token, eventId) };
+    }
+    if (await c.ok) return true;
+    if (socket.rooms.has(roomName(eventId))) leaveRoom(socket, eventId);
+    return false;
   }
 
   function leaveRoom(socket, eventId) {

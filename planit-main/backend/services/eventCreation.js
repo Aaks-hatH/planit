@@ -57,7 +57,7 @@ const hashRecoveryCode = (code) => bcrypt.hash(code.replace(/-/g, '').toLowerCas
 
 /** Cheap rejections that should happen before any expensive work (spam scoring, captcha). */
 async function precheck({ subdomain, organizerName }) {
-  if (!SUBDOMAIN_RE.test(String(subdomain || ''))) throw new EventCreationError(400, 'Invalid subdomain format');
+  if (/^[a-f0-9]{24}$/i.test(String(subdomain || '')) || !SUBDOMAIN_RE.test(String(subdomain || ''))) throw new EventCreationError(400, 'Invalid subdomain format');
   if (await Event.findOne({ subdomain })) throw new EventCreationError(409, 'This event link is already taken.');
 
   const now = new Date();

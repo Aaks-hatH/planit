@@ -32,16 +32,12 @@
  *    tab, and both "Blocked at" and "Unblocks at" are shown as real
  *    local-time clock strings, not just a bare number of seconds.
  *
- * Router-state contract (see call sites in EventSpace.jsx and
- * RSVPEventDashboard.jsx):
- *   { retryAfter: <seconds:number>, blockedAt: <ms epoch:number>, returnTo: <path:string> }
- * `blockedAt` is optional — if a call site doesn't pass it (or if someone
- * lands here directly), it falls back to "now" so the page still works,
- * it just can't show a fully accurate "blocked at" moment for a block
- * that technically started slightly earlier.
+ * Block details come from utils/blocked.js (saved by the api.js interceptor, so they
+ * survive a refresh). Router state is only the fallback for older call sites.
  */
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
+import { readBlock } from "../utils/blocked";
 
 const clockFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" });
 
@@ -49,15 +45,32 @@ export default function TooManyRequests() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const retryAfterSec = Number.isFinite(location.state?.retryAfter) ? location.state.retryAfter : 60;
-  const returnTo       = location.state?.returnTo || null;
+  // A saved block that is still running wins: it has the reason and reference.
+  const info = useMemo(() => {
+    const saved = readBlock();
+    const active = saved && (saved.unblocksAt === null || saved.unblocksAt > Date.now());
+    return active || !location.state ? saved || {} : location.state;
+  }, [location.state]);
 
-  // Real wall-clock anchors — computed once, not re-derived on every render.
-  const blockedAt = useMemo(() => location.state?.blockedAt || Date.now(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const unblocksAt = useMemo(() => blockedAt + retryAfterSec * 1000, [blockedAt, retryAfterSec]);
+  const permanent     = info.unblocksAt === null; // staff block with no expiry
+  const blockedAt     = useMemo(() => info.blockedAt || Date.now(), [info]);
+  const unblocksAt    = useMemo(
+    () => permanent ? Infinity : info.unblocksAt || blockedAt + (info.retryAfter || 60) * 1000,
+    [info, blockedAt, permanent]
+  );
+  const retryAfterSec = permanent ? 0 : Math.round((unblocksAt - blockedAt) / 1000);
+  const returnTo      = info.returnTo || null;
+  const [copied, setCopied] = useState(false);
+
+  const copyRef = () => navigator.clipboard?.writeText(info.ref).then(() => setCopied(true)).catch(() => {});
+  const supportHref = info.ref
+    ? `mailto:planit.userhelp@gmail.com?subject=${encodeURIComponent(`Blocked: ${info.ref}`)}&body=${encodeURIComponent(`Reference: ${info.ref}\nBlocked at: ${new Date(blockedAt).toISOString()}\nWhat I was doing: `)}`
+    : "mailto:planit.userhelp@gmail.com";
 
   const [msLeft, setMsLeft] = useState(Math.max(0, unblocksAt - Date.now()));
   const canRetry = msLeft <= 0;
+
+  useEffect(() => { setMsLeft(Math.max(0, unblocksAt - Date.now())); }, [unblocksAt]);
 
   useEffect(() => {
     if (canRetry) return;
@@ -67,9 +80,11 @@ export default function TooManyRequests() {
   }, [unblocksAt, canRetry]);
 
   const secondsLeft = Math.ceil(msLeft / 1000);
-  const pct = retryAfterSec > 0 ? Math.min(100, Math.max(0, ((retryAfterSec * 1000 - msLeft) / (retryAfterSec * 1000)) * 100) ) : 100;
+  const pct = permanent ? 0 : retryAfterSec > 0 ? Math.min(100, Math.max(0, ((retryAfterSec * 1000 - msLeft) / (retryAfterSec * 1000)) * 100) ) : 100;
+  const short = permanent ? "—" : duration(secondsLeft);
 
   const handleRetry = () => {
+    sessionStorage.removeItem("planit_block");
     if (returnTo) navigate(returnTo, { replace: true });
     else navigate(-1);
   };
@@ -132,19 +147,34 @@ export default function TooManyRequests() {
                   />
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column" }}>
-                  <span style={{ fontSize: canRetry ? 15 : 30, fontWeight: 900, color: "#0a0a0a", fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>
-                    {canRetry ? "✓" : secondsLeft}
+                  <span style={{ fontSize: canRetry ? 15 : short.length > 5 ? 20 : 30, fontWeight: 900, color: "#0a0a0a", fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>
+                    {canRetry ? "✓" : short}
                   </span>
-                  {!canRetry && <span style={{ fontSize: 10, fontWeight: 700, color: "#aaa", letterSpacing: "0.08em", marginTop: 4 }}>SEC LEFT</span>}
+                  {!canRetry && <span style={{ fontSize: 10, fontWeight: 700, color: "#aaa", letterSpacing: "0.08em", marginTop: 4 }}>TIME LEFT</span>}
                 </div>
               </div>
 
               <div style={{ textAlign: "left", flex: 1, minWidth: 180 }}>
                 <TimeRow label="Blocked at" value={clockFmt.format(blockedAt)} />
-                <TimeRow label={canRetry ? "Unblocked at" : "Unblocks at"} value={clockFmt.format(unblocksAt)} accent={canRetry} />
-                <TimeRow label="Duration" value={`${retryAfterSec}s`} />
+                <TimeRow label={canRetry ? "Unblocked at" : "Unblocks at"} value={permanent ? "Needs review" : (retryAfterSec > 43200 ? dateFmt : clockFmt).format(unblocksAt)} accent={canRetry} />
+                <TimeRow label="Duration" value={permanent ? "Until reviewed" : duration(retryAfterSec)} />
               </div>
             </div>
+
+            {/* Why, and the ID to quote */}
+            {(info.reason || info.ref) && (
+              <div style={{ ...blockCardStyle, display: "block", textAlign: "left", marginTop: -24 }}>
+                {info.reason && <TimeRow label="Reason" value={info.reason} />}
+                {info.ref && (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 12, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: "#999" }}>Reference ID</span>
+                    <code style={{ fontSize: 16, fontWeight: 800, color: "#0a0a0a", userSelect: "all" }}>{info.ref}</code>
+                    <button type="button" onClick={copyRef} style={{ ...btnSecondaryStyle, padding: "6px 14px", fontSize: 12 }}>{copied ? "Copied" : "Copy"}</button>
+                  </div>
+                )}
+                {info.ref && <p style={{ fontSize: 12, color: "#888", margin: "12px 0 0" }}>Think this is a mistake? <a href={supportHref} style={{ color: "#0a0a0a", fontWeight: 700 }}>Email support</a> with this ID and we can check it.</p>}
+              </div>
+            )}
 
             {/* Buttons */}
             <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginBottom: 48 }}>
@@ -153,7 +183,7 @@ export default function TooManyRequests() {
                 disabled={!canRetry}
                 style={{ ...btnPrimaryStyle, opacity: canRetry ? 1 : 0.4, cursor: canRetry ? "pointer" : "not-allowed", background: canRetry ? "#0a0a0a" : "#888" }}
               >
-                {canRetry ? "Try again" : `Wait ${secondsLeft}s…`}
+                {canRetry ? "Try again" : permanent ? "Blocked" : `Wait ${short}…`}
               </button>
               <Link to="/" style={btnSecondaryStyle}>Back to home</Link>
               <Link to="/status" style={btnSecondaryStyle}>Check status</Link>
@@ -164,7 +194,7 @@ export default function TooManyRequests() {
               <p style={eyebrowStyle}>Still seeing this?</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 }}>
                 <SupportCard title="Status page"   desc="Check for service issues"  href="/status" />
-                <SupportCard title="Email support" desc="planit.userhelp@gmail.com" href="mailto:planit.userhelp@gmail.com" />
+                <SupportCard title="Email support" desc="planit.userhelp@gmail.com" href={supportHref} />
                 <SupportCard title="Help center"   desc="Guides & documentation"    href="/help" />
               </div>
             </div>
@@ -187,6 +217,15 @@ export default function TooManyRequests() {
       `}</style>
     </div>
   );
+}
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function duration(s) {
+  if (s >= 86400) return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
+  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  return `${s}s`;
 }
 
 function TimeRow({ label, value, accent }) {

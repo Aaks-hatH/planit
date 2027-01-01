@@ -952,7 +952,6 @@ const CACHE_RULES = [
   { pattern: /^\/api\/events\/public\/wait\/.*\/live/, ttl: 0 },
   { pattern: /^\/api\/events\/public\/(?!reserve)/, ttl: 60_000 },
   { pattern: /^\/api\/events\/subdomain\//,    ttl: 60_000 },
-  { pattern: /^\/api\/events\/participants\//, ttl: 30_000 },
 ];
 
 setInterval(() => {
@@ -1003,6 +1002,13 @@ app.use(cookieParser());
 // rate-limit bucket and hit the quota instantly.
 app.set('trust proxy', 1);
 
+// Cloudflare (in front of Render) overwrites CF-Connecting-IP, so discard any client-sent X-Forwarded-For. (Finding 26)
+app.use((req, _res, next) => {
+  const cf = req.headers['cf-connecting-ip'];
+  if (cf) req.headers['x-forwarded-for'] = cf;
+  next();
+});
+
 // L1: Security headers — costs nothing on a proxy, prevents header-sniffing attacks
 app.use(helmet({ contentSecurityPolicy: false }));
 
@@ -1049,9 +1055,17 @@ const routerRateLimit = rateLimit({
     if (fwd) return fwd.split(',')[0].trim();
     return req.socket?.remoteAddress || 'unknown';
   },
-  handler: (_req, res) => res.status(429).json({ error: 'Too many requests' }),
+  handler: (req, res) => {
+    // Not stored in Redis: support finds router references in the router log.
+    const ref = 'PI-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    const retryAfter = Math.max(1, Math.ceil(((req.rateLimit?.resetTime?.getTime() || Date.now() + 60_000) - Date.now()) / 1000));
+    const reason = 'You sent too many requests in a short time.';
+    console.warn(`[blocked] ${ref} router_limit ip=${req.ip} ${req.method} ${req.path}`);
+    res.set('Retry-After', String(retryAfter));
+    res.status(429).json({ error: 'Too many requests', message: reason, blocked: true, page: true,
+      code: 'router_limit', reason, ref, retryAfter });
+  },
 });
-app.use(routerRateLimit);
 
 // ─── CORS — static origins + dynamic white-label domains ─────────────────────
 // Static list from env var (your main frontend + any manually added domains).
@@ -1139,8 +1153,11 @@ app.use(cors({
   methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
   // x-wl-domain is sent by the frontend on every WL-domain request — without it here
   // the preflight fails and the browser reports a CORS error.
-  allowedHeaders: ['Content-Type','Authorization','x-mesh-token','x-mesh-caller','x-mesh-version','x-event-token','x-wl-domain','x-planit-vid','x-planit-sid','x-planit-page','X-Poll-Token','X-Test-Secret'],
+  allowedHeaders: ['Content-Type','Authorization','x-mesh-token','x-mesh-caller','x-mesh-version','x-event-token','x-wl-domain','x-planit-vid','x-planit-sid','x-planit-page','X-Poll-Token','X-Test-Secret','x-settings-unlock'],
+  exposedHeaders: ['Retry-After'],
 }));
+// After cors(), so the browser is allowed to read the 429 body.
+app.use(routerRateLimit);
 
 // ─── Maintenance mode ─────────────────────────────────────────────────────────
 // Single source of truth. MAINTENANCE_MODE=true in router env activates on boot.
@@ -1631,8 +1648,16 @@ function _buildRsvpNotificationHtml(data) {
 
 // GET /gmail/connect?eventId=...
 // Opens in a popup — redirects the organizer's browser to Google OAuth consent screen.
+// A ticket proves an organizer started this. It is signed by the backend and works once. (Finding 42)
+const usedGmailTickets = new Set();
+function readGmailTicket(ticket) {
+  const [eventId, exp, nonce, sig] = String(ticket || '').split('.');
+  const want = MESH_SECRET && require('crypto').createHmac('sha256', MESH_SECRET).update(`gmail:${eventId}.${exp}.${nonce}`).digest('hex');
+  return want && sig === want && Date.now() < Number(exp) && !usedGmailTickets.has(nonce) ? { eventId, nonce } : null;
+}
+
 app.get('/gmail/connect', (req, res) => {
-  const eventId      = req.query.eventId || '';
+  const eventId      = readGmailTicket(req.query.ticket)?.eventId;
   const clientId     = process.env.GOOGLE_CLIENT_ID    || '';
   const redirectUri  = process.env.GOOGLE_REDIRECT_URI || '';
 
@@ -1650,7 +1675,7 @@ app.get('/gmail/connect', (req, res) => {
     scope:         'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
     access_type:   'offline',
     prompt:        'consent',
-    state:         eventId,
+    state:         req.query.ticket,
   });
 
   res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
@@ -1659,11 +1684,14 @@ app.get('/gmail/connect', (req, res) => {
 // GET /gmail/callback
 // Google redirects here after consent. Exchanges code, saves tokens to backend, closes popup.
 app.get('/gmail/callback', async (req, res) => {
-  const { code, state: eventId, error } = req.query;
+  const { code, state, error } = req.query;
+  const ticket = readGmailTicket(state);
+  if (ticket) usedGmailTickets.add(ticket.nonce);
+  const eventId = ticket?.eventId;
   const frontendUrl = (process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/$/, '');
 
   function closePopup(success, message) {
-    const safeMsg = String(message || '').replace(/'/g, "\\'");
+    const safeMsg = String(message || '').replace(/[^\w @.:,()-]/g, '');
     return res.send(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Gmail Connected</title></head>
 <body style="font-family:system-ui;padding:32px;text-align:center;">
   <p style="font-size:15px;color:${success ? '#111827' : '#dc2626'};">${success ? 'Gmail connected. You can close this window.' : 'Connection failed: ' + safeMsg}</p>
@@ -1678,7 +1706,7 @@ app.get('/gmail/callback', async (req, res) => {
 </body></html>`);
   }
 
-  if (error) return closePopup(false, error);
+  if (error) return closePopup(false, 'Google sign-in was cancelled or failed.');
   if (!code || !eventId) return closePopup(false, 'Missing code or eventId');
 
   const clientId     = process.env.GOOGLE_CLIENT_ID     || '';
@@ -1828,9 +1856,11 @@ app.post('/mesh/gmail-send', meshAuth(SERVICE_NAME), express.json({ limit: '128k
 app.post('/mesh/turnstile', meshAuth(SERVICE_NAME), express.json({ limit: '8kb' }), async (req, res) => {
   // Lazy read — picked up at call time, not module load, for hot rotation
   const secret = process.env.TURNSTILE_SECRET_KEY;
+  // Never pass a visitor just because verification could not run. To turn CAPTCHA
+  // off on purpose (local dev), set TURNSTILE_ENABLED=false on the backend.
   if (!secret) {
-    console.warn('[turnstile] TURNSTILE_SECRET_KEY not set — skipping (dev mode)');
-    return res.json({ ok: true, skipped: true, reason: 'no_secret_configured' });
+    console.error('[turnstile] TURNSTILE_SECRET_KEY not set — rejecting');
+    return res.json({ ok: false, unavailable: true, error: 'verification unavailable' });
   }
 
   const { token, ip } = req.body || {};
@@ -1839,7 +1869,7 @@ app.post('/mesh/turnstile', meshAuth(SERVICE_NAME), express.json({ limit: '8kb' 
   }
 
   try {
-    const formBody = `secret=${encodeURIComponent(secret)}&response=${encodeURIComponent(token)}${ip ? `&remoteip=${encodeURIComponent(ip)}` : ''}`;
+    const formBody = new URLSearchParams({ secret, response: token, ...(ip ? { remoteip: String(ip) } : {}) }).toString();
     const cfRes  = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method:  'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -1853,8 +1883,7 @@ app.post('/mesh/turnstile', meshAuth(SERVICE_NAME), express.json({ limit: '8kb' 
     return res.status(400).json({ ok: false, error: 'Turnstile challenge failed', codes: cfData['error-codes'] });
   } catch (err) {
     console.error('[turnstile] verify error:', err.message);
-    // Fail open on transient network errors — Cloudflare outage shouldn't lock admins out
-    return res.json({ ok: true, skipped: true, reason: 'network_error' });
+    return res.json({ ok: false, unavailable: true, error: 'verification unavailable' });
   }
 });
 

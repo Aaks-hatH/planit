@@ -41,9 +41,11 @@ function PasswordGate({ eventId, accent, bgStyle, fontStyle, onUnlocked }) {
     if (!pw.trim()) return;
     setLoading(true); setErr('');
     try {
-      await rsvpAPI.verifyPassword(eventId, pw.trim());
+      const { data } = await rsvpAPI.verifyPassword(eventId, pw.trim());
+      sessionStorage.setItem(`rsvp_unlock:${window.location.pathname}`, data.unlock || '');
       sessionStorage.setItem(`rsvp_pw_${eventId}`, pw.trim());
       onUnlocked(pw.trim());
+      window.location.reload(); // fetch the content the server held back
     } catch {
       setErr('Incorrect password. Please try again.');
     } finally { setLoading(false); }
@@ -116,7 +118,7 @@ document.title = pageData.rsvpPage?.hideBranding ? pageData.title : `${pageData.
       setCoverUrlsById(res.data.coverUrlsById || {});
       if (res.data.requiresPassword) {
         const cached = sessionStorage.getItem(`rsvp_pw_${res.data.eventId}`);
-        if (cached) { setPwUnlocked(true); setUnlockedPw(cached); }
+        if (cached && sessionStorage.getItem(`rsvp_unlock:${window.location.pathname}`)) { setPwUnlocked(true); setUnlockedPw(cached); }
       }
       // Fire-and-forget "open" tracking for the organizer's Analytics tab.
       // Deliberately only reached once real page data has loaded and this

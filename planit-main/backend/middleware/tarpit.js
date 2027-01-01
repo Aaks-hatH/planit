@@ -50,12 +50,12 @@
  */
 
 const redis              = require('../services/redisClient');
+const { setting } = require('../services/settings');
 const { realIp: resolveRealIp, isPrivate } = require('./realIp');
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
 const ENABLED     = process.env.TARPIT_ENABLED !== 'false';
-const MAX_DELAY_S = parseInt(process.env.TARPIT_MAX_DELAY_S || '120', 10);
 
 // Redis key TTL — tarpit state persists for 24 hours.
 // This means a scanner who got tarpitted yesterday is still tarpitted today
@@ -115,7 +115,7 @@ function violationCountToLevel(count) {
 
 function levelToDelayMs(level) {
   const raw = DELAY_MS[Math.min(level, DELAY_MS.length - 1)] ?? 0;
-  return Math.min(raw, MAX_DELAY_S * 1000);
+  return Math.min(raw, setting('guard.tarpitMaxSeconds') * 1000);
 }
 
 function shouldSkip(ip, path) {
@@ -247,7 +247,9 @@ async function tarpit(req, res, next) {
   // Level 0 = normal user, exits here with zero overhead
   if (level === 0) return next();
 
-  const delayMs = levelToDelayMs(level);
+  let delayMs = levelToDelayMs(level);
+  // Banned visitors are rejected anyway. Keep the wait short so the 429 page can load.
+  if (delayMs > 5000 && await redis.get(`sec:ban:${ip}`).catch(() => null)) delayMs = 5000;
 
   // Log when adding a meaningful delay (level 1 = 1s is common enough to not log)
   if (level >= 2) {

@@ -1,3 +1,4 @@
+const { setting } = require('../services/settings');
 const express = require('express');
 const router = express.Router();
 const { body, validationResult } = require('express-validator');
@@ -18,7 +19,7 @@ const { realIp } = require('../middleware/realIp');
 
 const createLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 12,
+  max: () => setting('rate.payment'),
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => realIp(req) || 'unknown',

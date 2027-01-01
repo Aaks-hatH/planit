@@ -35,34 +35,6 @@ import { supportMailto, makeRef } from '../utils/friendlyError';
 // list janky; searching still covers the whole list, only rendering is windowed.
 const GUEST_PAGE_SIZE = 50;
 
-// Same shape the backend's /checkin-cache builds, so the offline cache can be
-// refreshed from the /invites response we already have.
-const inviteToSnapshot = async (inv) => {
-  const pin = inv.securityPin && String(inv.securityPin).trim();
-  return {
-    code:       inv.inviteCode,
-    name:       inv.guestName,
-    email:      inv.guestEmail || '',
-    groupSize:  inv.groupSize  || 1,
-    adults:     inv.adults     || 1,
-    children:   inv.children   || 0,
-    checkedIn:  !!inv.checkedIn,
-    checkedInAt: inv.checkedInAt || null,
-    actualAttendees: inv.actualAttendees || 0,
-    hasPin:     !!pin,
-    // Only a salted hash is kept on the device so a PIN can be checked with no connection.
-    pinHash:    pin ? await offlineCheckin.hashPin(inv.inviteCode, pin) : null,
-    isBlocked:  !!inv.isBlocked,
-    status:     inv.status     || 'active',
-    notes:      inv.notes      || '',
-    tableId:    inv.tableId    || null,
-    tableLabel: inv.tableLabel || null,
-    seatNumber: inv.seatNumber || null,
-    tableType:  inv.tableType  || null,
-    guestRole:  inv.guestRole  || 'GUEST',
-  };
-};
-
 // Read-only stand-in for an invite, built from the on-device snapshot.
 const snapshotToInvite = (g) => ({
   _id: `cached-${g.code}`,
@@ -1498,6 +1470,7 @@ function EnterpriseCheckinInner() {
   const [currentStaffNote, setCurrentStaffNote] = useState('');
   const [requiresPin, setRequiresPin] = useState(false);
   const [pinVerified, setPinVerified] = useState(false);
+  const pinRef = useRef(''); // typed PIN, sent with the check-in so the server can verify it
   
   const [showAdmitSuccess, setShowAdmitSuccess] = useState(false);
   const [showDenyScreen, setShowDenyScreen] = useState(false);
@@ -1729,6 +1702,7 @@ function EnterpriseCheckinInner() {
           eventAPI.checkIn(eventId, inviteCode, {
             actualAttendees,
             pinVerified: !!meta.pinVerified,
+            pin: meta.pin,
             offlineSync: true,
             scannedAt: meta.scannedAt,
           })
@@ -1967,15 +1941,9 @@ function EnterpriseCheckinInner() {
       setInvites(list);
       setInvitesStale(false);
 
-      // Reuse this response to refresh the offline cache instead of downloading
-      // the same guest list a second time from /checkin-cache.
-      offlineCheckin.refreshCache(eventId, async () => ({
-        data: {
-          snapshot: await Promise.all(list.map(inviteToSnapshot)),
-          total: list.length,
-          builtAt: new Date().toISOString(),
-        },
-      })).then(ok => {
+      // The offline copy comes from /checkin-cache: only it carries the data needed to check
+      // PINs with no connection (staff never receive the PINs themselves).
+      offlineCheckin.refreshCache(eventId, () => eventAPI.getCheckinCache(eventId)).then(ok => {
         if (ok) {
           setCacheReady(true);
           offlineCheckin.cacheInfo(eventId).then(setCacheInfo);
@@ -2094,8 +2062,10 @@ function EnterpriseCheckinInner() {
     });
     setCurrentSecurity({ trustScore: 100, warnings: [], flags: [] });
     setCurrentStaffNote(settings?.staffNote || '');
-    setRequiresPin(!!(cached.hasPin && settings?.requirePin));
+    // If the settings were never saved on this device, ask for the PIN rather than skip it.
+    setRequiresPin(!!(cached.hasPin && settings?.requirePin !== false));
     setPinVerified(false);
+    pinRef.current = '';
   };
 
   const handleScan = async (code) => {
@@ -2159,6 +2129,7 @@ function EnterpriseCheckinInner() {
       setCurrentStaffNote(data.staffNote || '');
       setRequiresPin(data.requiresPin);
       setPinVerified(false);
+      pinRef.current = '';
 
     } catch (error) {
       // The request never reached the server (no signal, wifi with no internet, timeout, server
@@ -2228,24 +2199,30 @@ function EnterpriseCheckinInner() {
   };
 
   const handlePinVerify = async (pin) => {
+    pinRef.current = pin;
     // Offline (or the server can't be reached): check against the salted hash saved with the guest list.
     const verifyLocally = async () => {
       const code = currentGuest.inviteCode;
       const limit = settings?.maxFailedAttempts || 3;
-      if ((pinAttemptsRef.current[code] || 0) >= limit) {
-        throw new Error('PIN locked — too many failed attempts. Escalate to the organizer.');
-      }
+      // Wrong tries are saved so reloading the page doesn't reset the 15 minute lock.
+      const key = `checkin_pin_tries_${eventId}_${code}`;
+      let tries = [];
+      try { tries = JSON.parse(localStorage.getItem(key) || '[]'); } catch { /* storage blocked */ }
+      tries = [...tries, ...(pinAttemptsRef.current[code] || [])];
+      tries = [...new Set(tries)].filter(t => Date.now() - t < 15 * 60 * 1000);
+      const locked = 'PIN locked for 15 minutes. Escalate to the organizer.';
+      if (tries.length >= limit) throw new Error(locked);
       const ok = await offlineCheckin.verifyPinLocally(code, pin);
       if (ok === null) {
-        throw new Error('This PIN cannot be checked offline yet. Reconnect once so the guest list refreshes, or escalate to the organizer.');
+        throw new Error('This device cannot check this PIN. Reconnect to refresh the guest list, or send the guest to the organizer.');
       }
       if (!ok) {
         hapticError();
-        pinAttemptsRef.current[code] = (pinAttemptsRef.current[code] || 0) + 1;
-        const left = Math.max(0, limit - pinAttemptsRef.current[code]);
-        throw new Error(left > 0
-          ? `Incorrect PIN. ${left} attempt${left !== 1 ? 's' : ''} remaining.`
-          : 'PIN locked — too many failed attempts. Escalate to the organizer.');
+        tries.push(Date.now());
+        pinAttemptsRef.current[code] = tries;
+        try { localStorage.setItem(key, JSON.stringify(tries)); } catch { /* memory copy still counts */ }
+        const left = Math.max(0, limit - tries.length);
+        throw new Error(left > 0 ? `Incorrect PIN. ${left} attempt${left !== 1 ? 's' : ''} remaining.` : locked);
       }
       hapticSuccess();
       setPinVerified(true);
@@ -2296,7 +2273,7 @@ function EnterpriseCheckinInner() {
   const admitOffline = async (guest) => {
     const size = guest.groupSize || 1;
     await offlineCheckin.markCheckedInLocally(guest.inviteCode, size, authState.username, eventId);
-    await offlineCheckin.queueCheckin(eventId, guest.inviteCode, size, { pinVerified });
+    await offlineCheckin.queueCheckin(eventId, guest.inviteCode, size, { pinVerified, pin: guest.hasPin ? pinRef.current : '' });
     offlineCheckin.pendingCount(eventId).then(n => setPendingSync(n));
     offlineCheckin.cacheInfo(eventId).then(setCacheInfo);
     window.planitMac?.checkedIn({ ...guest, actualAttendees: size });
@@ -2315,6 +2292,7 @@ function EnterpriseCheckinInner() {
       const response = await eventAPI.checkIn(eventId, currentGuest.inviteCode, {
         actualAttendees: currentGuest.groupSize,
         pinVerified,
+        pin: pinRef.current,
       });
       const admitted = response.data.invite;
       setAdmittedGuest(admitted);

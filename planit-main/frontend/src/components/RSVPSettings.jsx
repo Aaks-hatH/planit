@@ -252,11 +252,16 @@ export default function RSVPSettings({ event, eventId, onSettingsChanged }) {
     const left = window.screenX + (window.outerWidth - w) / 2;
     const top  = window.screenY + (window.outerHeight - h) / 2;
     gmailPopupRef.current = window.open(
-      `${ROUTER_URL}/gmail/connect?eventId=${eventId}`,
+      '', // opened inside the click so it is not blocked, pointed at Google below
       'planit-gmail-oauth',
       `width=${w},height=${h},left=${left},top=${top}`
     );
     if (!gmailPopupRef.current) { setGmailConnecting(false); toast.error('Please allow pop-ups to connect Gmail.'); }
+    else {
+      rsvpAPI.gmailTicket(eventId)
+        .then(({ data }) => { gmailPopupRef.current.location = `${ROUTER_URL}/gmail/connect?ticket=${data.ticket}`; })
+        .catch(() => { gmailPopupRef.current.close(); setGmailConnecting(false); toast.error('Could not start Gmail connect.'); });
+    }
   };
 
   const disconnectGmail = async () => {

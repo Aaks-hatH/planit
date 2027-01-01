@@ -145,6 +145,20 @@ const redis = {
     return next;
   },
 
+  async decr(key) {
+    if (cfg().use) {
+      const r = await _upstash('DECR', key);
+      const n = r.ok ? Number(r.result) : 0;
+      if (r.ok && n <= 0) await _upstash('DEL', key); // never leave a key with no expiry
+      return n;
+    }
+    const e = _memGet(key);
+    if (!e) return 0;
+    const n = (parseInt(e.value, 10) || 0) - 1;
+    if (n <= 0) _mem.delete(key); else _mem.set(key, { ...e, value: String(n) });
+    return n;
+  },
+
   async expire(key, ttlSeconds) {
     if (cfg().use) {
       const r = await _upstash('EXPIRE', key, ttlSeconds);

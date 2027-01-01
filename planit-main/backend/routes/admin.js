@@ -25,6 +25,7 @@ const team           = require('../services/teamService');
 const { authLimiter } = require('../middleware/rateLimiter');
 const { secrets } = require('../keys');
 const Blocklist = require('../models/Blocklist');
+const { setting } = require('../services/settings');
 const redis     = require('../services/redisClient');
 const { audit, getAuditLogs } = require('../models/AuditLog');
 const speakeasy  = require('speakeasy');
@@ -79,11 +80,22 @@ function verifyTotpCode(encryptedSecret, code) {
   } catch { return false; }
 }
 
+// SEC FIX: Plain `===`/`!==` on credential strings is not constant-time — the
+// comparison can return faster or slower depending on how many leading bytes
+// match, which in principle lets an attacker time responses to guess a
+// password byte-by-byte. Hashing both sides to a fixed 32-byte digest first
+// lets us use crypto.timingSafeEqual, which always takes the same time
+// regardless of where (or whether) the inputs differ.
+function timingSafeEqualStr(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
 // ─── Brute-force lockout constants ────────────────────────────────────────────
-// After LOCKOUT_MAX_ATTEMPTS failed logins from the same IP + username combo,
+// After lock.adminAttempts (/admin/secure) failed logins from the same IP + username combo,
 // the account is locked for LOCKOUT_WINDOW_SECS seconds. Subsequent attempts
 // return 429 without ever hitting bcrypt, which also prevents timing attacks.
-const LOCKOUT_MAX_ATTEMPTS = 5;
 const LOCKOUT_WINDOW_SECS  = 15 * 60; // 15 minutes
 
 // Key helpers — scoped to IP + lowercased username so username enumeration is
@@ -191,7 +203,7 @@ router.post(
       const recordFailure = async (reason = '') => {
         const failKey  = _failKey(ip, username);
         const attempts = await redis.incrWithExpiry(failKey, LOCKOUT_WINDOW_SECS);
-        if (attempts >= LOCKOUT_MAX_ATTEMPTS) {
+        if (attempts >= setting('lock.adminAttempts')) {
           await redis.set(lockKey, '1', LOCKOUT_WINDOW_SECS);
           await redis.del(failKey);
           audit('login_locked', {
@@ -206,7 +218,7 @@ router.post(
           req,
           actor: { email: username, role: 'unknown' },
           status: 'failure',
-          details: { username, ip, attempts, remaining: LOCKOUT_MAX_ATTEMPTS - attempts, reason },
+          details: { username, ip, attempts, remaining: setting('lock.adminAttempts') - attempts, reason },
         });
         return { locked: false, attempts };
       };
@@ -217,12 +229,17 @@ router.post(
       };
 
       const adminUsername = process.env.ADMIN_USERNAME || 'admin';
-      const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+      // No default: with ADMIN_PASSWORD unset the root login is off.
+      const adminPassword = process.env.ADMIN_PASSWORD || '';
 
       // ── Demo account check ───────────────────────────────────────────────────
       const demoUsername = process.env.DEMO_USERNAME || '';
       const demoPassword = process.env.DEMO_PASSWORD || '';
-      if (demoUsername && demoPassword && username === demoUsername && password === demoPassword) {
+      // SEC FIX: both sides are always evaluated (no `&&` short-circuit before
+      // the password check) and compared in constant time — see timingSafeEqualStr.
+      const demoUserMatch = timingSafeEqualStr(username, demoUsername);
+      const demoPassMatch = timingSafeEqualStr(password, demoPassword);
+      if (demoUsername && demoPassword && demoUserMatch && demoPassMatch) {
         const jti = crypto.randomUUID();
         const demoToken = jwt.sign(
           {
@@ -245,7 +262,10 @@ router.post(
         });
       }
 
-      if (username !== adminUsername || password !== adminPassword) {
+      // SEC FIX: constant-time, no short-circuit — see timingSafeEqualStr above.
+      const adminUserMatch = timingSafeEqualStr(username, adminUsername);
+      const adminPassMatch = timingSafeEqualStr(password, adminPassword);
+      if (!adminPassword || !adminUserMatch || !adminPassMatch) {
         // ── Employee login ────────────────────────────────────────────────────
         // Fetch with +totpSecret so we can verify TOTP when enabled
         const employee = await Employee.findOne(
@@ -1098,7 +1118,7 @@ router.delete('/events/:eventId', verifyAdmin, requirePermission('canDeleteEvent
       EventParticipant.deleteMany({ eventId: event._id }),
       Invite ? Invite.deleteMany({ eventId: event._id }) : Promise.resolve(),
       File.deleteMany({ eventId: event._id }),
-      Event.findByIdAndDelete(event._id),
+      Event.findByIdAndDelete(event._id), require('../models/RSVPSubmission').deleteMany({ eventId: event._id }), require('../models/RSVPPageView').deleteMany({ eventId: event._id }), require('../models/Invite').deleteMany({ eventId: event._id }), require('../models/File').deleteMany({ eventId: event._id }), require('../models/EventParticipant').deleteMany({ eventId: event._id }),
     ]);
 
     res.json({ message: 'Event and all related data deleted successfully' });
@@ -1782,7 +1802,7 @@ router.post('/spam/events/bulk-action', verifyAdmin, requirePermission('canDelet
     } else if (action === 'delete') {
       const ids = events.map(e => e._id);
       await Promise.all([
-        Event.deleteMany({ _id: { $in: ids } }),
+        Event.deleteMany({ _id: { $in: ids } }), require('../models/RSVPSubmission').deleteMany({ eventId: { $in: ids } }), require('../models/RSVPPageView').deleteMany({ eventId: { $in: ids } }), require('../models/Invite').deleteMany({ eventId: { $in: ids } }), require('../models/File').deleteMany({ eventId: { $in: ids } }), require('../models/EventParticipant').deleteMany({ eventId: { $in: ids } }),
         Message.deleteMany({ eventId: { $in: ids } }),
         Poll.deleteMany({ eventId: { $in: ids } }),
         File.deleteMany({ eventId: { $in: ids } }),
@@ -2882,6 +2902,8 @@ router.post('/events/:eventId/access', verifyAdmin, requirePermission('canEditEv
         username,
         role:              'organizer',
         isAdminAccess:     true,
+        isEmployee:        req.admin?.isEmployee || undefined,
+        employeeId:        req.admin?.employeeId || undefined,
         canBypassPassword: true,
         adminName:         req.admin?.name || req.admin?.email || req.admin?.username || 'admin',
       },
@@ -3609,7 +3631,7 @@ router.post('/cc/bulk-events', verifyAdmin, requireSuperAdmin, async (req, res, 
       const cutoff = new Date(Date.now()-(parseInt(filter.days)||3)*86400000);
       const targets = await Event.find({ status:'draft', createdAt:{ $lt:cutoff }, 'participants.0':{ $exists:false } }).select('_id').lean();
       const ids = targets.map(e => e._id);
-      if (ids.length) await Promise.all([Event.deleteMany({ _id:{ $in:ids } }), Message.deleteMany({ eventId:{ $in:ids } }), Poll.deleteMany({ eventId:{ $in:ids } }), EventParticipant.deleteMany({ eventId:{ $in:ids } })]);
+      if (ids.length) await Promise.all([Event.deleteMany({ _id:{ $in:ids } }), require('../models/RSVPSubmission').deleteMany({ eventId: { $in:ids } }), require('../models/RSVPPageView').deleteMany({ eventId: { $in:ids } }), require('../models/Invite').deleteMany({ eventId: { $in:ids } }), require('../models/File').deleteMany({ eventId: { $in:ids } }), require('../models/EventParticipant').deleteMany({ eventId: { $in:ids } }), Message.deleteMany({ eventId:{ $in:ids } }), Poll.deleteMany({ eventId:{ $in:ids } }), EventParticipant.deleteMany({ eventId:{ $in:ids } })]);
       result = { deleted:ids.length };
     } else if (action === 'cancel-abandoned') {
       const cutoff = new Date(Date.now()-86400000);
@@ -4041,3 +4063,4 @@ router.post('/security/ban', verifyAdmin, requirePermission('canManageBlocklist'
 });
 
 module.exports = router;
+module.exports.verifyTotpCode = verifyTotpCode;

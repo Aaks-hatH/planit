@@ -1,0 +1,37 @@
+// Mounted behind verifyAdmin in server.js.
+const router = require('express').Router();
+const risk = require('../services/botRisk');
+const { lookupRef } = require('../services/blocked');
+const LABELS = ['spam', 'bot', 'probing'];
+const h = fn => (req, res, next) => fn(req, res).catch(next);
+router.get('/', h(async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 100);
+  const view = String(req.query.view || 'flagged');
+  const filter = q ? { $or: ['ref', 'ip', 'eventId', 'email'].map(f => ({ [f]: q })) }
+    : view === 'blocked' ? { action: 'block' } : view === 'all' ? {} : { flagged: true };
+  const day = { at: { $gte: new Date(Date.now() - 86400000) } };
+  res.json({
+    block: /^PI-[0-9A-F]{8}$/i.test(q) ? await lookupRef(q) : null,
+    items: await risk.Signal.find(filter).sort({ _id: -1 }).limit(200).lean(),
+    today: { checked: await risk.Signal.countDocuments(day), blocked: await risk.Signal.countDocuments({ ...day, action: 'block' }) },
+    waiting: await risk.Signal.countDocuments({ flagged: true, verdict: null }),
+    lessons: await risk.Lesson.countDocuments(), job: risk.status(), scan: risk.scan,
+    model: await risk.Model.findOne({}, { data: 0, blob: 0 }).sort({ createdAt: -1 }).lean(),
+  });
+}));
+router.post('/decide', h(async (req, res) => {
+  const s = await risk.Signal.findById(String(req.body.id));
+  if (!s) return res.status(404).json({ error: 'Not found' });
+  const label = String(req.body.label);
+  if (LABELS.includes(label)) {
+    await risk.Lesson.create({ kind: s.kind, name: s.name, email: s.email, title: s.title, text: s.text, label });
+    await risk.tagIp(s.ip, 'confirmed by admin');
+    s.flagged = true;
+  } else { await risk.untagIp(s.ip); s.flagged = false; }
+  s.verdict = label;
+  if (label === 'real') s.at = undefined; // never expires, so the scanner does not flag it again
+  await s.save();
+  res.json({ ok: true });
+}));
+router.post('/train', h(async (req, res) => { await risk.retrain(); res.json(risk.status()); }));
+module.exports = router;

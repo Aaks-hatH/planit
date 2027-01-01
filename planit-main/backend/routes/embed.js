@@ -77,7 +77,7 @@ async function embedStatusHandler(req, res, next) {
 
     const ev = await Event.findOne(isId ? { _id: key } : { subdomain: slug })
       .select([
-        'subdomain title date timezone location status eventType isTableServiceMode isEnterpriseMode',
+        'subdomain title date timezone location status eventType isTableServiceMode isEnterpriseMode isPasswordProtected',
         'themeColor maxParticipants participants.username embed',
         'settings.isPublic',
         'landingPage.joinMode landingPage.ctaLabel',
@@ -116,7 +116,7 @@ async function embedStatusHandler(req, res, next) {
       frameAncestors: frameAncestorsFor(ev),
       event: {
         id: ev._id, slug: ev.subdomain, title: ev.title, date: ev.date,
-        timezone: ev.timezone || 'UTC', location: ev.location || '',
+        timezone: ev.timezone || 'UTC', location: ev.isPasswordProtected ? '' : ev.location || '',
         status: ev.status, eventType: ev.eventType || 'standard',
         isPublic: ev.settings?.isPublic === true,
         accent: safeHex(ev.themeColor) || safeHex(ev.rsvpPageConfig?.accentColor) || safeHex(rp.accentColor) || '#6366f1',
@@ -178,7 +178,7 @@ router.get('/events', availabilityLimiter, async (req, res, next) => {
 
     // Over-fetch a little so events dropped by the origin filter don't leave the list short.
     const rows = await Event.find(filter)
-      .select(`subdomain title description date timezone location participants.username maxParticipants coverImage themeColor tags status embed.allowedOrigins settings.rsvpShowCount rsvpPage.capacityLimit rsvpPage.enableWaitlist rsvpPage.deadline ${JOIN_TARGET_SELECT}`)
+      .select(`subdomain title description date timezone location participants.username maxParticipants coverImage themeColor tags status isPasswordProtected embed.allowedOrigins settings.rsvpShowCount rsvpPage.capacityLimit rsvpPage.enableWaitlist rsvpPage.deadline ${JOIN_TARGET_SELECT}`)
       .sort({ date: 1 })
       .limit(slugs.length ? slugs.length : limit * 2)
       .lean();
@@ -216,6 +216,7 @@ router.get('/events', availabilityLimiter, async (req, res, next) => {
           participantCount: ev.settings?.rsvpShowCount === false ? null : joined,
           settings: undefined,
           themeColor: safeHex(ev.themeColor),
+          ...(ev.isPasswordProtected && { description: '', location: '' }),
         };
       }),
       total: events.length,

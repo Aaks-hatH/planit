@@ -1,3 +1,4 @@
+const { encryptPin, decryptPin } = require('../utils/pinCrypto');
 const mongoose = require('mongoose');
 
 const inviteSchema = new mongoose.Schema({
@@ -21,7 +22,7 @@ const inviteSchema = new mongoose.Schema({
   actualAttendees: { type: Number, default: 0 },
   plusOnes:        { type: Number, default: 0 },
 
-  securityPin: { type: String, trim: true, default: '' },
+  securityPin: { type: String, default: '', set: encryptPin, get: decryptPin },
 
   checkedIn:   { type: Boolean, default: false },
   checkedInAt: { type: Date },
@@ -187,6 +188,14 @@ inviteSchema.pre('save', function (next) {
     this.duplicateCheckFingerprint = this.generateDuplicateFingerprint();
   }
   next();
+});
+
+inviteSchema.set('toJSON', { getters: true, virtuals: false });
+inviteSchema.set('toObject', { getters: true, virtuals: false });
+// lean() skips getters, so decrypt those results here.
+inviteSchema.post(['find', 'findOne', 'findOneAndUpdate'], function (result) {
+  if (!this.mongooseOptions().lean) return;
+  for (const d of [].concat(result || [])) if (d?.securityPin) d.securityPin = decryptPin(d.securityPin);
 });
 
 module.exports = mongoose.model('Invite', inviteSchema);

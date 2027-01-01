@@ -8,6 +8,9 @@
  */
 
 const express   = require('express');
+const redis = require('../services/redisClient');
+const { ban } = require('../middleware/security');
+const { realIp } = require('../middleware/realIp');
 const router    = express.Router();
 const { ingestBatch, getDashboardData, getModel, decryptPayload, blind, normEmail, normPhone, nameTokens } = require('../models/PlatformAnalytics');
 const { resolveVisitor, visitorsForIdentity } = require('../services/identityService');
@@ -41,7 +44,12 @@ router.post('/track', async (req, res) => {
 
     // PII is only ever written server-side (identityService.recordIdentity).
     // Strip anything a client tries to attach so nobody can poison identities.
-    for (const ev of batch) { delete ev.pii; delete ev.ipAddress; }
+    for (const ev of batch) { delete ev.pii; delete ev.ipAddress;
+      delete ev.isSuspected; delete ev.adminFlagReason; delete ev.spamRiskSignal; }
+    // A visitor an admin flagged gets the IP it is now using banned too.
+    for (const vid of new Set(batch.map(ev => String(ev.visitorId || '').slice(0, 100)))) {
+      if (vid && await redis.get(`sec:vid:${vid}`)) return ban(realIp(req), `blocked visitor ${vid}`);
+    }
     await ingestBatch(batch, req);
   } catch (err) {
     // Fire-and-forget — never surface to client
@@ -238,6 +246,9 @@ router.post('/flag-visitor', verifyAdmin, requirePermission('canViewAnalytics'),
     const { visitorId, isSuspected, reason } = req.body || {};
     if (!visitorId) return res.status(400).json({ error: 'visitorId required' });
     if (typeof isSuspected !== 'boolean') return res.status(400).json({ error: 'isSuspected must be boolean' });
+    const vidKey = `sec:vid:${String(visitorId).slice(0, 100)}`;
+    if (isSuspected) await redis.set(vidKey, '1', 7 * 24 * 3600);
+    else await redis.del(vidKey);
 
     const Model = getModel();
     if (!Model) return res.status(503).json({ error: 'Analytics unavailable' });

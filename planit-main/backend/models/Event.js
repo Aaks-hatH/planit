@@ -104,6 +104,7 @@ const eventSchema = new mongoose.Schema({
   // --------------------------------------------------------------------------
   // Enterprise check-in security settings
   // --------------------------------------------------------------------------
+  checkinLockUntil: { type: Date, default: null },
   checkinSettings: {
     requirePin:             { type: Boolean, default: false },
     requireCodeConfirm:     { type: Boolean, default: true  },
@@ -318,6 +319,7 @@ const eventSchema = new mongoose.Schema({
     username:    { type: String, required: true },
     requestedAt: { type: Date, default: Date.now },
     message:     { type: String, maxlength: 300 },
+    keyHash:     { type: String },
   }],
 
   activityLog: [{
@@ -876,5 +878,16 @@ eventSchema.methods.getAnalytics = function () {
     lastActivity: this.metadata.lastActivity,
   };
 };
+
+// A subdomain must never look like an event id. Only checked when it changes, so existing events still save. (Finding 45)
+const ID_LIKE = /^[a-f0-9]{24}$/i;
+eventSchema.pre('validate', function (next) {
+  if (this.isModified('subdomain') && ID_LIKE.test(this.subdomain || '')) this.invalidate('subdomain', 'Choose a different event link.');
+  next();
+});
+eventSchema.pre(['findOneAndUpdate', 'updateOne'], function (next) {
+  const u = this.getUpdate() || {};
+  next(ID_LIKE.test(u.$set?.subdomain ?? u.subdomain ?? '') ? Object.assign(new Error('Choose a different event link.'), { status: 400 }) : undefined);
+});
 
 module.exports = mongoose.model('Event', eventSchema);

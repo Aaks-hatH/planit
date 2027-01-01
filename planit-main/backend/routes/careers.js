@@ -25,6 +25,7 @@
  *   POST   /admin/test-alert           fire a real test to Discord + ntfy (+ Slack)
  */
 
+const { setting } = require('../services/settings');
 const express   = require('express');
 const rateLimit = require('express-rate-limit');
 const { body, validationResult } = require('express-validator');
@@ -139,7 +140,7 @@ function csvCell(v) {
 // ─── Limiters ─────────────────────────────────────────────────────────────────
 
 const applyLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 6, standardHeaders: true, legacyHeaders: false,
+  windowMs: 60 * 60 * 1000, max: () => setting('rate.careerApply'), standardHeaders: true, legacyHeaders: false,
   keyGenerator: (req) => realIp(req) || 'unknown',
   message: { error: 'Too many applications from this connection. Please try again later.' },
 });

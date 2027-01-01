@@ -133,12 +133,40 @@ async function dbUpdateQueueItem(item) {
   return dbPut(STORE_QUEUE, item);
 }
 
-// ─── PIN hashing (must match the backend's /checkin-cache pinHash) ─────────
-// sha256( UPPERCASE_INVITE_CODE + ":" + pin ), hex. The PIN itself is never kept on the device.
-async function hashPin(inviteCode, pin) {
-  const data = new TextEncoder().encode(`${normalizeInviteCode(inviteCode)}:${String(pin ?? '').trim()}`);
-  const buf  = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+// ─── Offline PIN check (must match backend/utils/pinVerifier.js) ───────────
+const PIN_ITERATIONS = 30000;
+const PIN_KEY_ID = '__pin_key__'; // stored beside the guest lists; event ids never look like this
+
+async function derivePinVerifier(eventId, inviteCode, pin) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(String(pin ?? '').trim()), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', iterations: PIN_ITERATIONS, salt: enc.encode(`planit-pin:${eventId}:${normalizeInviteCode(inviteCode)}`) },
+    base, 256,
+  );
+  return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// A typed PIN waits in the queue until it syncs, so it is encrypted with a key the browser
+// will not export. This stops it being read straight out of storage.
+async function pinKey() {
+  const saved = await dbGet(STORE_CACHE, PIN_KEY_ID);
+  if (saved?.key) return saved.key;
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  await dbPut(STORE_CACHE, { eventId: PIN_KEY_ID, key });
+  return key;
+}
+async function sealPin(pin) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pinKey(), new TextEncoder().encode(pin));
+  return { iv, data };
+}
+async function openPin(sealed) {
+  if (!sealed) return undefined;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.iv }, await pinKey(), sealed.data);
+    return new TextDecoder().decode(plain);
+  } catch { return undefined; } // server will refuse and the organizer is told
 }
 
 // True when a request failed because there is no usable connection (offline, captive-portal wifi,
@@ -273,18 +301,17 @@ const offlineCheckin = {
 
   /**
    * verifyPinLocally(inviteCode, pin)
-   * Offline PIN check against the salted hash in the cached snapshot.
-   * Returns true / false, or null if this guest has no cached PIN hash (cache too old to verify).
+   * Returns true / false, or null if this device has no PIN data for the guest (never treat
+   * null as a pass).
    */
   async verifyPinLocally(inviteCode, pin) {
     const guest = _guestMap.get(normalizeInviteCode(inviteCode));
-    if (!guest || !guest.hasPin) return true;           // no PIN on this ticket
-    if (!guest.pinHash) return null;                    // cached before hashes existed
-    try { return (await hashPin(inviteCode, pin)) === guest.pinHash; }
+    if (!guest) return null;
+    if (!guest.hasPin) return true;
+    if (!guest.pinVerifier) return null;
+    try { return (await derivePinVerifier(_currentEventId, inviteCode, pin)) === guest.pinVerifier; }
     catch { return null; }
   },
-
-  hashPin,
 
   /**
    * lookupGuest(inviteCode)
@@ -327,6 +354,7 @@ const offlineCheckin = {
   async queueCheckin(eventId, inviteCode, actualAttendees, opts = {}) {
     try {
       const normalizedCode = normalizeInviteCode(inviteCode);
+      const sealedPin = opts.pin ? await sealPin(String(opts.pin).trim()) : null;
       const all = await dbGetAll(STORE_QUEUE);
       const existing = all.find(item => item.eventId === eventId && item.inviteCode === normalizedCode);
       if (existing) {
@@ -334,6 +362,7 @@ const offlineCheckin = {
           ...existing,
           actualAttendees: actualAttendees ?? existing.actualAttendees ?? null,
           pinVerified: !!(opts.pinVerified || existing.pinVerified),
+          sealedPin: sealedPin || existing.sealedPin || null,
           updatedAt: new Date().toISOString(),
         });
         return existing.id;
@@ -346,6 +375,7 @@ const offlineCheckin = {
         // Set once the staff member typed the right PIN on this device (checked against the
         // cached hash). Without it the server rejects a PIN-protected guest on sync.
         pinVerified: !!opts.pinVerified,
+        sealedPin,
         queuedAt: new Date().toISOString(),   // = the moment the guest was actually admitted
         attempts: 0,
         lastError: null,
@@ -398,6 +428,7 @@ const offlineCheckin = {
         try {
           await apiCallFn(item.inviteCode, item.actualAttendees, {
             pinVerified: !!item.pinVerified,
+            pin:         (await openPin(item.sealedPin)) ?? item.pin, // item.pin: queued by an older version
             scannedAt:   item.queuedAt,
           });
           await dbDelete(STORE_QUEUE, item.id);

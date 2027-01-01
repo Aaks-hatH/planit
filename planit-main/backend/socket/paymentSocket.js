@@ -17,6 +17,7 @@ module.exports = function paymentSocket(io) {
   const nsp = io.of('/pay');
 
   nsp.on('connection', (socket) => {
+    require('./safeSocket')(socket);
     let joined = 0;
     socket.on('invoice:join', async (id) => {
       if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id) || joined >= 3) return;

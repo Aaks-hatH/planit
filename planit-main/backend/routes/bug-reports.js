@@ -1,5 +1,6 @@
 'use strict';
 
+const { setting } = require('../services/settings');
 const express   = require('express');
 const { recordIdentity } = require('../services/identityService');
 const router    = express.Router();
@@ -17,7 +18,7 @@ const axios     = require('axios');
 
 const reportLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5,
+  max: () => setting('rate.bugReport'),
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => realIp(req),
@@ -120,46 +121,30 @@ const jwt    = require('jsonwebtoken');
 const crypto = require('crypto');
 const { secrets } = require('../keys');
 const { hasPerm } = require('../utils/permissions');
-const { loadEmployeeAccess } = require('../middleware/auth');
+const { verifyAdmin: sharedVerifyAdmin } = require('../middleware/auth');
 
-async function verifyAdmin(req, res, next) {
-  const auth = req.headers.authorization || '';
-  // Support both Authorization header and ?token= query param (used by SSE/iframe)
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : (req.query.token || null);
-  if (!token) return res.status(401).json({ error: 'No token provided' });
-  try {
-    const decoded = jwt.verify(token, secrets.jwt);
-    if (!decoded.isAdmin) return res.status(403).json({ error: 'Admin access required' });
-    req.admin = decoded;
-
-    // Bug reports need canManageBugReports. The alert quick-access link (HMAC-signed, read-only) is exempt.
-    if (!decoded.alertAccess) {
-      if (decoded.isEmployee && decoded.employeeId) {
-        try {
-          const acc = await loadEmployeeAccess(decoded.employeeId);
-          if (acc.missing || acc.status !== 'active') return res.status(401).json({ error: 'Your account is no longer active.' });
-          decoded.role = acc.role; decoded.permissions = acc.permissions; decoded.isDemo = acc.isDemo;
-        } catch (_) { /* fall back to the token snapshot */ }
+// Full admin sessions go through the shared check (revocation, restricted tokens, fresh permissions).
+// An alert-link token is NOT an admin token: it can only read the one report it names. (Findings 41, 44)
+function verifyAdmin(req, res, next) {
+  const bearer = (req.headers.authorization || '').split(' ')[1];
+  if (bearer) {
+    try {
+      const d = jwt.verify(bearer, secrets.jwt);
+      if (d.alertAccess) {
+        if (req.method !== 'GET' || req.route.path !== '/admin') {
+          return res.status(403).json({ error: 'This quick-access session is read-only.', code: 'READ_ONLY_SESSION', readOnly: true });
+        }
+        req.alertReportId = d.reportId;
+        return next();
       }
-      if (!hasPerm(decoded, 'canManageBugReports')) {
-        return res.status(403).json({ error: "Your account does not have the 'canManageBugReports' permission required for this action.", requiredPermission: 'canManageBugReports' });
-      }
-    }
-
-    // Alert quick-access tokens are read-only — block mutations so the admin
-    // panel always requires a full login before making any changes.
-    if (decoded.readOnly && req.method !== 'GET') {
-      return res.status(403).json({
-        error:   'This quick-access session is read-only. Log in to the admin panel to make changes.',
-        code:    'READ_ONLY_SESSION',
-        readOnly: true,
-      });
-    }
-
-    next();
-  } catch {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    } catch (_) { /* the shared check reports the error */ }
   }
+  return sharedVerifyAdmin(req, res, () => {
+    if (!hasPerm(req.admin, 'canManageBugReports')) {
+      return res.status(403).json({ error: "Your account does not have the 'canManageBugReports' permission required for this action.", requiredPermission: 'canManageBugReports' });
+    }
+    next();
+  });
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -228,7 +213,7 @@ router.get('/admin/quick-access', async (req, res) => {
   // Issue a short-lived read-only JWT (30 min, matches token expiry)
   const minsLeft    = Math.max(1, Math.floor((exp - Date.now() / 1000) / 60));
   const readOnlyJwt = jwt.sign(
-    { isAdmin: true, readOnly: true, reportId, alertAccess: true },
+    { readOnly: true, reportId, alertAccess: true },
     secrets.jwt,
     { expiresIn: `${minsLeft}m` },
   );
@@ -324,6 +309,7 @@ router.get('/admin', verifyAdmin, async (req, res, next) => {
     if (status)   filter.status   = status;
     if (category) filter.category = category;
     if (severity) filter.severity = severity;
+    if (req.alertReportId) filter._id = req.alertReportId;
 
     const [reports, total] = await Promise.all([
       BugReport.find(filter)
@@ -334,7 +320,7 @@ router.get('/admin', verifyAdmin, async (req, res, next) => {
       BugReport.countDocuments(filter),
     ]);
 
-    const counts = await BugReport.aggregate([
+    const counts = req.alertReportId ? [] : await BugReport.aggregate([
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]);
 

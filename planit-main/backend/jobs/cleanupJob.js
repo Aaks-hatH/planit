@@ -151,7 +151,9 @@ async function cleanupOldEvents() {
 
     // Find events that occurred 7+ days ago (including cancelled — they should be cleaned up too)
     const oldEvents = await Event.find({
-      date: { $lte: sevenDaysAgo }
+      date: { $lte: sevenDaysAgo },
+      keepForever: { $ne: true },
+      $or: [{ deletionPostponedUntil: null }, { deletionPostponedUntil: { $lte: new Date() } }],
     });
 
     console.log(`Found ${oldEvents.length} events to clean up (7+ days old)`);
@@ -456,6 +458,7 @@ module.exports = {
   startCleanupScheduler,
   manualCleanup,
   cleanupOldEvents,
+  deleteEventCompletely,
   cleanupOrphanedCloudinaryAssets,
   cleanupDeletedBlogPosts,
   cleanupStaleWLLeads,

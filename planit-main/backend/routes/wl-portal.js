@@ -26,6 +26,7 @@
 
 'use strict';
 
+const { setting } = require('../services/settings');
 const express    = require('express');
 const router     = express.Router();
 const { realIp } = require('../middleware/realIp');
@@ -39,7 +40,6 @@ const { secrets } = require('../keys');
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const MAX_ATTEMPTS     = 5;           // before lockout
 const LOCKOUT_MS       = 15 * 60 * 1000; // 15 minutes
 const TOKEN_TTL_SEC    = 8 * 60 * 60;    // 8 hours
 const AUDIT_LOG_MAX    = 50;
@@ -201,14 +201,14 @@ router.post('/login', portalLoginLimiter, [
   } else {
     // Increment failure counter, maybe lock
     const attempts = (wl.portal.loginAttempts || 0) + 1;
-    const lockUntil = attempts >= MAX_ATTEMPTS ? new Date(Date.now() + LOCKOUT_MS) : null;
+    const lockUntil = attempts >= setting('lock.wlAttempts') ? new Date(Date.now() + LOCKOUT_MS) : null;
 
     await WhiteLabel.updateOne({ _id: wl._id }, {
       $set:  { 'portal.loginAttempts': attempts, 'portal.lockedUntil': lockUntil },
       $push: { 'portal.loginLog': { $each: [logEntry], $slice: -AUDIT_LOG_MAX } },
     });
 
-    const remaining = MAX_ATTEMPTS - attempts;
+    const remaining = setting('lock.wlAttempts') - attempts;
     if (lockUntil) {
       return res.status(401).json({
         error: `Too many failed attempts. Account locked for 15 minutes.`,

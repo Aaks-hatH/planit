@@ -163,6 +163,7 @@ const auditSchema = new mongoose.Schema(
         'data_exported',
         // System
         'maintenance_toggled', 'blocklist_updated',
+        'settings_unlock', 'settings_changed', 'model_replaced',
         // Platform Analytics
         'analytics_viewed', 'analytics_exported',
         // PII / data-subject requests

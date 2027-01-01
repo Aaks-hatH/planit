@@ -1,3 +1,4 @@
+import useTableKey from '../hooks_useTableKey';
 /**
  * ServerView.jsx — Read-mostly floor view for servers on shift.
  *
@@ -480,6 +481,7 @@ function TakeOrderModal({ obj, state, serverName, restaurantMenu, eventId, onClo
 // ── Table Detail Card (server's view — can update status) ─────────────────────
 
 function ServerTableCard({ obj, state, settings, onUpdate, onClose, eventId, subdomain, myServer, restaurantMenu, onFloorRefresh }) {
+  const withKey = useTableKey(eventId);
   const [saving, setSaving] = useState(false);
   const [billSub, setBillSub] = useState(state?.billSubtotal ?? '');
   const [billTax, setBillTax] = useState(state?.billTax ?? '');
@@ -494,8 +496,8 @@ function ServerTableCard({ obj, state, settings, onUpdate, onClose, eventId, sub
 
   const guestUrl = (() => {
     const base = window.location.origin;
-    if (subdomain) return `${base}/e/${subdomain}/table/${obj.id}`;
-    if (eventId) return `${base}/event/${eventId}/table/${obj.id}`;
+    if (subdomain) return withKey(`${base}/e/${subdomain}/table/${obj.id}`, obj.id);
+    if (eventId) return withKey(`${base}/event/${eventId}/table/${obj.id}`, obj.id);
     return null;
   })();
 
@@ -947,6 +949,7 @@ export default function ServerView() {
   }, [eventIdParam, subdomain]);
 
   const eid = resolvedEid;
+  const withKey = useTableKey(eid);
 
   const loadFloor = useCallback(async () => {
     if (!eid) return;
@@ -1318,9 +1321,9 @@ export default function ServerView() {
                   <p className="text-xs text-neutral-600 pb-2">No tables configured.</p>
                 ) : tables.map(t => {
                   const base = window.location.origin;
-                  const url = subdomain
+                  const url = withKey(subdomain
                     ? `${base}/e/${subdomain}/table/${t.id}`
-                    : `${base}/event/${eid}/table/${t.id}`;
+                    : `${base}/event/${eid}/table/${t.id}`, t.id);
                   const isCopied = copiedUrl === t.id;
                   return (
                     <div key={t.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-2.5">

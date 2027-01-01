@@ -99,6 +99,17 @@ export function JoinGate({ eventId, onJoined }) {
   // Having a step machine means the form never collapses mid-flow.
   const [step, setStep]                 = useState('name');
   const [username, setUsername]         = useState('');
+
+  // Protected events only answer exact names, so look up what the guest typed.
+  useEffect(() => {
+    const name = username.trim();
+    if (!name) return undefined;
+    const t = setTimeout(() => eventAPI.getPublicParticipants(eventId, name).then(r => {
+      const found = r.data?.participants || [];
+      if (found.length) setKnownParticipants(prev => [...prev.filter(p => !found.some(x => x.username === p.username)), ...found]);
+    }).catch(() => {}), 300);
+    return () => clearTimeout(t);
+  }, [username, eventId]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [password, setPassword]         = useState('');       // event password
   const [accountPassword, setAccountPassword] = useState(''); // account password
@@ -147,7 +158,7 @@ export function JoinGate({ eventId, onJoined }) {
           if (err.response?.status === 429) {
             const retryAfter = err.response.headers?.['retry-after'];
             const delay = retryAfter ? parseInt(retryAfter) : 60;
-            navigate('/429', { state: { retryAfter: delay, blockedAt: Date.now(), returnTo: window.location.pathname } });
+            if (!err.response.data?.page) navigate('/429', { state: { retryAfter: delay, blockedAt: Date.now(), returnTo: window.location.pathname } });
             return;
           }
           // Timeout / network error / 5xx → retry on cold-start, don't redirect
@@ -1169,7 +1180,7 @@ export default function EventSpace() {
             if (err.response?.status === 429) {
               const retryAfter = err.response.headers?.['retry-after'];
               const delay = retryAfter ? parseInt(retryAfter) * 1000 : 5000;
-              navigate('/429', { replace: true, state: { retryAfter: Math.ceil(delay / 1000), blockedAt: Date.now(), returnTo: window.location.pathname } });
+              if (!err.response.data?.page) navigate('/429', { replace: true, state: { retryAfter: Math.ceil(delay / 1000), blockedAt: Date.now(), returnTo: window.location.pathname } });
               return;
             }
             // No connection: open the event this address pointed to last time, from the saved copy.
@@ -1269,6 +1280,7 @@ export default function EventSpace() {
       }
     });
     socketService.on('approval_approved', ({ username: approvedUser, token: newToken }) => {
+      if (!newToken) return;
       const myUsername = localStorage.getItem('username');
       // IMPORTANT: Only act on this if the current user is actually waiting at the
       // join gate (needsJoin=true). If the user is already inside the event
@@ -1435,7 +1447,7 @@ export default function EventSpace() {
       } else if (err.response?.status === 429) {
         // Rate limited — navigate to the 429 page with a countdown
         const retryAfter = err.response.headers?.['retry-after'];
-        navigate('/429', { state: { retryAfter: retryAfter ? parseInt(retryAfter) : 60, blockedAt: Date.now(), returnTo: window.location.pathname } });
+        if (!err.response.data?.page) navigate('/429', { state: { retryAfter: retryAfter ? parseInt(retryAfter) : 60, blockedAt: Date.now(), returnTo: window.location.pathname } });
         keepSpinner = true;
         return; // Keep spinner visible until navigation completes
       } else if (isNetworkFailure(err) && readEventSnapshot(eventId)) {
@@ -1744,10 +1756,10 @@ export default function EventSpace() {
     ...(settings.allowFileSharing !== false ? [{ id: 'files',         label: 'Files',   icon: FileText,      count: files.length       }] : []),
     { id: 'agenda',        label: 'Agenda',   icon: Clock,       count: agenda.length   },
     ...(wlShowGuestList ? [{ id: 'people', label: 'People', icon: Users, count: participants.length + rsvpGuests.filter(g => g.response === 'yes' && g.status === 'confirmed').length }] : []),
-    { id: 'tasks',         label: 'Tasks',    icon: CheckCircle2 },
+    ...(isOrganizer ? [{ id: 'tasks',         label: 'Tasks',    icon: CheckCircle2 }] : []),
     { id: 'announcements', label: 'Bulletin', icon: Megaphone    },
-    { id: 'expenses',      label: 'Budget',   icon: DollarSign   },
-    { id: 'notes',         label: 'Notes',    icon: StickyNote   },
+    ...(isOrganizer ? [{ id: 'expenses',      label: 'Budget',   icon: DollarSign   }] : []),
+    ...(isOrganizer ? [{ id: 'notes',         label: 'Notes',    icon: StickyNote   }] : []),
     ...(isOrganizer && event?.isEnterpriseMode ? [{ id: 'analytics', label: 'Analytics', icon: BarChart3 }] : []),
     ...((!isWL || wlFeatures.showSocialShare !== false) ? [{ id: 'utilities', label: 'Share', icon: Share2 }] : []),
   ];
@@ -1755,7 +1767,7 @@ export default function EventSpace() {
   useEffect(() => {
     if (tabs.length > 0 && !tabs.find(t => t.id === activeTab)) setActiveTab(tabs[0].id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.allowChat, settings.allowPolls, settings.allowFileSharing]);
+  }, [settings.allowChat, settings.allowPolls, settings.allowFileSharing, isOrganizer]);
 
   /* ── Gate / Loading ── */
   if (offlineBlock && !event) {

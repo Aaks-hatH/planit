@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getIdentity } from './tracker';
 import { recordApiError } from '../utils/friendlyError';
+import { showBlockedPage } from '../utils/blocked';
 
 const API_URL      = import.meta.env.VITE_API_URL      || 'http://localhost:5000/api';
 const WATCHDOG_URL = import.meta.env.VITE_WATCHDOG_URL || '';
@@ -19,7 +20,23 @@ const api = axios.create({
 const NATIVE_HOSTS = ['localhost', '127.0.0.1', 'planitapp.onrender.com', 'planit-router.onrender.com'];
 const _isWLHost = !NATIVE_HOSTS.some(h => window.location.hostname === h || window.location.hostname.endsWith('.' + h));
 
+// Proves "same browser as before" when rejoining an approval-only event. Sent in the body, so no CORS change.
+let memoryDeviceKey;
+function deviceKey() {
+  const make = () => Array.from(window.crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
+  try {
+    let k = localStorage.getItem('planit_device_key');
+    if (!k) localStorage.setItem('planit_device_key', k = make());
+    return k;
+  } catch { return (memoryDeviceKey ||= make()); }
+}
+
 api.interceptors.request.use((config) => {
+  if (/\/events\/(join|verify-password)\//.test(config.url || '')) config.data = { ...config.data, deviceKey: deviceKey() };
+  if (/\/table-service\/guest\//.test(config.url || '')) {
+    const k = new URLSearchParams(window.location.search).get('k');
+    if (k) config.params = { ...config.params, k };
+  }
   // Tell the backend which browser this is, so any route that collects a
   // name/email/phone can tie it to this visitor (see identityService.recordIdentity).
   // Sent as query params, NOT custom headers: custom headers trigger a CORS preflight
@@ -92,6 +109,9 @@ api.interceptors.response.use(
   (error) => {
     // Remember the failure so toast.error() can explain it (what / why / how to fix).
     try { recordApiError(error); } catch { /* error reporting must never break a request */ }
+    if (error.response?.status === 429 && error.response.data?.page) {
+      showBlockedPage(error.response.data, error.config?.url);
+    }
     if (error.response?.status === 401) {
       const url = error.config?.url || '';
       const method = (error.config?.method || 'get').toLowerCase();
@@ -133,7 +153,7 @@ export const eventAPI = {
   getBrand:       (key)               => api.get(`/events/public/brand/${encodeURIComponent(key)}`),
   detectTimezone: ()                  => api.get('/events/detect-timezone'),
   getParticipants:(id)                => api.get(`/events/participants/${id}`),
-  getPublicParticipants:(id)          => api.get(`/events/public-participants/${id}`),
+  getPublicParticipants:(id, name)    => api.get(`/events/public-participants/${id}`, { params: name ? { name } : undefined }),
   verifyPassword: (id, data)          => api.post(`/events/verify-password/${id}`, data),
   join:           (id, data)          => api.post(`/events/join/${id}`, data),
   setPassword:    (id, data)          => api.post(`/events/set-password/${id}`, data),
@@ -240,6 +260,7 @@ export const eventAPI = {
   verifyReservationQR:      (eventId, token)           => api.get(`/events/${eventId}/table-service/reservations/verify/${token}`),
   updateTableServiceSettings:(eventId, data)           => api.patch(`/events/${eventId}/table-service/settings`, data),
   // Menu
+  getTableKey:              (eventId, tableId)         => api.get(`/events/${eventId}/table-service/table/${tableId}/qr-key`),
   getMenu:                  (eventId)                  => api.get(`/events/${eventId}/table-service/menu`),
   saveMenu:                 (eventId, categories)      => api.put(`/events/${eventId}/table-service/menu`, { categories }),
   // Orders
@@ -693,7 +714,11 @@ export const embedAPI = {
 // ─── RSVP API ─────────────────────────────────────────────────────────────────
 export const rsvpAPI = {
   // Public
-  getPage:          (idOrSlug)           => api.get(`/rsvp/${idOrSlug}/page`),
+  getPage:          (idOrSlug, config)   => {
+    const unlock = sessionStorage.getItem(`rsvp_unlock:${window.location.pathname}`);
+    return api.get(`/rsvp/${idOrSlug}/page`, { ...config, params: { ...config?.params, ...(unlock && { unlock }) } });
+  },
+  gmailTicket:      (eventId)            => api.get(`/rsvp/${eventId}/gmail-ticket`),
   trackView:        (idOrSlug)           => api.post(`/rsvp/${idOrSlug}/track-view`),
   verifyPassword:   (eventId, password)  => api.post(`/rsvp/${eventId}/verify-password`, { password }),
   submit:           (idOrSlug, data)     => api.post(`/rsvp/${idOrSlug}/submit`, data),

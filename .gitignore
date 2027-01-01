@@ -1,3 +1,9 @@
 
 node_modules/
 dist/
+
+FIXES.md
+
+# The trained bot model lives only in MongoDB
+**/botmodel/model.json
+**/botmodel/*.model.json

@@ -1,3 +1,6 @@
+const { setting } = require('../services/settings');
+const { tableKey, requireTableQr } = require('../middleware/tableQr');
+const { assertPublicUrl, safePost } = require('../utils/safeUrl');
 const express = require('express');
 const router = express.Router();
 const { realIp } = require('../middleware/realIp');
@@ -31,12 +34,13 @@ const rateLimit = require('express-rate-limit');
 // M4: Per-event password brute-force limiter (keyed on ip:eventId, not just ip)
 const eventPasswordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
-  keyGenerator: (req) => `pwd:${realIp(req)}:${req.params.eventId || 'none'}`,
+  max: () => setting('rate.eventPassword'),
+  keyGenerator: (req) => `pwd:${realIp(req)}:${req.params.eventId || 'none'}`.toLowerCase(),
   handler: (_req, res) => res.status(429).json({ error: 'Too many password attempts for this event.' }),
   standardHeaders: true,
   legacyHeaders: false,
 });
+const failLimiter = require('../middleware/failLimiter');
 const { secrets } = require('../keys');
 const crypto = require('crypto');
 const Blocklist = require('../models/Blocklist');
@@ -123,6 +127,13 @@ router.post('/',
             .digest('hex')
             .slice(0, 32);
 
+      // Every public write needs a human check, however clean it looks. Ask before
+      // scoring so the retry is not counted twice by the velocity counters.
+      const needsHuman = process.env.TURNSTILE_ENABLED !== 'false' && !req.isBotExempt;
+      if (needsHuman && !req.body.turnstileToken) {
+        return sendAntiAbuse(res, 'verificationRequired', { requiresVerification: true });
+      }
+
       const initialSpamResult = await analyzeEvent({
         title,
         description:    description || '',
@@ -137,7 +148,7 @@ router.post('/',
         behavior:       req.body.behavior || {},
       }).catch(() => ({ score: 0, flags: [], verdict: 'clean', shouldBlock: false }));
 
-      if (initialSpamResult.shouldBlock) {
+      if (initialSpamResult.shouldBlock && !req.isBotExempt) {
         return sendAntiAbuse(res, 'tryAgainLater');
       }
 
@@ -146,7 +157,7 @@ router.post('/',
       // on every request, so a resubmission scores higher than the first attempt and
       // could block a user who just correctly passed the CAPTCHA challenge.
       let captchaCleared = false;
-      if (initialSpamResult.verdict === 'review') {
+      if (!req.isBotExempt && (needsHuman || initialSpamResult.verdict === 'review')) {
         if (!req.body.turnstileToken) {
           return sendAntiAbuse(res, 'verificationRequired', { requiresVerification: true });
         }
@@ -197,7 +208,12 @@ router.get('/detect-timezone', (req, res) => {
 
 router.get('/public-participants/:eventId', async (req, res, next) => {
   try {
-    const participants = await EventParticipant.find({ eventId: req.params.eventId })
+    // Protected events never list names: only an exact-name lookup is answered. (Finding 25)
+    const ev = await Event.findById(req.params.eventId).select('isPasswordProtected settings.requireApproval').lean();
+    const name = typeof req.query.name === 'string' ? req.query.name.trim() : '';
+    const hidden = !ev || ev.isPasswordProtected || ev.settings?.requireApproval;
+    if (hidden && !name) return res.json({ participants: [] });
+    const participants = await EventParticipant.find({ eventId: req.params.eventId, ...(hidden && { username: name }) })
       .select('username hasPassword')
       .sort({ lastSeenAt: -1 })
       .lean();
@@ -230,7 +246,7 @@ router.get('/public/wl', async (req, res, next) => {
       'settings.isPublic': true,
       status: 'active',
     })
-    .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isTableServiceMode ${JOIN_TARGET_SELECT}`)
+    .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isTableServiceMode isPasswordProtected ${JOIN_TARGET_SELECT}`)
     .sort({ date: 1 })
     .limit(limit)
     .lean();
@@ -238,7 +254,7 @@ router.get('/public/wl', async (req, res, next) => {
       events: events.map(e => ({
         ...withJoinTarget(e),
         participantCount: e.participants?.length || 0,
-        participants: undefined,
+        participants: undefined, ...(e.isPasswordProtected && { description: '', location: '' }),
       })),
     });
   } catch (err) { next(err); }
@@ -298,8 +314,8 @@ router.get('/public/landing/:key', availabilityLimiter, async (req, res, next) =
     res.json({
       event: {
         id: ev._id, subdomain: ev.subdomain, title: ev.title,
-        description: ev.description || '', date: ev.date, timezone: ev.timezone || 'UTC',
-        location: ev.location || '', organizerName: ev.organizerName,
+        description: ev.isPasswordProtected ? '' : ev.description || '', date: ev.date, timezone: ev.timezone || 'UTC',
+        location: ev.isPasswordProtected ? '' : ev.location || '', organizerName: ev.organizerName,
         coverImage: ev.coverImage || null, coverImageMobile: ev.coverImageMobile || null, themeColor: ev.themeColor || null, tags: ev.tags || [],
         maxParticipants: ev.maxParticipants, participantCount: (ev.participants || []).length,
         waitlistCount: (ev.waitlist || []).length,
@@ -336,7 +352,7 @@ router.get('/public/:eventId', async (req, res, next) => {
     res.json({
       event: {
         id: event._id, subdomain: event.subdomain, title: event.title,
-        description: event.description, date: event.date, timezone: event.timezone || 'UTC', location: event.location,
+        description: event.isPasswordProtected ? '' : event.description, date: event.date, timezone: event.timezone || 'UTC', location: event.isPasswordProtected ? '' : event.location,
         organizerName: event.organizerName, isPasswordProtected: event.isPasswordProtected,
         maxParticipants: event.maxParticipants, participantCount: event.participants.length,
         status: event.status, rsvpSummary: event.getRsvpSummary(),
@@ -375,8 +391,37 @@ router.get('/subdomain/:subdomain', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// An approved name alone proves nothing. A returning guest proves it with this browser's device key
+// (or an account password, checked further down). Anyone else goes to the organizer's queue. (Finding 3)
+async function approvalGate(req, event, name) {
+  if (!event.settings?.requireApproval || !name) return null;
+  const eventId = req.params.eventId;
+  const rec = await EventParticipant.findOne({ eventId, username: name }).select('+deviceKeys');
+  const member = event.participants?.some(p => p.username === name);
+  const isOrg = event.participants?.some(p => p.username === name && p.role === 'organizer');
+  const k = req.body.deviceKey;
+  const dk = typeof k === 'string' && k.length >= 32 ? crypto.createHash('sha256').update(k).digest('hex') : null;
+  if (rec?.role === 'staff' || (member && (isOrg || rec?.hasPassword || (dk && rec?.deviceKeys?.includes(dk))))) return null;
+  if (!dk) return { status: 400, body: { error: 'Please refresh the page and try again.' } };
+  const entry = event.approvalQueue?.find(q => q.username === name);
+  if (entry?.keyHash && entry.keyHash !== dk) {
+    return { status: 409, body: { error: 'Someone is already waiting for approval with that name. Try adding a last initial.' } };
+  }
+  if (!entry) {
+    await Event.findByIdAndUpdate(eventId, { $push: { approvalQueue: { username: name, requestedAt: new Date(), keyHash: dk } } });
+    req.app.get('io')?.to(`event_${eventId}`).emit('approval_request', { username: name });
+  } else if (!entry.keyHash) {
+    await Event.updateOne({ _id: eventId, 'approvalQueue.username': name }, { $set: { 'approvalQueue.$.keyHash': dk } });
+  }
+  const pollToken = jwt.sign({ type: 'approval_poll', eventId: String(eventId), username: name, dk }, secrets.jwt, { expiresIn: '24h' });
+  return { status: 403, body: { requiresApproval: true, pending: true, pollToken,
+    message: 'Your request has been sent to the organizer. You will be able to join once approved.' } };
+}
+
 // Verify password + join
 router.post('/verify-password/:eventId', authLimiter, eventPasswordLimiter,
+  // Caps wrong guesses per event, so rotating IPs does not help.
+  failLimiter(req => `eventpw:${req.params.eventId}`, () => setting('lock.eventPassword'), res => res.statusCode === 401),
   [body('password').notEmpty(), body('username').trim().isLength({ min: 1, max: 100 }), body('accountPassword').optional(), validate],
   async (req, res, next) => {
     try {
@@ -392,34 +437,8 @@ router.post('/verify-password/:eventId', authLimiter, eventPasswordLimiter,
         return res.status(403).json({ error: 'This event has ended and is no longer accepting new participants.' });
       }
 
-      // ── Require approval (must be checked even for password-protected events) ──────
-      if (event.settings?.requireApproval) {
-        const trimmedUsername = (req.body.username || '').trim();
-        if (trimmedUsername) {
-          const alreadyParticipant = event.participants?.some(p => p.username === trimmedUsername);
-          if (!alreadyParticipant) {
-            const alreadyQueued = event.approvalQueue?.some(q => q.username === trimmedUsername);
-            if (!alreadyQueued) {
-              await Event.findByIdAndUpdate(req.params.eventId, {
-                $push: { approvalQueue: { username: trimmedUsername, requestedAt: new Date() } }
-              });
-              const io = req.app.get('io');
-              if (io) io.to(`event_${req.params.eventId}`).emit('approval_request', { username: trimmedUsername });
-            }
-            return res.status(403).json({
-              requiresApproval: true,
-              pending: true,
-              pollToken: jwt.sign(
-                { type: 'approval_poll', eventId: req.params.eventId.toString(), username: trimmedUsername },
-                secrets.jwt,
-                { expiresIn: '24h' }
-              ),
-              message: 'Your request has been sent to the organizer. You will be able to join once approved.',
-            });
-          }
-          // Already approved — fall through to verify password and issue token.
-        }
-      }
+      const gate = await approvalGate(req, event, (req.body.username || '').trim());
+      if (gate) return res.status(gate.status).json(gate.body);
 
       const isMatch = await bcrypt.compare(req.body.password, event.password);
       if (!isMatch) return res.status(401).json({ error: 'Incorrect event password.' });
@@ -506,48 +525,8 @@ router.post('/join/:eventId',
       if (event.isPasswordProtected) return res.status(403).json({ error: 'This event requires a password.' });
 
       // ── Require approval ───────────────────────────────────────────────────
-      if (event.settings?.requireApproval) {
-        const { username: reqUsername, message: reqMessage } = req.body;
-        const trimmedUsername = (reqUsername || '').trim();
-        if (!trimmedUsername) {
-          return res.status(400).json({ error: 'Please provide your name to request access.' });
-        }
-
-        // If already an approved participant, skip the queue and issue a token normally
-        const alreadyParticipant = event.participants?.some(p => p.username === trimmedUsername);
-        if (!alreadyParticipant) {
-          // Don't add duplicates to the queue
-          const alreadyQueued = event.approvalQueue?.some(q => q.username === trimmedUsername);
-          if (!alreadyQueued) {
-            await Event.findByIdAndUpdate(req.params.eventId, {
-              $push: { approvalQueue: { username: trimmedUsername, message: (reqMessage || '').trim().slice(0, 300), requestedAt: new Date() } }
-            });
-            const io = req.app.get('io');
-            if (io) {
-              io.to(`event_${req.params.eventId}`).emit('approval_request', { username: trimmedUsername });
-            }
-          }
-          // Return 403 (NOT 202) so Axios treats it as an error and the frontend
-          // catch block reliably intercepts it. HTTP 202 is 2xx — Axios resolves it
-          // as success and the token-save + onJoined() call would run, bypassing the gate.
-          //
-          // SECURITY FIX: issue a short-lived poll token scoped to this user + event.
-          // The approval-status endpoint now requires this token, preventing anyone
-          // from polling for another user's approval status and harvesting a JWT.
-          const pollToken = jwt.sign(
-            { type: 'approval_poll', eventId: req.params.eventId.toString(), username: trimmedUsername },
-            secrets.jwt,
-            { expiresIn: '24h' }
-          );
-          return res.status(403).json({
-            requiresApproval: true,
-            pending: true,
-            pollToken,
-            message: 'Your request has been sent to the organizer. You will be able to join once approved.',
-          });
-        }
-        // alreadyParticipant == true: they were approved — fall through to issue token.
-      }
+      const gate = await approvalGate(req, event, (req.body.username || '').trim());
+      if (gate) return res.status(gate.status).json(gate.body);
 
       // ── Status checks ──────────────────────────────────────────────────────
       if (event.status === 'cancelled') {
@@ -802,6 +781,12 @@ router.post('/reset-password', async (req, res, next) => {
       }
     );
 
+    // An organizer password reset ends every older organizer session.
+    if (event.participants?.some(p => p.username === participant.username && p.role === 'organizer')) {
+      await Event.updateOne({ _id: event._id }, { $set: { credentialsResetAt: new Date() } });
+      invalidateEventCache(event._id);
+    }
+
     console.log(`[reset-password] SUCCESS ip=${ip} event=${slug} username=${username.trim()}`);
 
     res.json({ message: 'Password reset successfully. Your recovery code has been invalidated.', eventSubdomain: event.subdomain });
@@ -932,7 +917,7 @@ router.get('/public', async (req, res, next) => {
     };
 
     const events = await Event.find(query)
-      .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt ${JOIN_TARGET_SELECT}`)
+      .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isPasswordProtected ${JOIN_TARGET_SELECT}`)
       .sort({ date: 1 })
       .skip(skip)
       .limit(limit)
@@ -945,6 +930,7 @@ router.get('/public', async (req, res, next) => {
         ...withJoinTarget(ev),
         participantCount: (ev.participants || []).length,
         participants: undefined,
+        ...(ev.isPasswordProtected && { description: '', location: '' }),
       })),
       pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
@@ -1618,6 +1604,7 @@ router.get('/:eventId', verifyEventAccess, async (req, res, next) => {
 // ── RSVP ──────────────────────────────────────────────────────────────────
 router.post('/:eventId/rsvp',
   verifyEventAccess,
+  require('../middleware/ownIdentity')(),
   [
     body('username').trim().isLength({ min: 1, max: 100 }).withMessage('Username required'),
     body('status').isIn(['yes', 'maybe', 'no']).withMessage('Status must be yes, maybe, or no'),
@@ -1714,7 +1701,7 @@ router.get('/:eventId/rsvp-summary', async (req, res, next) => {
 
 // ── TASKS ─────────────────────────────────────────────────────────────────
 // Get tasks
-router.get('/:eventId/tasks', verifyEventAccess, async (req, res, next) => {
+router.get('/:eventId/tasks', verifyOrganizer, async (req, res, next) => {
   try {
     const tasks = req.event.tasks.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     res.json({ tasks, stats: req.event.getTaskStats() });
@@ -1722,7 +1709,7 @@ router.get('/:eventId/tasks', verifyEventAccess, async (req, res, next) => {
 });
 
 // Create task
-router.post('/:eventId/tasks', verifyEventAccess,
+router.post('/:eventId/tasks', verifyOrganizer,
   [
     body('title').trim().isLength({ min: 1, max: 200 }),
     body('description').optional().trim().isLength({ max: 500 }),
@@ -1753,7 +1740,7 @@ router.post('/:eventId/tasks', verifyEventAccess,
 );
 
 // Toggle task completion
-router.patch('/:eventId/tasks/:taskId/toggle', verifyEventAccess, async (req, res, next) => {
+router.patch('/:eventId/tasks/:taskId/toggle', verifyOrganizer, async (req, res, next) => {
   try {
     const task = req.event.tasks.find(t => t.id === req.params.taskId);
     if (!task) return res.status(404).json({ error: 'Task not found' });
@@ -1776,7 +1763,7 @@ router.patch('/:eventId/tasks/:taskId/toggle', verifyEventAccess, async (req, re
 });
 
 // Delete task
-router.delete('/:eventId/tasks/:taskId', verifyEventAccess, async (req, res, next) => {
+router.delete('/:eventId/tasks/:taskId', verifyOrganizer, async (req, res, next) => {
   try {
     req.event.tasks = req.event.tasks.filter(t => t.id !== req.params.taskId);
     await req.event.save();
@@ -1800,7 +1787,7 @@ router.get('/:eventId/announcements', verifyEventAccess, async (req, res, next) 
 });
 
 // Create announcement (organizer only)
-router.post('/:eventId/announcements', verifyEventAccess,
+router.post('/:eventId/announcements', verifyOrganizer,
   [
     body('title').trim().isLength({ min: 1, max: 200 }),
     body('content').trim().isLength({ min: 1, max: 2000 }),
@@ -1834,7 +1821,7 @@ router.post('/:eventId/announcements', verifyEventAccess,
 );
 
 // Delete announcement (organizer only)
-router.delete('/:eventId/announcements/:announcementId', verifyEventAccess, async (req, res, next) => {
+router.delete('/:eventId/announcements/:announcementId', verifyOrganizer, async (req, res, next) => {
   try {
     const isOrg = req.event.participants.some(p => 
       p.username === req.eventAccess.username && p.role === 'organizer'
@@ -1853,7 +1840,7 @@ router.delete('/:eventId/announcements/:announcementId', verifyEventAccess, asyn
 
 // ── EXPENSES ──────────────────────────────────────────────────────────────
 // Get expenses
-router.get('/:eventId/expenses', verifyEventAccess, async (req, res, next) => {
+router.get('/:eventId/expenses', verifyOrganizer, async (req, res, next) => {
   try {
     const expenses = [...req.event.expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
     res.json({ expenses, summary: req.event.getExpenseSummary(), budget: req.event.budget });
@@ -1861,7 +1848,7 @@ router.get('/:eventId/expenses', verifyEventAccess, async (req, res, next) => {
 });
 
 // Add expense
-router.post('/:eventId/expenses', verifyEventAccess,
+router.post('/:eventId/expenses', verifyOrganizer,
   [
     body('title').trim().isLength({ min: 1, max: 200 }),
     body('amount').isFloat({ min: 0 }),
@@ -1894,7 +1881,7 @@ router.post('/:eventId/expenses', verifyEventAccess,
 );
 
 // Update budget (organizer only)
-router.patch('/:eventId/budget', verifyEventAccess,
+router.patch('/:eventId/budget', verifyOrganizer,
   [body('budget').isFloat({ min: 0 }), validate],
   async (req, res, next) => {
     try {
@@ -1912,7 +1899,7 @@ router.patch('/:eventId/budget', verifyEventAccess,
 );
 
 // Delete expense
-router.delete('/:eventId/expenses/:expenseId', verifyEventAccess, async (req, res, next) => {
+router.delete('/:eventId/expenses/:expenseId', verifyOrganizer, async (req, res, next) => {
   try {
     req.event.expenses = req.event.expenses.filter(e => e.id !== req.params.expenseId);
     await req.event.save();
@@ -1929,7 +1916,7 @@ router.delete('/:eventId/expenses/:expenseId', verifyEventAccess, async (req, re
 
 // ── NOTES ─────────────────────────────────────────────────────────────────
 // Get notes
-router.get('/:eventId/notes', verifyEventAccess, async (req, res, next) => {
+router.get('/:eventId/notes', verifyOrganizer, async (req, res, next) => {
   try {
     const notes = [...req.event.notes].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
     res.json({ notes });
@@ -1937,7 +1924,7 @@ router.get('/:eventId/notes', verifyEventAccess, async (req, res, next) => {
 });
 
 // Create note
-router.post('/:eventId/notes', verifyEventAccess,
+router.post('/:eventId/notes', verifyOrganizer,
   [
     body('title').trim().isLength({ min: 1, max: 200 }),
     body('content').trim().isLength({ min: 1, max: 5000 }),
@@ -1967,7 +1954,7 @@ router.post('/:eventId/notes', verifyEventAccess,
 );
 
 // Update note
-router.put('/:eventId/notes/:noteId', verifyEventAccess,
+router.put('/:eventId/notes/:noteId', verifyOrganizer,
   [
     body('title').optional().trim().isLength({ min: 1, max: 200 }),
     body('content').optional().trim().isLength({ min: 1, max: 5000 }),
@@ -1995,7 +1982,7 @@ router.put('/:eventId/notes/:noteId', verifyEventAccess,
 );
 
 // Delete note
-router.delete('/:eventId/notes/:noteId', verifyEventAccess, async (req, res, next) => {
+router.delete('/:eventId/notes/:noteId', verifyOrganizer, async (req, res, next) => {
   try {
     req.event.notes = req.event.notes.filter(n => n.id !== req.params.noteId);
     await req.event.save();
@@ -2331,7 +2318,8 @@ router.get('/:eventId/participants.csv', verifyEventAccess, async (req, res, nex
     let csv = 'Username,Role,Joined At,RSVP Status\n';
     req.event.participants.forEach(p => {
       const rsvp = req.event.rsvps.find(r => r.username === p.username);
-      csv += `"${p.username}","${p.role}","${p.joinedAt.toISOString()}","${rsvp ? rsvp.status : 'no response'}"\n`;
+      const name = String(p.username).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""');
+      csv += `"${name}","${p.role}","${p.joinedAt.toISOString()}","${rsvp ? rsvp.status : 'no response'}"\n`;
     });
 
     res.setHeader('Content-Type', 'text/csv');
@@ -2439,6 +2427,7 @@ router.patch('/:eventId/participants/:username/role',
         { eventId: event._id.toString(), username },
         { $set: { role } }
       );
+      invalidateEventCache(event._id);
 
       const io = req.app.get('io');
       if (io) {
@@ -2578,6 +2567,10 @@ router.post('/:eventId/cover', verifyOrganizer, async (req, res, next) => {
   upload(req, res, async (err) => {
     if (err) return res.status(400).json({ error: err.message });
     if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
+    const head = req.file.buffer.subarray(0, 12).toString('latin1');
+    if (!/^(\xFF\xD8\xFF|\x89PNG|GIF8|RIFF[\s\S]{4}WEBP)/.test(head)) {
+      return res.status(400).json({ error: 'That file is not a JPEG, PNG, GIF or WebP image.' });
+    }
 
     if (!process.env.CLOUDINARY_CLOUD_NAME) {
       return res.status(503).json({ error: 'Image storage is not configured' });
@@ -2612,7 +2605,9 @@ router.post('/:eventId/cover', verifyOrganizer, async (req, res, next) => {
 // Delete event (organizer only)
 router.delete('/:eventId', verifyOrganizer, async (req, res, next) => {
   try {
-    await Event.findByIdAndDelete(req.params.eventId);
+    const done = await require('../jobs/cleanupJob').deleteEventCompletely(req.event);
+    if (!done) return res.status(500).json({ error: 'Could not delete the event. Please try again.' });
+    invalidateEventCache(req.params.eventId);
     res.json({ message: 'Event deleted successfully' });
   } catch (error) { next(error); }
 });
@@ -2868,7 +2863,7 @@ router.post('/:eventId/invites/import-csv', verifyOrganizer, async (req, res, ne
 });
 
 // Get all invites for event
-router.get('/:eventId/invites', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/invites', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const Invite = require('../models/Invite');
     // The guest list only needs display fields. Skip the per-guest audit arrays
@@ -2957,7 +2952,7 @@ const {
 } = require('../middleware/antifraud');
 
 router.get('/:eventId/verify-scan/:inviteCode', 
-  verifyCheckinAccess,     // staff/organizer token for THIS event only (was verifyEventAccess: open events let anyone through)
+  verifyCheckinAccess, require('../middleware/stripPins'),     // staff/organizer token for THIS event only (was verifyEventAccess: open events let anyone through)
   enforceBlocks,           // ✅ Check emergency lockdown, blocks, trust scores
   detectDuplicates,        // ✅ Check for duplicate guests
   detectSuspiciousPatterns, // ✅ Check for rapid scans, multiple devices
@@ -3064,7 +3059,7 @@ router.get('/:eventId/verify-scan/:inviteCode',
 });
 
 // STEP 2: Verify PIN (called if requiresPin === true, before committing admission)
-router.post('/:eventId/verify-pin/:inviteCode', verifyCheckinAccess, async (req, res, next) => {
+router.post('/:eventId/verify-pin/:inviteCode', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const Invite = require('../models/Invite');
     const { eventId, inviteCode } = req.params;
@@ -3079,13 +3074,20 @@ router.post('/:eventId/verify-pin/:inviteCode', verifyCheckinAccess, async (req,
       return res.json({ valid: true, message: 'No PIN required.' });
     }
 
+    const lockCfg = await Event.findById(eventId).select('checkinSettings').lean();
+    const recent = invite.scanAttempts.filter(a => a.reason === 'wrong_pin'
+      && Date.now() - new Date(a.timestamp || a.attemptedAt || 0).getTime() < 15 * 60 * 1000).length;
+    if (recent >= (lockCfg?.checkinSettings?.maxFailedAttempts || 3)) {
+      return res.status(429).json({ valid: false, locked: true, message: 'PIN locked for 15 minutes. Escalate to organizer.' });
+    }
+
     if (!pin || pin.trim() !== invite.securityPin.trim()) {
       invite.scanAttempts.push({ reason: 'wrong_pin', attemptedBy: staffUser, ipAddress: ip });
       await invite.save();
 
       const event = await Event.findById(eventId).select('checkinSettings').lean();
       const maxAttempts = event?.checkinSettings?.maxFailedAttempts || 3;
-      const pinAttempts = invite.scanAttempts.filter(a => a.reason === 'wrong_pin').length;
+      const pinAttempts = recent + 1;
       const remaining = Math.max(0, maxAttempts - pinAttempts);
 
       return res.status(401).json({
@@ -3103,8 +3105,10 @@ router.post('/:eventId/verify-pin/:inviteCode', verifyCheckinAccess, async (req,
 
 // STEP 3: Commit check-in — only called after staff reviews profile (and PIN if required)
 router.post('/:eventId/checkin/:inviteCode', 
-  verifyCheckinAccess,
+  verifyCheckinAccess, require('../middleware/stripPins'),
   preventReentrancy,  // ✅ Prevent simultaneous check-ins
+  enforceBlocks,      // lockdown and blocks apply at commit too (Finding 37)
+  require('../middleware/capacityLock'),
   async (req, res, next) => {
   try {
     const Invite = require('../models/Invite');
@@ -3146,9 +3150,21 @@ router.post('/:eventId/checkin/:inviteCode',
     const event = await Event.findById(eventId).select('checkinSettings').lean();
     const settings = event?.checkinSettings || {};
 
+    if (actualAttendees !== undefined && actualAttendees !== null) {
+      const n = Number(actualAttendees);
+      if (!Number.isInteger(n) || n < 0 || n > (invite.groupSize || 1)) {
+        return res.status(400).json({ error: `Attendee count must be between 0 and ${invite.groupSize || 1}.` });
+      }
+    }
+
     // If PIN is required and wasn't verified, block commit
-    if (settings.requirePin && invite.securityPin && !pinVerified) {
-      return res.status(403).json({ error: 'PIN verification required before check-in.' });
+    if (settings.requirePin && invite.securityPin) { // the PIN itself is checked here, not a client claim (Finding 36)
+      const recent = invite.scanAttempts.filter(a => a.reason === 'wrong_pin' && Date.now() - new Date(a.attemptedAt || 0).getTime() < 15 * 60 * 1000).length;
+      if (recent >= (settings.maxFailedAttempts || 3)) return res.status(429).json({ error: 'PIN locked for 15 minutes. Escalate to organizer.' });
+      if (String(req.body.pin || '').trim() !== invite.securityPin.trim()) {
+        if (req.body.pin) { invite.scanAttempts.push({ reason: 'wrong_pin', attemptedBy: staffUser, ipAddress: ip }); await invite.save(); }
+        return res.status(403).json({ error: 'PIN verification required before check-in.' });
+      }
     }
 
     // ✅ FINAL CAPACITY CHECK before committing
@@ -3229,7 +3245,7 @@ router.post('/:eventId/checkin/:inviteCode',
 });
 
 // Get check-in analytics
-router.get('/:eventId/checkin-stats', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/checkin-stats', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const Invite = require('../models/Invite');
     const invites = await Invite.find({ eventId: req.params.eventId });
@@ -3261,7 +3277,7 @@ router.get('/:eventId/checkin-stats', verifyCheckinAccess, async (req, res, next
 });
 
 // Get / update checkin security settings (organizer only)
-router.get('/:eventId/checkin-settings', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/checkin-settings', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId).select('checkinSettings').lean();
     if (!event) return res.status(404).json({ error: 'Event not found' });
@@ -3439,7 +3455,8 @@ router.put('/:eventId/invites/:inviteId', verifyOrganizer,
 router.delete('/:eventId/invites/:inviteId', verifyOrganizer, async (req, res, next) => {
   try {
     const Invite = require('../models/Invite');
-    await Invite.findByIdAndDelete(req.params.inviteId);
+    const gone = await Invite.findOneAndDelete({ _id: req.params.inviteId, eventId: req.params.eventId });
+    if (!gone) return res.status(404).json({ error: 'Invite not found' });
     res.json({ message: 'Invite deleted' });
   } catch (error) { next(error); }
 });
@@ -3451,7 +3468,11 @@ router.delete('/:eventId/invites/:inviteId', verifyOrganizer, async (req, res, n
 // ═══════════════════════════════════════════════════════════════════════════
 
 // POST /:eventId/staff-login  — public, no auth, used on check-in login screen
-router.post('/:eventId/staff-login', authLimiter, async (req, res, next) => {
+router.post('/:eventId/staff-login', authLimiter,
+  // PINs are short: cap wrong guesses per staff account and per event, whatever the IP.
+  failLimiter(req => `staffpin:${req.params.eventId}:${String(req.body?.username || '').trim()}`, () => setting('lock.staffPinUser'), res => res.statusCode === 401),
+  failLimiter(req => `staffpin:${req.params.eventId}`, () => setting('lock.staffPinEvent'), res => res.statusCode === 401),
+  async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const { username, pin } = req.body;
@@ -3561,6 +3582,7 @@ router.delete('/:eventId/staff/:staffUsername', verifyOrganizer, async (req, res
   try {
     const { eventId, staffUsername } = req.params;
     const deleted = await EventParticipant.findOneAndDelete({ eventId, username: staffUsername, role: 'staff' });
+    req.app.get('io')?.sockets.sockets.forEach(s => { if (s.user?.eventId === req.params.eventId && s.user.username === staffUsername) s.disconnect(true); });
     if (!deleted) {
       return res.status(404).json({ error: 'Staff account not found' });
     }
@@ -3677,7 +3699,7 @@ router.get('/:eventId/qr.svg', async (req, res, next) => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // POST /:eventId/waitlist — join the waitlist when event is full
-router.post('/:eventId/waitlist',
+router.post('/:eventId/waitlist', availabilityLimiter,
   [body('username').trim().isLength({ min: 1, max: 100 }), body('email').optional().isEmail(), validate],
   async (req, res, next) => {
     try {
@@ -3717,7 +3739,7 @@ router.get('/:eventId/waitlist', verifyOrganizer, async (req, res, next) => {
 });
 
 // DELETE /:eventId/waitlist/:username — leave the waitlist
-router.delete('/:eventId/waitlist/:username', async (req, res, next) => {
+router.delete('/:eventId/waitlist/:username', verifyOrganizer, async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId);
     if (!event) return res.status(404).json({ error: 'Event not found' });
@@ -3731,7 +3753,7 @@ router.delete('/:eventId/waitlist/:username', async (req, res, next) => {
 // CLONE EVENT — copy an event's setup to new dates + slugs
 //
 //   • Works for standard, enterprise and RSVP-only events. Table service is refused.
-//   • Each source event gets EVENT_CLONE_LIMIT clone uses in total (default 2).
+//   • Each source event gets `event.clones` clone uses in total (default 2, set in /admin/secure).
 //     One use = one new event, so a single request may create up to the number
 //     of uses still remaining.
 //   • The organizer picks the date and the slug for every clone.
@@ -3740,12 +3762,11 @@ router.delete('/:eventId/waitlist/:username', async (req, res, next) => {
 //     invites, chat, files, polls, expenses, notes, webhooks or OAuth tokens.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const CLONE_LIMIT = Math.max(1, parseInt(process.env.EVENT_CLONE_LIMIT || '2', 10) || 2);
 
 // Failed attempts (bad slug, taken slug) don't count against the hourly cap.
 const cloneLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 10,
+  max: () => setting('rate.clonePerHour'),
   keyGenerator: realIp,
   skipFailedRequests: true,
   standardHeaders: true,
@@ -3765,13 +3786,13 @@ router.get('/:eventId/clone-info', verifyOrganizer, async (req, res, next) => {
     if (!src) return res.status(404).json({ error: 'Event not found' });
     const isClone = !!src.clonedFrom;
     const canClone = !src.isTableServiceMode && !isClone;
-    const used = Math.min(src.cloneCount || 0, CLONE_LIMIT);
+    const used = Math.min(src.cloneCount || 0, setting('event.clones'));
     res.json({
       allowed:   canClone,
       isClone,
       used,
-      limit:     CLONE_LIMIT,
-      remaining: canClone ? Math.max(0, CLONE_LIMIT - used) : 0,
+      limit:     setting('event.clones'),
+      remaining: canClone ? Math.max(0, setting('event.clones') - used) : 0,
     });
   } catch (error) { next(error); }
 });
@@ -3819,8 +3840,8 @@ router.post('/:eventId/clone', verifyOrganizer, cloneLimiter, async (req, res, n
     if (!requested || requested.length === 0) {
       return res.status(400).json({ error: 'Add at least one date and slug.' });
     }
-    if (requested.length > CLONE_LIMIT) {
-      return res.status(400).json({ error: `You can create at most ${CLONE_LIMIT} clones of an event.` });
+    if (requested.length > setting('event.clones')) {
+      return res.status(400).json({ error: `You can create at most ${setting('event.clones')} clones of an event.` });
     }
 
     const now = Date.now();
@@ -3873,18 +3894,18 @@ router.post('/:eventId/clone', verifyOrganizer, cloneLimiter, async (req, res, n
     // ── Reserve quota atomically (two tabs can't both use the last slot) ──────
     const n = clean.length;
     const held = await Event.findOneAndUpdate(
-      { _id: source._id, cloneCount: { $not: { $gt: CLONE_LIMIT - n } } },
+      { _id: source._id, cloneCount: { $not: { $gt: setting('event.clones') - n } } },
       { $inc: { cloneCount: n } },
       { new: true }
     ).select('cloneCount').lean();
     if (!held) {
       const cur = await Event.findById(source._id).select('cloneCount').lean();
-      const used = Math.min(cur?.cloneCount || 0, CLONE_LIMIT);
+      const used = Math.min(cur?.cloneCount || 0, setting('event.clones'));
       return res.status(403).json({
-        error: used >= CLONE_LIMIT
-          ? `This event has used all ${CLONE_LIMIT} of its clones.`
-          : `Only ${CLONE_LIMIT - used} clone${CLONE_LIMIT - used === 1 ? '' : 's'} left for this event.`,
-        used, limit: CLONE_LIMIT, remaining: Math.max(0, CLONE_LIMIT - used),
+        error: used >= setting('event.clones')
+          ? `This event has used all ${setting('event.clones')} of its clones.`
+          : `Only ${setting('event.clones') - used} clone${setting('event.clones') - used === 1 ? '' : 's'} left for this event.`,
+        used, limit: setting('event.clones'), remaining: Math.max(0, setting('event.clones') - used),
       });
     }
     reserved = n;
@@ -3997,14 +4018,14 @@ router.post('/:eventId/clone', verifyOrganizer, cloneLimiter, async (req, res, n
       return res.status(409).json({ error: failed[0]?.error || 'Clone failed.', failed });
     }
 
-    const used = Math.min((held.cloneCount || 0) - failed.length, CLONE_LIMIT);
+    const used = Math.min((held.cloneCount || 0) - failed.length, setting('event.clones'));
     res.status(201).json({
       message: created.length > 1 ? 'Events cloned successfully' : 'Event cloned successfully',
       events:  created,
       event:   created[0],
       failed,
       recoveryCode,   // shown once; only the hash is stored
-      clone:   { used, limit: CLONE_LIMIT, remaining: Math.max(0, CLONE_LIMIT - used) },
+      clone:   { used, limit: setting('event.clones'), remaining: Math.max(0, setting('event.clones') - used) },
     });
   } catch (error) {
     // Unexpected error before/while creating: return anything still held.
@@ -4159,7 +4180,7 @@ _${new Date(parsed.timestamp).toLocaleString()}_`;
           const sig = crypto.createHmac('sha256', wh.secret).update(body).digest('hex');
           headers['X-PlanIt-Signature'] = 'sha256=' + sig;
         }
-        await axios.post(wh.url, outBody, { headers, timeout: 5000 });
+        await safePost(wh.url, outBody, { headers, timeout: 5000 });
         console.log(`[webhook] Fired ${eventType} → ${discord ? 'discord' : slack ? 'slack' : 'generic'} (${wh._id})`);
       } catch (whErr) {
         const status = whErr.response?.status;
@@ -4191,6 +4212,7 @@ router.post('/:eventId/webhooks', verifyOrganizer,
   ],
   async (req, res, next) => {
     try {
+      try { await assertPublicUrl(req.body.url); } catch { return res.status(400).json({ error: 'Webhook URL must be a public http or https address.' }); }
       const event = await Event.findById(req.params.eventId);
       if (!event) return res.status(404).json({ error: 'Event not found' });
 
@@ -4254,13 +4276,13 @@ router.post('/:eventId/webhooks', verifyOrganizer,
               timestamp: new Date().toISOString(),
             }]
           };
-          await axios.post(wh.url, configPayload, { headers: { 'Content-Type': 'application/json' }, timeout: 5000 });
+          await safePost(wh.url, configPayload, { headers: { 'Content-Type': 'application/json' }, timeout: 5000 });
         } else if (isSlack) {
           // Slack requires { text: "..." } — plain object, NOT a pre-stringified string
           const slackPayload = {
             text: `*PlanIt Webhook Connected* — ${event.title}\nTriggers: ${triggersText}\nParticipants: ${participantCount} / ${maxP}\nDate: ${eventDate}`,
           };
-          await axios.post(wh.url, slackPayload, { headers: { 'Content-Type': 'application/json' }, timeout: 5000 });
+          await safePost(wh.url, slackPayload, { headers: { 'Content-Type': 'application/json' }, timeout: 5000 });
         } else {
           const configPayload = {
             event: 'webhook_configured',
@@ -4291,7 +4313,7 @@ router.post('/:eventId/webhooks', verifyOrganizer,
               },
             },
           };
-          await axios.post(wh.url, configPayload, {
+          await safePost(wh.url, configPayload, {
             headers: { 'Content-Type': 'application/json', 'X-PlanIt-Event': 'webhook_configured', 'X-PlanIt-EventId': event._id.toString() },
             timeout: 5000,
           });
@@ -4380,7 +4402,8 @@ router.get('/:eventId/approval-status', async (req, res, next) => {
     const inQueue      = event.approvalQueue?.some(q => q.username === username);
     const isParticipant = event.participants?.some(p => p.username === username);
 
-    if (isParticipant) {
+    const rec = await EventParticipant.findOne({ eventId, username }).select('+deviceKeys');
+    if (isParticipant && pollDecoded.dk && rec?.deviceKeys?.includes(pollDecoded.dk)) {
       // They've been approved — ensure their participant record exists and issue a token
       await EventParticipant.findOneAndUpdate(
         { eventId, username },
@@ -4408,7 +4431,7 @@ router.get('/:eventId/approval-queue', verifyOrganizer, async (req, res, next) =
   try {
     const event = await Event.findById(req.params.eventId).select('approvalQueue');
     if (!event) return res.status(404).json({ error: 'Event not found.' });
-    res.json({ queue: event.approvalQueue || [] });
+    res.json({ queue: (event.approvalQueue || []).map(q => ({ username: q.username, requestedAt: q.requestedAt, message: q.message })) });
   } catch (err) { next(err); }
 });
 
@@ -4419,8 +4442,8 @@ router.post('/:eventId/approval-queue/:username/approve', verifyOrganizer, async
     const event = await Event.findById(eventId).select('+password');
     if (!event) return res.status(404).json({ error: 'Event not found.' });
 
-    const inQueue = event.approvalQueue?.some(q => q.username === username);
-    if (!inQueue) return res.status(404).json({ error: 'No pending request for that username.' });
+    const entry = event.approvalQueue?.find(q => q.username === username);
+    if (!entry) return res.status(404).json({ error: 'No pending request for that username.' });
 
     // Remove from queue
     await Event.findByIdAndUpdate(eventId, { $pull: { approvalQueue: { username } } });
@@ -4428,7 +4451,7 @@ router.post('/:eventId/approval-queue/:username/approve', verifyOrganizer, async
     // Create participant record and add to event
     await EventParticipant.findOneAndUpdate(
       { eventId, username },
-      { role: 'participant', lastSeenAt: new Date() },
+      { $set: { role: 'participant', lastSeenAt: new Date() }, ...(entry.keyHash && { $addToSet: { deviceKeys: entry.keyHash } }) },
       { upsert: true, new: true }
     );
     await event.addParticipant(username);
@@ -4441,7 +4464,7 @@ router.post('/:eventId/approval-queue/:username/approve', verifyOrganizer, async
 
     const io = req.app.get('io');
     if (io) {
-      io.to(`event_${eventId}`).emit('approval_approved', { username, token });
+      io.to(`event_${eventId}`).emit('approval_approved', { username });
     }
     res.json({ message: `${username} approved.`, token });
   } catch (err) { next(err); }
@@ -4466,7 +4489,7 @@ router.post('/:eventId/approval-queue/:username/reject', verifyOrganizer, async 
 // Staff/organizer devices call this on page load and store it in IndexedDB.
 // When offline, the device checks invites against this cache and queues scans.
 // Excludes sensitive fields (actual PIN value is never sent — only hasPin flag).
-router.get('/:eventId/checkin-cache', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/checkin-cache', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { eventId } = req.params;
 
@@ -4477,11 +4500,6 @@ router.get('/:eventId/checkin-cache', verifyCheckinAccess, async (req, res, next
     const invites = await Invite.find({ eventId })
       .select('inviteCode guestName guestEmail groupSize adults children checkedIn checkedInAt securityPin isBlocked status notes tableId tableLabel seatNumber tableType guestRole actualAttendees')
       .lean();
-
-    // The PIN itself is never sent. A salted SHA-256 lets the scanner verify a typed PIN with no
-    // connection (the client builds the same hash with Web Crypto). Salt = the invite code.
-    const pinHash = (code, pin) =>
-      crypto.createHash('sha256').update(`${String(code).toUpperCase()}:${String(pin).trim()}`).digest('hex');
 
     const snapshot = invites.map(inv => ({
       code:       inv.inviteCode,
@@ -4494,7 +4512,6 @@ router.get('/:eventId/checkin-cache', verifyCheckinAccess, async (req, res, next
       checkedInAt: inv.checkedInAt     || null,
       actualAttendees: inv.actualAttendees || 0,
       hasPin:     !!(inv.securityPin && String(inv.securityPin).trim()),
-      pinHash:    (inv.securityPin && String(inv.securityPin).trim()) ? pinHash(inv.inviteCode, inv.securityPin) : null,
       isBlocked:  !!(inv.isBlocked),
       status:     inv.status           || 'active',
       notes:      inv.notes            || '',
@@ -4504,6 +4521,8 @@ router.get('/:eventId/checkin-cache', verifyCheckinAccess, async (req, res, next
       tableType:  inv.tableType        || null,
       guestRole:  inv.guestRole        || 'GUEST',
     }));
+
+    await require('../utils/pinVerifier').addPinVerifiers(eventId, snapshot, invites);
 
     res.json({
       snapshot,
@@ -4524,7 +4543,7 @@ module.exports.fireWebhooks = fireWebhooks;
 
 // GET  /:eventId/table-service/floor  — full floor state
 // Strictly table-service events only. Enterprise events use /checkin for seating.
-router.get('/:eventId/table-service/floor', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/table-service/floor', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId)
       .select('title tableServiceSettings reservationPageSettings tableStates restaurantReservations tableServiceWaitlist seatingMap isTableServiceMode isEnterpriseMode')
@@ -4552,7 +4571,7 @@ router.get('/:eventId/table-service/floor', verifyCheckinAccess, async (req, res
 });
 
 // PATCH /:eventId/table-service/table/:tableId  — update a single table state
-router.patch('/:eventId/table-service/table/:tableId', verifyCheckinAccess, async (req, res, next) => {
+router.patch('/:eventId/table-service/table/:tableId', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { eventId, tableId } = req.params;
     const {
@@ -4610,7 +4629,11 @@ router.patch('/:eventId/table-service/table/:tableId', verifyCheckinAccess, asyn
 // Guests can only read their own table and write a strict whitelist of fields.
 
 // GET /:eventId/table-service/guest/:tableId — guest polls their table state
-router.get('/:eventId/table-service/guest/:tableId', availabilityLimiter, async (req, res, next) => {
+router.get('/:eventId/table-service/table/:tableId/qr-key', verifyCheckinAccess, require('../middleware/stripPins'), (req, res) => {
+  res.json({ key: tableKey(req.params.eventId, req.params.tableId) });
+});
+
+router.get('/:eventId/table-service/guest/:tableId', availabilityLimiter, requireTableQr, async (req, res, next) => {
   try {
     const { eventId, tableId } = req.params;
     if (!eventId || eventId.length > 64 || !tableId || tableId.length > 128) {
@@ -4663,7 +4686,7 @@ const GUEST_ALLOWED_DIETARY = [
   'Pescatarian','Egg-Free','Diabetic-Friendly','Raw/Organic',
 ];
 const GUEST_ALLOWED_ALERTS = ['call', 'order', 'quick:water', 'quick:napkins', 'quick:menu', 'quick:dessert', null];
-router.patch('/:eventId/table-service/guest/:tableId', availabilityLimiter, async (req, res, next) => {
+router.patch('/:eventId/table-service/guest/:tableId', availabilityLimiter, requireTableQr, async (req, res, next) => {
   try {
     const { eventId, tableId } = req.params;
     if (!eventId || eventId.length > 64 || !tableId || tableId.length > 128) {
@@ -4753,7 +4776,7 @@ router.patch('/:eventId/table-service/guest/:tableId', availabilityLimiter, asyn
 });
 
 // POST /:eventId/table-service/waitlist
-router.post('/:eventId/table-service/waitlist', verifyCheckinAccess, async (req, res, next) => {
+router.post('/:eventId/table-service/waitlist', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { partyName, partySize, phone, notes } = req.body;
     if (!partyName?.trim()) return res.status(400).json({ error: 'Party name is required' });
@@ -4770,7 +4793,7 @@ router.post('/:eventId/table-service/waitlist', verifyCheckinAccess, async (req,
 });
 
 // PATCH /:eventId/table-service/waitlist/:partyId
-router.patch('/:eventId/table-service/waitlist/:partyId', verifyCheckinAccess, async (req, res, next) => {
+router.patch('/:eventId/table-service/waitlist/:partyId', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { status } = req.body;
     if (!['waiting','notified','seated','left'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
@@ -4788,7 +4811,7 @@ router.patch('/:eventId/table-service/waitlist/:partyId', verifyCheckinAccess, a
 });
 
 // DELETE /:eventId/table-service/waitlist/:partyId
-router.delete('/:eventId/table-service/waitlist/:partyId', verifyCheckinAccess, async (req, res, next) => {
+router.delete('/:eventId/table-service/waitlist/:partyId', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId);
     if (!event) return res.status(404).json({ error: 'Event not found' });
@@ -4799,7 +4822,7 @@ router.delete('/:eventId/table-service/waitlist/:partyId', verifyCheckinAccess, 
 });
 
 // POST /:eventId/table-service/reservations
-router.post('/:eventId/table-service/reservations', verifyCheckinAccess, async (req, res, next) => {
+router.post('/:eventId/table-service/reservations', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { partyName, partySize, phone, email, dateTime, tableId, notes } = req.body;
     if (!partyName?.trim()) return res.status(400).json({ error: 'Party name is required' });
@@ -4824,7 +4847,7 @@ router.post('/:eventId/table-service/reservations', verifyCheckinAccess, async (
 });
 
 // PATCH /:eventId/table-service/reservations/:reservationId
-router.patch('/:eventId/table-service/reservations/:reservationId', verifyCheckinAccess, async (req, res, next) => {
+router.patch('/:eventId/table-service/reservations/:reservationId', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { status, tableId, notes } = req.body;
     if (status && !['confirmed','seated','cancelled','no_show'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
@@ -4844,7 +4867,7 @@ router.patch('/:eventId/table-service/reservations/:reservationId', verifyChecki
 // Handles two token formats:
 //   1. JWT  — staff-created reservations (signed with secrets.jwt)
 //   2. Hex  — public online bookings (crypto.randomBytes(24).toString('hex') stored on reservation)
-router.get('/:eventId/table-service/reservations/verify/:token', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/table-service/reservations/verify/:token', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const token = req.params.token;
     const event = await Event.findById(req.params.eventId).select('restaurantReservations tableServiceSettings');
@@ -5282,7 +5305,7 @@ router.get('/:eventId/backup-info', verifyEventAccess, async (req, res, next) =>
 // ═══════════════════════════════════════════════════════════════════════════
 
 // GET /:eventId/table-service/menu — all roles can read
-router.get('/:eventId/table-service/menu', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/table-service/menu', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId)
       .select('restaurantMenu isTableServiceMode').lean();
@@ -5327,7 +5350,7 @@ router.put('/:eventId/table-service/menu', verifyOrganizer, async (req, res, nex
 // ═══════════════════════════════════════════════════════════════════════════
 
 // POST /:eventId/table-service/table/:tableId/orders — server places order items
-router.post('/:eventId/table-service/table/:tableId/orders', verifyCheckinAccess, async (req, res, next) => {
+router.post('/:eventId/table-service/table/:tableId/orders', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { items, serverName } = req.body; // items: [{itemId, qty, specialRequest}]
     if (!Array.isArray(items) || items.length === 0)
@@ -5376,7 +5399,7 @@ router.post('/:eventId/table-service/table/:tableId/orders', verifyCheckinAccess
 });
 
 // PATCH /:eventId/table-service/table/:tableId/orders/:orderId — update order item status
-router.patch('/:eventId/table-service/table/:tableId/orders/:orderId', verifyCheckinAccess, async (req, res, next) => {
+router.patch('/:eventId/table-service/table/:tableId/orders/:orderId', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const { status } = req.body;
     const validStatuses = ['pending','acknowledged','preparing','ready','delivered','cancelled'];
@@ -5397,7 +5420,7 @@ router.patch('/:eventId/table-service/table/:tableId/orders/:orderId', verifyChe
 });
 
 // DELETE /:eventId/table-service/table/:tableId/orders — clear delivered/cancelled orders
-router.delete('/:eventId/table-service/table/:tableId/orders', verifyCheckinAccess, async (req, res, next) => {
+router.delete('/:eventId/table-service/table/:tableId/orders', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId);
     if (!event) return res.status(404).json({ error: 'Event not found' });
@@ -5412,7 +5435,7 @@ router.delete('/:eventId/table-service/table/:tableId/orders', verifyCheckinAcce
 // KITCHEN VIEW — all active orders across all tables
 // ═══════════════════════════════════════════════════════════════════════════
 
-router.get('/:eventId/table-service/kitchen', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/table-service/kitchen', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId)
       .select('isTableServiceMode seatingMap tableStates tableServiceSettings restaurantName title')
@@ -5469,7 +5492,7 @@ router.get('/:eventId/table-service/kitchen', verifyCheckinAccess, async (req, r
 // to guest tablet in one call. Returns breakdown for Clover / any POS.
 // ═══════════════════════════════════════════════════════════════════════════
 
-router.post('/:eventId/table-service/table/:tableId/bill/calculate', verifyCheckinAccess, async (req, res, next) => {
+router.post('/:eventId/table-service/table/:tableId/bill/calculate', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId);
     if (!event) return res.status(404).json({ error: 'Event not found' });
@@ -5537,7 +5560,7 @@ router.post('/:eventId/table-service/table/:tableId/bill/calculate', verifyCheck
 // Returns expected seat time for each waiting party + auto-seat suggestion
 // ═══════════════════════════════════════════════════════════════════════════
 
-router.get('/:eventId/table-service/queue-forecast', verifyCheckinAccess, async (req, res, next) => {
+router.get('/:eventId/table-service/queue-forecast', verifyCheckinAccess, require('../middleware/stripPins'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId)
       .select('isTableServiceMode seatingMap tableStates tableServiceWaitlist tableServiceSettings').lean();

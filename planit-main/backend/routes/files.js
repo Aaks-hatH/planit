@@ -333,6 +333,10 @@ router.get('/:eventId/download/:fileId', verifyEventToken, async (req, res, next
 // Delete file
 router.delete('/:eventId/:fileId', verifyEventToken, async (req, res, next) => {
   try {
+    // Open events let anonymous readers through the middleware; deleting needs a session for this event.
+    if (!req.eventAccess) {
+      return res.status(req.headers.authorization || req.headers['x-event-token'] ? 403 : 401).json({ error: 'Please join this event again to delete files.' });
+    }
     const { eventId, fileId } = req.params;
 
     const file = await File.findOne({ _id: fileId, eventId, isDeleted: false });
