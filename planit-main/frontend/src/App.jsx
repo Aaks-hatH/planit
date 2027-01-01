@@ -475,6 +475,8 @@ const PAGE_TITLES = {
   '/admin':                    'Admin Control Panel · PlanIt',
   '/admin/security':           'Platform Security Dashboard · PlanIt Admin',
   '/admin/bug-reports':        'Bug Reports · PlanIt Admin',
+  '/admin/bots':               'Bot Defense · PlanIt Admin',
+  '/admin/secure':             'Secure Settings · PlanIt Admin',
   '/demo/invite':              'Guest Invitation Demo · PlanIt',
   '/demo/rsvp':                'RSVP Page Demo · PlanIt',
   '/dashboard':                'Your White Label Dashboard · PlanIt',
@@ -533,7 +535,9 @@ function PageTrackerMount() {
   return null;
 }
 
-function genericTitle(pathname) {
+function genericTitle(rawPath) {
+  // The router also matches "/admin/", so the title lookup must too.
+  const pathname = rawPath.replace(/\/+$/, '') || '/';
   if (PAGE_TITLES[pathname]) return PAGE_TITLES[pathname];
   for (const [pattern, title] of PATTERN_TITLES) {
     if (pattern.test(pathname)) return title;
