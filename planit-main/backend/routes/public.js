@@ -225,7 +225,7 @@ router.get('/events/public', async (req, res, next) => {
     const skip = (page - 1) * limit;
 
     const events = await Event.find({
-      'settings.isPublic': true,
+      'settings.isPublic': true, spamVerdict: { $ne: 'block' },
       status: 'active',
       date: { $gte: new Date() }
     })
@@ -236,7 +236,7 @@ router.get('/events/public', async (req, res, next) => {
     .lean();
 
     const total = await Event.countDocuments({
-      'settings.isPublic': true,
+      'settings.isPublic': true, spamVerdict: { $ne: 'block' },
       status: 'active',
       date: { $gte: new Date() }
     });
@@ -273,7 +273,7 @@ router.get('/events/public/wl', async (req, res, next) => {
 
     const events = await Event.find({
       wlDomain: domain.toLowerCase().trim(),
-      'settings.isPublic': true,
+      'settings.isPublic': true, spamVerdict: { $ne: 'block' },
       status: 'active',
     })
     .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isTableServiceMode isPasswordProtected ${JOIN_TARGET_SELECT}`)
