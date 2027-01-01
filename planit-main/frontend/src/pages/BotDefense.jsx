@@ -1,42 +1,139 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Search } from 'lucide-react';
 import api from '../services/api';
+import '../styles/adminDark.css';
+
+const BTN = 'px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50';
+const PLAIN = `${BTN} bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50`;
+const SOLID = `${BTN} bg-neutral-900 border-neutral-900 text-white`;
+const VIEWS = { flagged: 'Flagged', blocked: 'Blocked', all: 'All' };
+const LABELS = { spam: 'Spam', bot: 'Bot', probing: 'Probing', real: 'Real person' };
+
+const tone = (risk) => (risk >= 75 ? 'bg-red-50 text-red-700' : risk >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700');
+const when = (d) => new Date(d).toLocaleString();
+
+function savedDark() {
+  try {
+    const saved = localStorage.getItem('planit-admin-theme');
+    if (saved) return saved === 'dark';
+  } catch { /* storage blocked */ }
+  return !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+}
+
+function Stat({ label, value, note }) {
+  return (
+    <div className="card p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-neutral-900 tabular-nums">{value}</p>
+      {note && <p className="mt-1 text-xs text-neutral-500">{note}</p>}
+    </div>
+  );
+}
 
 export default function BotDefense() {
   const [d, setD] = useState(null), [error, setError] = useState('');
   const [view, setView] = useState('flagged'), [q, setQ] = useState('');
-  const load = () => api.get('/admin/security-bots', { params: { view, q } }).then(r => { setD(r.data); setError(''); })
-    .catch(e => setError(e.response?.data?.error || e.message));
+  const [dark] = useState(savedDark);
+  const fail = (e) => setError(e.response?.data?.error || e.message);
+  const load = () => api.get('/admin/security-bots', { params: { view, q } }).then(r => { setD(r.data); setError(''); }).catch(fail);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [view, q]);
-  const post = (path, body) => api.post(`/admin/security-bots/${path}`, body).then(load).catch(e => setError(e.response?.data?.error || e.message));
-  const button = 'border rounded px-3 py-1 mr-2 mt-2';
-  if (!d) return <p className="p-6">{error || 'Loading…'}</p>;
+  useEffect(() => {
+    document.documentElement.classList.toggle('admin-dark-html', dark);
+    return () => document.documentElement.classList.remove('admin-dark-html');
+  }, [dark]);
+  const post = (path, body) => api.post(`/admin/security-bots/${path}`, body).then(load).catch(fail);
+
+  const shell = `min-h-screen bg-neutral-100 ${dark ? 'admin-dark' : ''}`;
+  if (!d) return <div className={shell}><p className="p-8 text-sm text-neutral-600">{error || 'Loading…'}</p></div>;
+
   return (
-    <div className="max-w-3xl mx-auto p-4">
-      <h1 className="text-2xl font-bold">Bot defense</h1>
-      {error && <p role="alert">{error}</p>}
-      <p>Last 24 hours: {d.today.checked} recorded, {d.today.blocked} blocked. Waiting for review: {d.waiting}.</p>
-      <p>Old-event scan: {d.scan.checked} checked, {d.scan.flagged} flagged, {d.scan.rounds} full rounds{d.scan.lastRun && `, last ran ${new Date(d.scan.lastRun).toLocaleTimeString()}`}. {d.scan.error}</p>
-      <div>{['flagged', 'blocked', 'all'].map(v => <button key={v} className={button} aria-pressed={view === v} onClick={() => setView(v)}>{view === v ? `• ${v}` : v}</button>)}</div>
-      <input className="border rounded px-3 py-1 mt-2 w-full bg-transparent" placeholder="Search reference code, IP, email or event ID" value={q} onChange={e => setQ(e.target.value.trim())} />
-      {d.block && (
-        <div className="border-2 rounded p-3 my-3 break-words">
-          <b>{d.block.ref}</b> · {d.block.code} · {new Date(d.block.at).toLocaleString()}
-          <div>Shown to visitor: {d.block.reason}</div>
-          <div>Actual trigger: {d.block.detail || d.block.path}</div>
-          <small>IP {d.block.ip}{d.block.retryAfter ? ` · blocked for ${Math.ceil(d.block.retryAfter / 60)} min` : ''}</small>
+    <div className={shell}>
+      <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+        <header>
+          <Link to="/admin" className="inline-flex items-center gap-1 text-sm text-neutral-500 hover:text-neutral-900">
+            <ArrowLeft className="w-4 h-4" /> Admin
+          </Link>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-neutral-900">Bot defense</h1>
+              <p className="text-sm text-neutral-500">Review flagged activity and teach the model.</p>
+            </div>
+            <Link to="/admin/secure" className={PLAIN}>Limits and model</Link>
+          </div>
+        </header>
+
+        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          <Stat label="Waiting for review" value={d.waiting} />
+          <Stat label="Blocked, last 24h" value={d.today.blocked} note={`${d.today.checked} recorded`} />
+          <Stat label="Old events scanned" value={d.scan.checked}
+            note={`${d.scan.flagged} flagged · ${d.scan.rounds} full rounds${d.scan.lastRun ? ` · ${new Date(d.scan.lastRun).toLocaleTimeString()}` : ''}`} />
+          <Stat label="Confirmed lessons" value={d.lessons} />
         </div>
-      )}
-      <p>{d.lessons} confirmed lessons. {d.model ? `Model from ${new Date(d.model.createdAt).toLocaleString()}.` : 'No model in the database.'} <Link className="underline" to="/admin/secure">Limits and model</Link></p>
-      <p>Training: {d.job.state}{d.job.state === 'done' && (d.job.accepted ? ', new model in use' : ', rejected because it did worse')} {d.job.error}</p>
-      <button className={button} disabled={d.job.state === 'running'} onClick={() => post('train')}>Train now</button>
-      {d.items.map(s => (
-        <div key={s._id} className="border rounded p-3 my-3 break-words">
-          <b>{s.title || s.kind}</b> · risk {s.risk} · {s.label} · {s.action} · {s.verdict || 'not reviewed'}
-          <div>{s.name} {s.email}</div><div>{s.text}</div><small>{s.ref} · {s.source === 'scan' ? 'found by scan' : s.ip} · {s.eventId}{s.at && ` · ${new Date(s.at).toLocaleString()}`}</small><br />
-          {['spam', 'bot', 'probing', 'real'].map(l => <button key={l} className={button} onClick={() => post('decide', { id: s._id, label: l })}>{l}</button>)}
+        {d.scan.error && <p className="text-sm text-red-700">Scan error: {d.scan.error}</p>}
+
+        <div className="card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm">
+            <p className="font-semibold text-neutral-900">{d.model ? `Model from ${when(d.model.createdAt)}` : 'No model in the database'}</p>
+            <p className="text-neutral-500">
+              Training: {d.job.state}
+              {d.job.state === 'done' && (d.job.accepted ? ', new model in use' : ', rejected because it did worse')} {d.job.error}
+            </p>
+          </div>
+          <button className={SOLID} disabled={d.job.state === 'running'} onClick={() => post('train')}>
+            {d.job.state === 'running' ? 'Training…' : 'Train now'}
+          </button>
         </div>
-      ))}
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex gap-2">
+            {Object.entries(VIEWS).map(([v, label]) => (
+              <button key={v} className={view === v ? SOLID : PLAIN} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>
+            ))}
+          </div>
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+            <input className="input w-full" style={{ paddingLeft: 36 }} aria-label="Search" placeholder="Search reference code, IP, email or event ID"
+              value={q} onChange={e => setQ(e.target.value.trim())} />
+          </div>
+        </div>
+
+        {d.block && (
+          <div className="card p-4 break-words text-sm">
+            <p className="font-semibold text-neutral-900">Block {d.block.ref} · {d.block.code}</p>
+            <p className="text-xs text-neutral-500">{when(d.block.at)} · IP {d.block.ip}{d.block.retryAfter ? ` · blocked for ${Math.ceil(d.block.retryAfter / 60)} min` : ''}</p>
+            <p className="mt-2 text-neutral-700"><b>Shown to visitor:</b> {d.block.reason}</p>
+            <p className="text-neutral-700"><b>Actual trigger:</b> {d.block.detail || d.block.path}</p>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {d.items.length === 0 && <p className="card p-8 text-center text-sm text-neutral-500">Nothing to show here.</p>}
+          {d.items.map(s => (
+            <article key={s._id} className="card p-4 break-words">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="font-semibold text-neutral-900">{s.title || s.kind}</h2>
+                  <p className="text-sm text-neutral-500">{[s.name, s.email].filter(Boolean).join(' · ')}</p>
+                </div>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone(s.risk)}`}>Risk {s.risk} · {s.label}</span>
+              </div>
+              {s.text && <p className="mt-3 text-sm leading-relaxed text-neutral-700 whitespace-pre-wrap max-h-40 overflow-y-auto">{s.text}</p>}
+              <p className="mt-3 text-xs text-neutral-500">
+                {[s.ref, s.source === 'scan' ? 'found by scan' : s.ip, s.eventId, s.at && when(s.at), `action: ${s.action}`].filter(Boolean).join(' · ')}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-3">
+                <span className="text-xs font-semibold text-neutral-500 mr-1">{s.verdict ? `Marked ${s.verdict}` : 'Mark as'}</span>
+                {Object.entries(LABELS).map(([l, label]) => (
+                  <button key={l} className={s.verdict === l ? SOLID : PLAIN} onClick={() => post('decide', { id: s._id, label: l })}>{label}</button>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
