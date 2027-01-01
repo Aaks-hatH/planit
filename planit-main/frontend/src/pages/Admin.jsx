@@ -7148,7 +7148,7 @@ function FleetControl() {
 
 // ─── Mobile "More" nav button ─────────────────────────────────────────────────
 const MORE_SECTIONS = ['organizers','staff','employees','audit-logs','analytics','compliance','security','blocklist','banned-ips','reports','uptime','command-center','whitelabel','payments','careers','blog','account'];
-function MoreNavButton({ activeSection, setActiveSection, onLogout, canSee = () => true }) {
+function MoreNavButton({ activeSection, setActiveSection, onLogout, canSee = () => true, pageAccess }) {
   const [open, setOpen] = React.useState(false);
   const isActive = MORE_SECTIONS.includes(activeSection);
   const labels = {
@@ -7182,7 +7182,7 @@ function MoreNavButton({ activeSection, setActiveSection, onLogout, canSee = () 
           {isActive && <span className="w-1 h-1 rounded-full bg-blue-400" />}
         </button>
         {open && (
-          <div className="absolute bottom-full right-0 mb-2 w-44 bg-neutral-900 border border-white/10 rounded-2xl overflow-hidden shadow-2xl z-50">
+          <div className="absolute bottom-full right-0 mb-2 w-52 max-h-[65vh] overflow-y-auto bg-neutral-900 border border-white/10 rounded-2xl shadow-2xl z-50">
             {MORE_SECTIONS.filter(canSee).map(id => {
               const Icon = icons[id] || Settings;
               return (
@@ -7197,6 +7197,13 @@ function MoreNavButton({ activeSection, setActiveSection, onLogout, canSee = () 
                 </button>
               );
             })}
+            <div className="border-t border-white/10" />
+            {PAGE_LINKS.filter(p => p.show(pageAccess)).map(({ href, label, icon: I }) => (
+              <a key={href} href={href} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-neutral-400 hover:bg-white/5 hover:text-white transition-colors">
+                <I className="w-4 h-4 flex-shrink-0" />
+                {label}
+              </a>
+            ))}
             <div className="border-t border-white/10" />
             <button
               onClick={() => { setOpen(false); onLogout(); }}
@@ -11766,7 +11773,7 @@ export default function Admin() {
           </button>
         ))}
         {/* More button → cycles through remaining sections */}
-        <MoreNavButton canSee={canSee} activeSection={activeSection} setActiveSection={(id) => { setActiveSection(id); setSelectedEvent(null); }} onLogout={logout} />
+        <MoreNavButton pageAccess={{ hasFlag, isSuper: !!currentUser && (!currentUser.isEmployee || currentUser.role === 'super_admin') }} canSee={canSee} activeSection={activeSection} setActiveSection={(id) => { setActiveSection(id); setSelectedEvent(null); }} onLogout={logout} />
       </nav>
 
 </div>
