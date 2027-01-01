@@ -4,17 +4,24 @@ const risk = require('../services/botRisk');
 const { lookupRef } = require('../services/blocked');
 const LABELS = ['spam', 'bot', 'probing'];
 const h = fn => (req, res, next) => fn(req, res).catch(next);
+// Events can be deleted in several places, so hide their entries here. Searching still finds them.
+async function deletedEventIds() {
+  const ids = (await risk.Signal.distinct('eventId')).filter(id => /^[a-f0-9]{24}$/i.test(id || ''));
+  const alive = new Set((await require('../models/Event').distinct('_id', { _id: { $in: ids } })).map(String));
+  return ids.filter(id => !alive.has(id));
+}
 router.get('/', h(async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);
   const view = String(req.query.view || 'flagged');
+  const live = { eventId: { $nin: await deletedEventIds() } };
   const filter = q ? { $or: ['ref', 'ip', 'eventId', 'email'].map(f => ({ [f]: q })) }
-    : view === 'blocked' ? { action: 'block' } : view === 'all' ? {} : { flagged: true };
+    : view === 'blocked' ? { ...live, action: 'block' } : view === 'all' ? live : { ...live, flagged: true };
   const day = { at: { $gte: new Date(Date.now() - 86400000) } };
   res.json({
     block: /^PI-[0-9A-F]{8}$/i.test(q) ? await lookupRef(q) : null,
     items: await risk.Signal.find(filter).sort({ _id: -1 }).limit(200).lean(),
     today: { checked: await risk.Signal.countDocuments(day), blocked: await risk.Signal.countDocuments({ ...day, action: 'block' }) },
-    waiting: await risk.Signal.countDocuments({ flagged: true, verdict: null }),
+    waiting: await risk.Signal.countDocuments({ ...live, flagged: true, verdict: null }),
     lessons: await risk.Lesson.countDocuments(), job: risk.status(), scan: risk.scan,
     model: await risk.Model.findOne({}, { data: 0, blob: 0 }).sort({ createdAt: -1 }).lean(),
   });
