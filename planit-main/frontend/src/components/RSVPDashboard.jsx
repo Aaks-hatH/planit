@@ -326,17 +326,19 @@ export default function RSVPDashboard({ event, eventId }) {
     } catch { toast.error('Failed.'); }
   };
 
-  const exportCsv = () => {
-    const url = rsvpAPI.exportCsv(eventId);
-    const a = document.createElement('a');
-    a.href = url;
-    const token = localStorage.getItem('eventToken');
-    // Pass token via query param for the download link
-    a.href = `${url}?token=${token}`;
-    a.download = 'rsvps.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  const exportCsv = async () => {
+    try {
+      const res = await fetch(rsvpAPI.exportCsv(eventId), { headers: { Authorization: `Bearer ${localStorage.getItem('eventToken')}` } });
+      if (!res.ok) throw new Error();
+      const href = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = 'rsvps.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch { toast.error('Export failed.'); }
   };
 
   const rsvpPageUrl = event?.subdomain ? `${window.location.origin}/rsvp/${event.subdomain}` : '';
