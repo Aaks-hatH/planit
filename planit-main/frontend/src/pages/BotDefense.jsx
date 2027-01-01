@@ -64,6 +64,7 @@ export default function BotDefense() {
     setGone(g => [...g, ...done]);
     setPicked(p => p.filter(id => !done.includes(id)));
     setNotice(`Deleted ${done.length}.${failed.length ? ` ${failed.length} failed: ${failed[0]}` : ''}`);
+    await load();
     setBusy(false);
   };
 
