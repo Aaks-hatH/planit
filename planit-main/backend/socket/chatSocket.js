@@ -128,6 +128,9 @@ module.exports = (io) => {
         return socket.emit('error', { message: 'Could not join the event. Please refresh.' });
       }
 
+      if (!isAdminAccess && await require('../middleware/blockedEvents').isBlocked(eventId).catch(() => false)) {
+        return socket.emit('error', { message: 'This event is not available.' });
+      }
       socket.join(`event_${eventId}`);
       console.log(`${socket.user.username}${isAdminAccess ? ' (ADMIN)' : ''} joined event ${eventId}`);
 
