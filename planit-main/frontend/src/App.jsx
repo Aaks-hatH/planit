@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { WhiteLabelProvider, useWhiteLabel } from './context/WhiteLabelContext';
 import { usePageTracker } from './hooks/usePageTracker';
@@ -26,6 +26,8 @@ const InviteDemo       = lazy(() => import('./pages/InviteDemo'));
 const RSVPDemo         = lazy(() => import('./pages/RSVPDemo'));
 const OrganizerLogin   = lazy(() => import('./pages/OrganizerLogin'));
 const Admin            = lazy(() => import('./pages/Admin'));
+const BotDefense       = lazy(() => import('./pages/BotDefense'));
+const SecureSettings   = lazy(() => import('./pages/SecureSettings'));
 const SecurityDashboard= lazy(() => import('./pages/SecurityDashboard'));
 const Terms            = lazy(() => import('./pages/Terms'));
 const Privacy          = lazy(() => import('./pages/Privacy'));
@@ -616,12 +618,24 @@ function GlobalOverlays() {
   );
 }
 
+// api.js lives outside the router, so it asks for the 429 page with an event.
+function BlockedRedirect() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const go = () => navigate('/429', { replace: true });
+    window.addEventListener('planit:blocked', go);
+    return () => window.removeEventListener('planit:blocked', go);
+  }, [navigate]);
+  return null;
+}
+
 function App() {
   return (
     <WhiteLabelProvider>
       <WhiteLabelTheme>
         <MaintenanceGate>
           <Router>
+            <BlockedRedirect />
             <PageTitle />
             <RouteFade />
             <GlobalOverlays />
@@ -680,6 +694,8 @@ function App() {
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/admin/bug-reports" element={<Admin />} />
                 <Route path="/admin/security" element={<SecurityDashboard />} />
+                <Route path="/admin/bots" element={<BotDefense />} />
+                <Route path="/admin/secure" element={<SecureSettings />} />
                 <Route path="/admin/homepage-test/:testId?" element={<HomepageTest />} />
                 <Route path="/dashboard" element={<ClientPortal />} />
                 <Route path="/terms" element={<Terms />} />

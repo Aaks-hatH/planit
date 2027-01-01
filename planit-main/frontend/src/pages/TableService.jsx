@@ -1,3 +1,4 @@
+import useTableKey from '../hooks_useTableKey';
 /**
  * TableService.jsx — Restaurant & Venue Floor Management
  *
@@ -2791,6 +2792,7 @@ export default function TableService() {
 
   // Derived
   const eid = resolvedEventId; // for API calls
+  const withKey = useTableKey(eid);
   const objects    = floorData.seatingMap?.objects || [];
   const tables     = objects.filter(o => o.type !== 'zone');
   const tableStates = floorData.tableStates || [];
@@ -3429,9 +3431,9 @@ export default function TableService() {
                         ) : (
                           <div className="space-y-1.5 overflow-y-auto pr-1" style={{ maxHeight: 260, scrollbarWidth: 'thin', scrollbarColor: '#404040 transparent' }}>
                             {tables.map(t => {
-                              const url = subdomain
+                              const url = withKey(subdomain
                                 ? `${window.location.origin}/e/${subdomain}/table/${t.id}`
-                                : `${window.location.origin}/event/${eid}/table/${t.id}`;
+                                : `${window.location.origin}/event/${eid}/table/${t.id}`, t.id);
                               return (
                                 <TabletUrlRow key={t.id} label={t.label || t.id} url={url} />
                               );

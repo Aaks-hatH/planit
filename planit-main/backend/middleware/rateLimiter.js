@@ -1,5 +1,7 @@
 const rateLimit = require('express-rate-limit');
 const { realIp: resolveRealIp, isPrivate } = require('./realIp');
+const { limitHandler } = require('../services/blocked');
+const { setting } = require('../services/settings');
 
 // ── Real-IP resolver ──────────────────────────────────────────────────────────
 // Delegates to the shared realIp module (CF-Connecting-IP → XFF → req.ip)
@@ -46,7 +48,7 @@ const skipInternal = (req) => {
 // step 4 — internal RFC-1918 IPs are let through without rate counting.
 const apiLimiter = rateLimit({
   windowMs: (process.env.RATE_LIMIT_WINDOW || 15) * 60 * 1000,
-  max:      process.env.RATE_LIMIT_MAX || 10000,
+  max:      () => setting('rate.api'),
   standardHeaders: true,
   legacyHeaders:   false,
   skip: (req) => {
@@ -58,13 +60,7 @@ const apiLimiter = rateLimit({
     return isPrivate(ip) || ip === 'unknown';
   },
   keyGenerator:    realIp,
-  handler: (req, res) => {
-    res.status(429).json({
-      error:       'Too many requests',
-      message:     'You have exceeded the rate limit. Please try again later.',
-      retryAfter:  res.getHeader('Retry-After'),
-    });
-  },
+  handler:         limitHandler('api_limit', 'Too many requests', 'You sent too many requests in a short time.'),
 });
 
 // Stricter limiter for authentication endpoints
@@ -73,69 +69,59 @@ const apiLimiter = rateLimit({
 // or not) must be counted to prevent credential-stuffing and session-farming attacks.
 const authLimiter = rateLimit({
   windowMs:        15 * 60 * 1000,
-  max:             20,
+  max:             () => setting('rate.auth'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator:    realIp,
-  handler: (req, res) => {
-    res.status(429).json({
-      error:      'Too many authentication attempts, please try again in 15 minutes.',
-      retryAfter: res.getHeader('Retry-After'),
-    });
-  },
+  handler:         limitHandler('auth_limit', 'Too many authentication attempts, please try again in 15 minutes.', 'Too many sign-in attempts from your network.'),
 });
 
 // File upload limiter
 const uploadLimiter = rateLimit({
   windowMs:        60 * 60 * 1000,
-  max:             20,
+  max:             () => setting('rate.upload'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator:    realIp,
-  message:         { error: 'Too many file uploads, please try again later.' },
+  handler:         limitHandler('upload_limit', 'Too many file uploads, please try again later.', 'Too many file uploads from your network.', false),
 });
 
 // Event creation limiter
 const createEventLimiter = rateLimit({
   windowMs:        60 * 60 * 1000,
-  max:             3,
+  max:             () => setting('rate.createEvent'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator:    realIp,
-  message:         { error: 'Too many events created, please try again later.' },
+  handler:         limitHandler('create_limit', 'Too many events created, please try again later.', 'Too many events were created from your network.'),
 });
 
 // Chat message limiter
 const chatLimiter = rateLimit({
   windowMs:        60 * 1000,
-  max:             30,
+  max:             () => setting('rate.chat'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator: (req) => {
     const ip      = realIp(req);
     const eventId = req.params.eventId || req.body?.eventId || 'none';
-    return `${ip}-${eventId}`;
+    return `${ip}-${eventId}`.toLowerCase();
   },
-  message: { error: 'Too many messages, please slow down.' },
+  handler:         limitHandler('chat_limit', 'Too many messages, please slow down.', 'You are sending messages too quickly.', false),
 });
 
 // Join endpoint limiter
 const joinLimiter = rateLimit({
   windowMs:        10 * 60 * 1000,
-  max:             30,
+  max:             () => setting('rate.join'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator: (req) => {
     const ip      = realIp(req);
     const eventId = req.params.eventId || 'none';
-    return `join:${ip}:${eventId}`;
+    return `join:${ip}:${eventId}`.toLowerCase();
   },
-  handler: (req, res) => {
-    res.status(429).json({
-      error:       'Too many join attempts from this network. Please try again later.',
-      retryAfter:  res.getHeader('Retry-After'),
-    });
-  },
+  handler:         limitHandler('join_limit', 'Too many join attempts from this network. Please try again later.', 'Too many join attempts from your network.'),
 });
 
 // Honeypot middleware
@@ -149,30 +135,25 @@ function honeypotCheck(req, res, next) {
 // Public reservation limiter
 const reservationLimiter = rateLimit({
   windowMs:        60 * 60 * 1000,
-  max:             10,
+  max:             () => setting('rate.reserve'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator: (req) => {
     const ip        = realIp(req);
     const subdomain = req.params.subdomain || 'none';
-    return `reserve:${ip}:${subdomain}`;
+    return `reserve:${ip}:${subdomain}`.toLowerCase();
   },
-  handler: (req, res) => {
-    res.status(429).json({
-      error:      'Too many reservation attempts from this connection. Please try again in an hour.',
-      retryAfter: res.getHeader('Retry-After'),
-    });
-  },
+  handler:         limitHandler('reserve_limit', 'Too many reservation attempts from this connection. Please try again in an hour.', 'Too many reservation attempts from your network.'),
 });
 
 // Reservation availability check limiter
 const availabilityLimiter = rateLimit({
   windowMs:        60 * 1000,
-  max:             60,
+  max:             () => setting('rate.availability'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator:    realIp,
-  message:         { error: 'Too many availability requests, please slow down.' },
+  handler:         limitHandler('availability_limit', 'Too many availability requests, please slow down.', 'Too many availability checks.', false),
 });
 
 // SEC FIX: Invite codes are public lookup keys (guest name/email/phone behind
@@ -181,11 +162,11 @@ const availabilityLimiter = rateLimit({
 // events.js) so guessing within this budget is infeasible either way.
 const inviteLookupLimiter = rateLimit({
   windowMs:        15 * 60 * 1000,
-  max:             30,
+  max:             () => setting('rate.inviteLookup'),
   standardHeaders: true,
   legacyHeaders:   false,
   keyGenerator:    realIp,
-  message:         { error: 'Too many invite lookups, please slow down.' },
+  handler:         limitHandler('invite_limit', 'Too many invite lookups, please slow down.', 'Too many invite lookups.', false),
 });
 
 module.exports = {

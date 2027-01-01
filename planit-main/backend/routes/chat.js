@@ -1,3 +1,4 @@
+const ownIdentity = require('../middleware/ownIdentity');
 const express = require('express');
 const mongoose = require('mongoose');
 const router = express.Router();
@@ -52,6 +53,7 @@ router.get('/:eventId/messages', verifyEventAccess, async (req, res, next) => {
 // Post a message
 router.post('/:eventId/messages',
   verifyEventAccess,
+  ownIdentity('allowChat'),
   chatLimiter,
   [
     body('content').trim().isLength({ min: 1, max: 5000 }).withMessage('Message must be 1-5000 characters'),
@@ -94,6 +96,7 @@ router.post('/:eventId/messages',
 // Edit a message
 router.put('/:eventId/messages/:messageId',
   verifyEventAccess,
+  ownIdentity('allowChat'),
   [
     body('content').trim().isLength({ min: 1, max: 5000 }).withMessage('Message must be 1-5000 characters'),
     body('username').trim().notEmpty().withMessage('Username is required'),
@@ -136,6 +139,7 @@ router.put('/:eventId/messages/:messageId',
 // Delete a message
 router.delete('/:eventId/messages/:messageId',
   verifyEventAccess,
+  ownIdentity('allowChat'),
   [
     body('username').trim().notEmpty().withMessage('Username is required'),
     validate
@@ -181,6 +185,7 @@ router.delete('/:eventId/messages/:messageId',
 // Add reaction to message
 router.post('/:eventId/messages/:messageId/reactions',
   verifyEventAccess,
+  ownIdentity('allowChat'),
   [
     body('emoji').trim().notEmpty().withMessage('Emoji is required'),
     body('username').trim().notEmpty().withMessage('Username is required'),
@@ -219,6 +224,7 @@ router.post('/:eventId/messages/:messageId/reactions',
 // Remove reaction from message
 router.delete('/:eventId/messages/:messageId/reactions',
   verifyEventAccess,
+  ownIdentity('allowChat'),
   [
     body('emoji').trim().notEmpty().withMessage('Emoji is required'),
     body('username').trim().notEmpty().withMessage('Username is required'),

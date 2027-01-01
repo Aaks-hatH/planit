@@ -40,19 +40,18 @@
  *
  * Env vars (all optional, safe defaults):
  *   SECURITY_ENABLED        'true' (set to 'false' to disable entirely)
- *   SECURITY_BAN_MINUTES    30
- *   SECURITY_WARN_WINDOW_S  10    (seconds window for rapid-request detection)
- *   SECURITY_WARN_THRESHOLD 25    (identical requests in window before WARN)
- *   SECURITY_BAN_THRESHOLD   5    (WARNs before temporary BAN)
+ *   (ban length, windows and thresholds are now in /admin/secure)
  *   SECURITY_WHITELIST_IPS        Comma-separated IPs to bypass all checks
  *   SECURITY_MONITOR_PATHS        Comma-separated extra paths that skip ALL checks
  *   ABUSEIPDB_API_KEY             API key — if unset, pre-check is a no-op
- *   ABUSEIPDB_BLOCK_SCORE         Confidence % to pre-ban on (default: 75)
  */
 
 const redis     = require('../services/redisClient');
+const { botAlert } = require('../services/botAlert');
 const Blocklist = require('../models/Blocklist');
+const { saveRef, lookupRef, send } = require('../services/blocked');
 const { realIp: resolveRealIp, isPrivate } = require('./realIp');
+const { setting } = require('../services/settings');
 
 // ── Cat-4 integrations ────────────────────────────────────────────────────────
 // Both modules degrade gracefully if their env vars are not set.
@@ -63,11 +62,7 @@ const ENABLED        = process.env.SECURITY_ENABLED !== 'false';
 const WHITELIST_IPS  = new Set(
   (process.env.SECURITY_WHITELIST_IPS || '').split(',').map(s => s.trim()).filter(Boolean)
 );
-const BAN_MINUTES    = parseInt(process.env.SECURITY_BAN_MINUTES    || '30',  10);
-const WARN_WINDOW_S  = parseInt(process.env.SECURITY_WARN_WINDOW_S  || '10',  10);
-const WARN_THRESHOLD = parseInt(process.env.SECURITY_WARN_THRESHOLD || '25',  10);
-const BAN_THRESHOLD  = parseInt(process.env.SECURITY_BAN_THRESHOLD  || '5',   10);
-const BAN_TTL        = BAN_MINUTES * 60;
+// Ban length and thresholds live in services/settings.js (edited in /admin/secure).
 
 // ─── Loopback addresses ───────────────────────────────────────────────────────
 const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -264,16 +259,16 @@ async function isBanned(ip) {
 }
 
 async function ban(ip, reason) {
-  await redis.set(`sec:ban:${ip}`, '1', BAN_TTL);
-  _mem.bans.set(ip, Date.now() + BAN_TTL * 1000);
-  console.warn(`[security] BANNED ${ip} for ${BAN_MINUTES}min — ${reason}`);
-
-  // ── Cat-4: Push tarpit to max level ─────────────────────────────────────────
-  // Even if somehow the ban check is bypassed (Redis outage, etc.), the
-  // attacker's requests are slowed to 120s each. Increment multiple times
-  // to guarantee reaching level 4 regardless of starting state.
-  tarpitIncrement(ip).catch(() => {});
-  tarpitIncrement(ip).catch(() => {});
+  // Repeat offenders get longer: the normal time, then 1 day, then 7 days.
+  let times = 1;
+  try { times = await redis.incrWithExpiry(`sec:bancount:${ip}`, 30 * 86400); } catch { /* use the normal time */ }
+  const ttl = times >= 3 ? 7 * 86400 : times === 2 ? 86400 : setting('guard.banMinutes') * 60;
+  await redis.set(`sec:ban:${ip}`, '1', ttl);
+  _mem.bans.set(ip, Date.now() + ttl * 1000);
+  const ref = await saveRef({ ip, code: 'ip_ban', reason: publicReason(reason), detail: reason, retryAfter: ttl });
+  await redis.set(`sec:banref:${ip}`, ref, ttl);
+  console.warn(`[security] BANNED ${ip} for ${Math.round(ttl / 60)}min — ${reason}`);
+  botAlert(`PlanIt banned ${ip} for ${Math.round(ttl / 60)} min: ${reason.slice(0, 200)}`);
 
   // ── Cat-4: Report to AbuseIPDB ──────────────────────────────────────────────
   // Fire-and-forget — never let this block or delay the ban.
@@ -285,13 +280,42 @@ async function ban(ip, reason) {
   ).catch(() => {});
 }
 
+// What the visitor is told. Vague on purpose: the exact rule stays in the staff lookup.
+function publicReason(reason) {
+  if (/^abuseipdb/i.test(reason)) return 'Your network address is listed as a source of abuse.';
+  if (/automation/i.test(reason)) return 'Automated requests were detected from your network.';
+  if (/rate limits|^rapid/i.test(reason)) return 'Too many requests were sent from your network.';
+  return 'Unusual activity was detected from your network.';
+}
+
+// Reply to a banned visitor with the real time left and the same reference every time.
+async function sendBan(res, ip) {
+  let left = await redis.ttl(`sec:ban:${ip}`);
+  if (!(left > 0)) {
+    let until = _mem.bans.get(ip);
+    if (!(until > Date.now())) {
+      const entry = await Blocklist.findOne({ type: 'ip', value: ip, expiresAt: { $gt: new Date() } }).lean().catch(() => null);
+      until = entry?.expiresAt?.getTime();
+    }
+    left = until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : null; // null = no automatic expiry
+  }
+  let ref = await redis.get(`sec:banref:${ip}`);
+  let reason = ref && (await lookupRef(ref))?.reason;
+  if (!reason) {
+    reason = 'Your network address has been blocked.';
+    ref = await saveRef({ ip, code: 'ip_ban', reason, detail: 'blocklist entry', retryAfter: left });
+    await redis.set(`sec:banref:${ip}`, ref, left || 86400);
+  }
+  return send(res, { ref, code: 'ip_ban', reason, retryAfter: left });
+}
+
 // ─── Warn counter ─────────────────────────────────────────────────────────────
 async function addWarn(ip, reason) {
   const cnt = await redis.incrWithExpiry(`sec:warn:${ip}`, 3600);
   const prev = _mem.warns.get(ip) || { count: 0, expiresAt: Date.now() + 3600_000 };
   prev.count++;
   _mem.warns.set(ip, prev);
-  console.warn(`[security] WARN (${cnt}/${BAN_THRESHOLD}) ${ip} — ${reason}`);
+  console.warn(`[security] WARN (${cnt}/${setting('guard.warnsToBan')}) ${ip} — ${reason}`);
 
   // ── Cat-4: Increment tarpit on every warn ───────────────────────────────────
   // This makes suspicious IPs progressively slower BEFORE the hard ban fires.
@@ -299,7 +323,7 @@ async function addWarn(ip, reason) {
   // A normal user never gets a single warn, so they never get any delay.
   tarpitIncrement(ip).catch(() => {});
 
-  if (cnt >= BAN_THRESHOLD) {
+  if (cnt >= setting('guard.warnsToBan')) {
     await ban(ip, `${reason} (warn limit reached)`);
     return true;
   }
@@ -308,8 +332,8 @@ async function addWarn(ip, reason) {
 
 // ─── Rapid identical request detector ────────────────────────────────────────
 async function checkRapid(ip, path) {
-  const cnt = await redis.incrWithExpiry(`sec:rapid:${ip}:${path.slice(0, 80)}`, WARN_WINDOW_S);
-  return cnt >= WARN_THRESHOLD;
+  const cnt = await redis.incrWithExpiry(`sec:rapid:${ip}:${path.slice(0, 80)}`, setting('guard.rapidWindow'));
+  return cnt >= setting('guard.rapidCount');
 }
 
 // ─── trafficGuard middleware ──────────────────────────────────────────────────
@@ -340,11 +364,7 @@ async function trafficGuard(req, res, next) {
 
   // ── 7. Ban check ──────────────────────────────────────────────────────────
   if (await isBanned(ip)) {
-    return res.status(429).json({
-      error:             'Too many requests',
-      message:           'Your IP has been temporarily blocked. Please try again later.',
-      retryAfterMinutes: BAN_MINUTES,
-    });
+    return sendBan(res, ip);
   }
 
   // ── 7b. AbuseIPDB pre-check (Cat-4) ──────────────────────────────────────
@@ -357,11 +377,7 @@ async function trafficGuard(req, res, next) {
     const abuse = await checkAbuseIPDB(ip);
     if (!abuse.skip && abuse.blocked) {
       await ban(ip, `abuseipdb:score=${abuse.score}:reports=${abuse.totalReports}:isp=${abuse.isp}`);
-      return res.status(429).json({
-        error:             'Too many requests',
-        message:           'Your IP has been temporarily blocked. Please try again later.',
-        retryAfterMinutes: BAN_MINUTES,
-      });
+      return sendBan(res, ip);
     }
   }
 
@@ -394,7 +410,7 @@ async function trafficGuard(req, res, next) {
     const rapid = await checkRapid(ip, p);
     if (rapid) {
       const banned = await addWarn(ip, `rapid: GET ${p.slice(0, 60)}`);
-      if (banned) return res.status(429).json({ error: 'Too many requests' });
+      if (banned) return sendBan(res, ip);
     }
   }
 
@@ -502,6 +518,7 @@ async function listActiveBans() {
 async function unbanIp(ip) {
   try {
     await redis.del(`sec:ban:${ip}`);
+    await redis.del(`sec:banref:${ip}`);
     _mem.bans.delete(ip);
     await redis.del(`sec:warn:${ip}`).catch(() => {});
     _mem.warns.delete(ip);

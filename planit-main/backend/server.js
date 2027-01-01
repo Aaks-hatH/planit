@@ -12,6 +12,7 @@ scheduleReverification();
 
 const express       = require('express');
 const mongoose      = require('mongoose');
+require('./jobs/encryptPins')(mongoose);
 const cors          = require('cors');
 const mongoSanitize = require('express-mongo-sanitize');
 const helmet        = require('helmet');
@@ -77,6 +78,7 @@ const { trafficGuard }            = require('./middleware/security');
 
 // ── Cat-4: Tarpit middleware ──────────────────────────────────────────────────
 const { tarpit } = require('./middleware/tarpit');
+const { botGuard } = require('./middleware/botGuard');
 
 // ─── Maintenance state cache ──────────────────────────────────────────────────
 let _backendMaintenance = { active: false, message: '', eta: null };
@@ -328,8 +330,8 @@ const corsOptions = {
   },
   credentials:          true,
   methods:              ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders:       ['Content-Type', 'Authorization', 'x-event-token', 'X-MCP-Secret', 'X-MCP-Session-ID', 'x-planit-vid', 'x-planit-sid', 'x-planit-page', 'x-wl-domain', 'X-Poll-Token', 'X-Test-Secret'],
-  exposedHeaders:       ['Content-Type', 'Authorization'],
+  allowedHeaders:       ['Content-Type', 'Authorization', 'x-event-token', 'X-MCP-Secret', 'X-MCP-Session-ID', 'x-planit-vid', 'x-planit-sid', 'x-planit-page', 'x-wl-domain', 'X-Poll-Token', 'X-Test-Secret', 'x-settings-unlock'],
+  exposedHeaders:       ['Content-Type', 'Authorization', 'Retry-After'],
   preflightContinue:    false,
   optionsSuccessStatus: 204,
 };
@@ -375,6 +377,7 @@ app.use(['/api/whitelabel', '/api/wl-portal'], express.json({ limit: '500kb' }))
 // Generous for normal API payloads, restrictive for attack bodies.
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use('/api/', botGuard); // after every body parser, before every route
 
 app.use(cookieParser());
 app.use(mongoSanitize());
@@ -399,7 +402,13 @@ app.use(mongoSanitize());
 //   5. apiLimiter — Rate limiting on real /api/ routes.
 //
 app.use(tarpit);          // Cat-4: exponential delay for suspicious IPs
-app.use(trafficGuard);    // existing: UA/path/rapid/oversized detection
+// A verified admin is never locked out by the traffic ban; everyone else goes through it.
+const { isAdminRequest } = require('./services/adminBypass');
+app.use(async (req, res, next) => (await isAdminRequest(req)) ? next() : trafficGuard(req, res, next));
+// Shows names, emails and IPs and can tag addresses: needs the security permission. Demo accounts are refused.
+app.use('/api/admin/security-bots', require('./middleware/auth').verifyAdmin, require('./middleware/auth').requirePermission('canManageBlocklist'), require('./routes/security-admin'));
+// Encrypted limits and model upload: super admins only, plus a password unlock inside the router.
+app.use('/api/admin/secure', require('./middleware/auth').verifyAdmin, require('./middleware/auth').requireSuperAdminRole, require('./routes/secure-admin'));
 app.use(maintenanceGuard);
 app.use(honeypotRoutes);  // Cat-4: 30 trap routes → instant ban + alert
 app.use('/api/', apiLimiter);
@@ -632,7 +641,7 @@ server.listen(PORT, () => {
   const _au = (process.env.ADMIN_USERNAME || '').trim();
   const _ap = (process.env.ADMIN_PASSWORD || '').trim();
   if (!_au || !_ap || _au === 'admin' || _ap === 'admin123') {
-    console.log(`  Admin creds: ⚠  using defaults — set ADMIN_USERNAME / ADMIN_PASSWORD`);
+    console.log(`  Admin creds: ⚠  set ADMIN_USERNAME / ADMIN_PASSWORD (root login is off without a password)`);
   } else {
     console.log(`  Admin creds: ✓  configured`);
   }
@@ -645,6 +654,7 @@ server.listen(PORT, () => {
 (async () => {
   const { syncConfigFromRouter } = require('./services/configSync');
   await syncConfigFromRouter();
+  require('./services/settings').start();
   await connectDB();
   await initRedisAdapter();
   await _syncDbStateToRouter();

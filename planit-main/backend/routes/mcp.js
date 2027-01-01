@@ -14,6 +14,7 @@
 
 'use strict';
 
+const { setting } = require('../services/settings');
 const express = require('express');
 const crypto  = require('crypto');
 const bcrypt  = require('bcryptjs');
@@ -133,6 +134,7 @@ const verifyIpLimiter = rateLimit({
 
 // 3 verify attempts per event ID per 15 minutes (tracked in Redis to survive restarts)
 async function verifyEventIdLimiter(req, res, next) {
+  if (req.body?.eventId !== undefined && typeof req.body.eventId !== 'string') return res.status(400).json({ error: 'eventId must be a string.' });
   const eventId = (req.body?.eventId || '').toLowerCase().trim();
   if (!eventId) return next();
 
@@ -172,7 +174,7 @@ async function actionRateLimiter(req, res, next) {
 // the per-session limit entirely.
 const createEventLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 10,
+  max: () => setting('rate.mcpCreate'),
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, res) => res.status(429).json({ error: 'Too many events created from this network. Please try again later.' }),

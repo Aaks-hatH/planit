@@ -58,12 +58,12 @@
 
 const https = require('https');
 const redis = require('../services/redisClient');
+const { setting } = require('../services/settings');
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
 const ENABLED     = process.env.ABUSEIPDB_ENABLED !== 'false';
 const API_KEY     = process.env.ABUSEIPDB_API_KEY || '';
-const BLOCK_SCORE = parseInt(process.env.ABUSEIPDB_BLOCK_SCORE || '75', 10);
 const CACHE_TTL_S = parseInt(process.env.ABUSEIPDB_CACHE_TTL_S || '3600', 10);
 
 // Free tier daily limits — we stay 10% under to avoid surprises
@@ -182,7 +182,7 @@ async function checkAbuseIPDB(ip) {
     const d = data.data;
     const score         = d.abuseConfidenceScore ?? 0;
     const isWhitelisted = d.isWhitelisted ?? false;
-    const blocked       = !isWhitelisted && score >= BLOCK_SCORE;
+    const blocked       = !isWhitelisted && score >= setting('guard.abuseScore');
 
     const result = {
       skip:           false,

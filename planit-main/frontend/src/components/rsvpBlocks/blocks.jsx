@@ -491,12 +491,22 @@ export const RichTextBlock = React.memo(function RichTextBlock({ content, layout
 
 /* ── videoEmbed ────────────────────────────────────────────────────────── */
 function toEmbedUrl(url) {
-  if (!url) return null;
-  const yt = url.match(/(?:youtu\.be\/|youtube\.com\/watch\?v=)([\w-]+)/);
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
-  const vim = url.match(/vimeo\.com\/(\d+)/);
-  if (vim) return `https://player.vimeo.com/video/${vim[1]}`;
-  return url;
+  if (!url || typeof url !== 'string') return null;
+  let u;
+  try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(url.trim()) ? url.trim() : `https://${url.trim()}`); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.replace(/^(www|m)\./, '');
+  const path = u.pathname.split('/').filter(Boolean);
+  let id;
+  if (host === 'youtu.be') id = path[0];
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') id = u.searchParams.get('v') || (['embed', 'shorts', 'live'].includes(path[0]) && path[1]);
+  if (id && /^[\w-]+$/.test(id)) return `https://www.youtube.com/embed/${id}`;
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const i = path.findIndex(p => /^\d+$/.test(p));
+    const h = u.searchParams.get('h') || path[i + 1];
+    if (i >= 0) return `https://player.vimeo.com/video/${path[i]}${/^[a-f0-9]+$/i.test(h || '') ? `?h=${h}` : ''}`;
+  }
+  return null;
 }
 export const VideoEmbedBlock = React.memo(function VideoEmbedBlock({ content, layout, spacing, align }) {
   const embed = toEmbedUrl(content?.url);

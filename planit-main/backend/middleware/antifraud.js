@@ -170,6 +170,13 @@ async function preventReentrancy(req, res, next) {
     }
 
     // Store for cleanup in the route handler
+    // A refused check-in must not leave the ticket locked for 30 seconds.
+    res.once('finish', () => {
+      if (res.statusCode < 400) return;
+      Invite.updateOne({ _id: invite._id, 'checkInLock.sessionId': sessionId },
+        { $set: { 'checkInLock.isLocked': false, 'checkInLock.lockedAt': null, 'checkInLock.lockedBy': null, 'checkInLock.sessionId': null } }).catch(() => {});
+    });
+
     req.checkInSessionId = sessionId;
     req.checkInInvite    = invite;
 

@@ -1,3 +1,4 @@
+const ownIdentity = require('../middleware/ownIdentity');
 const express = require('express');
 const router = express.Router();
 const { body, validationResult } = require('express-validator');
@@ -23,6 +24,7 @@ router.get('/:eventId', verifyEventAccess, async (req, res, next) => {
 // Create a new poll — anyone in the event can create
 router.post('/:eventId',
   verifyEventAccess,
+  ownIdentity('allowPolls'),
   [
     body('question').trim().isLength({ min: 1, max: 500 }).withMessage('Question is required'),
     body('options').isArray({ min: 2, max: 10 }).withMessage('Must provide 2-10 options'),
@@ -59,6 +61,7 @@ router.post('/:eventId',
 // Vote on a poll — frontend sends { option: index, username }
 router.post('/:eventId/polls/:pollId/vote',
   verifyEventAccess,
+  ownIdentity('allowPolls'),
   [
     // Accept both 'option' and 'optionIndex' for compatibility
     body('option').optional().isInt({ min: 0 }).withMessage('Valid option index is required'),
@@ -107,6 +110,7 @@ router.get('/:eventId/polls/:pollId/results', verifyEventAccess, async (req, res
 // Close a poll
 router.post('/:eventId/polls/:pollId/close',
   verifyEventAccess,
+  ownIdentity('allowPolls'),
   [body('username').trim().notEmpty().withMessage('Username is required'), validate],
   async (req, res, next) => {
     try {
@@ -135,6 +139,7 @@ router.post('/:eventId/polls/:pollId/close',
 // Delete a poll
 router.delete('/:eventId/polls/:pollId',
   verifyEventAccess,
+  ownIdentity('allowPolls'),
   [body('username').trim().notEmpty().withMessage('Username is required'), validate],
   async (req, res, next) => {
     try {

@@ -1,5 +1,6 @@
 'use strict';
 
+const { setting } = require('../services/settings');
 const express        = require('express');
 const router         = express.Router();
 const { realIp }     = require('../middleware/realIp');
@@ -60,9 +61,9 @@ async function _meshAlert(type, payload) {
 }
 
 const reportRateLimit = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 3, standardHeaders: true, legacyHeaders: false,
+  windowMs: 60 * 60 * 1000, max: () => setting('rate.uptimeReport'), standardHeaders: true, legacyHeaders: false,
   keyGenerator: (req) => realIp(req),
-  handler: (req, res) => res.status(429).json({ error: 'Too many reports. Limit: 3 per hour.', retryAfter: Math.ceil(req.rateLimit.resetTime ? (req.rateLimit.resetTime - Date.now()) / 60000 : 60) + ' minutes' }),
+  handler: (req, res) => res.status(429).json({ error: `Too many reports. Limit: ${setting('rate.uptimeReport')} per hour.`, retryAfter: Math.ceil(req.rateLimit.resetTime ? (req.rateLimit.resetTime - Date.now()) / 60000 : 60) + ' minutes' }),
 });
 
 const DEDUP_WINDOW_MS = 60 * 60 * 1000, NTFY_THRESHOLD = 10, NTFY_COOLDOWN_MS = 60 * 60 * 1000;

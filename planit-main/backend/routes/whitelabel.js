@@ -18,6 +18,7 @@
  * Any tampering (wrong domain, wrong tier, expired) invalidates the HMAC.
  */
 
+const { setting } = require('../services/settings');
 const express   = require('express');
 const router    = express.Router();
 const crypto    = require('crypto');
@@ -36,7 +37,7 @@ require('../services/payments/fulfillment');
 const { realIp: resolveIp } = require('../middleware/realIp');
 
 const setupLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false,
+  windowMs: 60 * 60 * 1000, max: () => setting('rate.wlSetup'), standardHeaders: true, legacyHeaders: false,
   keyGenerator: (req) => resolveIp(req) || 'unknown',
   message: { error: 'rate_limited' },
 });
@@ -45,11 +46,8 @@ const setupLimiter = rateLimit({
 
 const WL_SECRET = () => {
   const s = process.env.WL_LICENSE_SECRET;
-  if (!s && process.env.NODE_ENV === 'production') {
-    console.error('[FATAL] WL_LICENSE_SECRET not set in production!');
-    process.exit(1);
-  }
-  return s || 'wl-dev-secret-change-in-prod';
+  if (!s) throw new Error('WL_LICENSE_SECRET is not set');
+  return s;
 };
 
 const TIER_PREFIX = { basic: 'BSC', pro: 'PRO', enterprise: 'ENT' };

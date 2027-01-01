@@ -229,7 +229,7 @@ router.get('/events/public', async (req, res, next) => {
       status: 'active',
       date: { $gte: new Date() }
     })
-    .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt ${JOIN_TARGET_SELECT}`)
+    .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isPasswordProtected ${JOIN_TARGET_SELECT}`)
     .sort({ date: 1 })
     .skip(skip)
     .limit(limit)
@@ -245,7 +245,8 @@ router.get('/events/public', async (req, res, next) => {
       events: events.map(event => ({
         ...withJoinTarget(event),
         participantCount: event.participants.length,
-        participants: undefined // Don't expose participant details
+        participants: undefined, // Don't expose participant details
+        ...(event.isPasswordProtected && { description: '', location: '' }),
       })),
       pagination: {
         page,
@@ -275,7 +276,7 @@ router.get('/events/public/wl', async (req, res, next) => {
       'settings.isPublic': true,
       status: 'active',
     })
-    .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isTableServiceMode ${JOIN_TARGET_SELECT}`)
+    .select(`subdomain title description date location participants maxParticipants coverImage themeColor tags createdAt isTableServiceMode isPasswordProtected ${JOIN_TARGET_SELECT}`)
     .sort({ date: 1 })
     .limit(limit)
     .lean();
@@ -285,6 +286,7 @@ router.get('/events/public/wl', async (req, res, next) => {
         ...withJoinTarget(e),
         participantCount: e.participants?.length || 0,
         participants: undefined,
+        ...(e.isPasswordProtected && { description: '', location: '' }),
       })),
     });
   } catch (err) {

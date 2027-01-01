@@ -1,3 +1,4 @@
+const { setting } = require('../services/settings');
 const express = require('express');
 const router = express.Router();
 const { realIp } = require('../middleware/realIp');
@@ -6,7 +7,7 @@ const jwt = require('jsonwebtoken');
 const Invite = require('../models/Invite');
 const Event = require('../models/Event');
 const EventParticipant = require('../models/EventParticipant');
-const { verifyEventAccess, verifyOrganizer } = require('../middleware/auth');
+const { verifyEventAccess, verifyOrganizer, verifyCheckinAccess } = require('../middleware/auth');
 const { secrets } = require('../keys');
 const {
   detectDuplicates,
@@ -30,7 +31,8 @@ const {
  * Manager authenticates and receives a temporary override token
  */
 router.post('/:eventId/request-override',
-  verifyEventAccess,
+  verifyCheckinAccess,
+  require('../middleware/failLimiter')(req => `override:${req.params.eventId}:${String(req.body.managerUsername).toLowerCase()}`, () => setting('lock.override'), res => res.statusCode === 401 || res.statusCode === 403),
   async (req, res, next) => {
     try {
       const { eventId } = req.params;
@@ -239,8 +241,17 @@ router.post('/:eventId/verify-override-token',
  * Commits the check-in using the override token
  */
 router.post('/:eventId/checkin-with-override/:inviteCode',
-  verifyEventAccess,
+  verifyCheckinAccess,
+  (req, res, next) => { // reject bad requests before an invite gets locked (Finding 46)
+    try {
+      const t = jwt.verify(req.body.overrideToken, secrets.jwt);
+      if (t.type !== 'override' || t.eventId !== req.params.eventId) throw new Error('wrong token');
+    } catch { return res.status(403).json({ error: 'Override approval is missing or expired.' }); }
+    next();
+  },
   preventReentrancy,
+  enforceBlocks,
+  require('../middleware/capacityLock'),
   enforceCapacity, // Still enforce capacity even with override
   async (req, res, next) => {
     try {
@@ -322,6 +333,13 @@ router.post('/:eventId/checkin-with-override/:inviteCode',
       invite.checkedInAt = checkInTime;
       invite.checkedInBy = staffUser;
       invite.status = 'checked-in';
+      if (actualAttendees !== undefined && actualAttendees !== null) {
+        const n = Number(actualAttendees);
+        if (!Number.isInteger(n) || n < 0 || n > (invite.groupSize || 1)) {
+          return res.status(400).json({ error: `Attendee count must be between 0 and ${invite.groupSize || 1}.` });
+        }
+      }
+
       invite.actualAttendees = (actualAttendees !== undefined && actualAttendees !== null)
         ? parseInt(actualAttendees)
         : (invite.adults + invite.children) || invite.groupSize;

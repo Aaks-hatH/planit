@@ -1,3 +1,6 @@
+const { setting } = require('../services/settings');
+const { isEventToken, isActiveStaff, canUseSocket } = require('../middleware/auth');
+const Event = require('../models/Event');
 const jwt = require('jsonwebtoken');
 const { secrets } = require('../keys');
 const Message = require('../models/Message');
@@ -18,8 +21,8 @@ const Message = require('../models/Message');
 // ─────────────────────────────────────────────────────────────────────────────
 
 const WINDOW_MS    = 60 * 1000; // 1-minute rolling window
-const MAX_MESSAGES = 30;        // max messages per socket per window
-const WARN_AT      = 25;        // warn the user when getting close
+const maxMessages  = () => setting('chat.socketPerMinute');
+const WARN_LEFT    = 5;         // warn the user when this few are left
 
 // socketId → array of message timestamps (milliseconds)
 const messageTimestamps = new Map();
@@ -38,7 +41,7 @@ function checkSocketRateLimit(socketId) {
   // Prune timestamps outside the rolling window
   timestamps = timestamps.filter(ts => ts > cutoff);
 
-  if (timestamps.length >= MAX_MESSAGES) {
+  if (timestamps.length >= maxMessages()) {
     // Do NOT push — reject before recording
     messageTimestamps.set(socketId, timestamps);
     const oldestInWindow = timestamps[0];
@@ -55,7 +58,7 @@ function checkSocketRateLimit(socketId) {
 
   return {
     allowed:   true,
-    remaining: MAX_MESSAGES - timestamps.length,
+    remaining: maxMessages() - timestamps.length,
     resetInMs: WINDOW_MS,
   };
 }
@@ -64,7 +67,7 @@ function checkSocketRateLimit(socketId) {
 
 module.exports = (io) => {
   // Authenticate every socket connection via JWT
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth.token || socket.handshake.query.token;
 
     if (!token) {
@@ -73,8 +76,12 @@ module.exports = (io) => {
 
     try {
       const decoded = jwt.verify(token, secrets.jwt);
-      // Full admin sessions (adminToken) join any event room as organizer.
-      if (decoded.isAdmin === true && !decoded.restricted && !decoded.isDemo && !decoded.isAdminAccess) {
+      const isAdminSession = decoded.isAdmin === true && !decoded.restricted && !decoded.isDemo;
+      // Only event sessions and admin sessions connect: no poll, override or alert-link tokens.
+      if (!isAdminSession && decoded.isAdminAccess !== true && !isEventToken(decoded, decoded.eventId)) return next(new Error('Authentication error: Invalid token'));
+      socket.token = token;
+      if (decoded.role === 'staff' && !(await isActiveStaff(decoded))) return next(new Error('Authentication error: Invalid token'));
+      if (isAdminSession && !decoded.isAdminAccess) {
         decoded.isAdminAccess = true;
         decoded.role = 'organizer';
         decoded.username = decoded.username || decoded.name || 'ADMIN';
@@ -87,19 +94,38 @@ module.exports = (io) => {
   });
 
   io.on('connection', (socket) => {
+    require('./safeSocket')(socket);
     console.log(`User connected: ${socket.user.username} (${socket.id})`);
 
     // Initialise a clean rate-limit window for this socket
     messageTimestamps.set(socket.id, []);
 
-    // ── Join event room ──────────────────────────────────────────────────────
-    socket.on('join_event', (eventId) => {
-      const isAdminAccess = socket.user.isAdminAccess === true;
+    // Refuses the action and drops the room, so a session that has ended also stops receiving.
+    const allowed = async (eventId) => {
+      if (await canUseSocket(socket.user, socket.token, eventId)) return true;
+      socket.leave(`event_${eventId}`);
+      socket.emit('error', { message: 'Unauthorized' });
+      return false;
+    };
+    // Typing fires on every keystroke, so its answer is reused for a few seconds.
+    let typing = {};
+    const mayType = (eventId) => {
+      if (typing.eventId !== eventId || Date.now() - typing.at > 10000) {
+        typing = { eventId, at: Date.now(), ok: canUseSocket(socket.user, socket.token, eventId) };
+      }
+      return typing.ok;
+    };
 
-      if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) {
-        console.warn(`join_event rejected: token.eventId=${socket.user.eventId} !== requested=${eventId}`);
-        socket.emit('error', { message: 'Unauthorized access to event' });
-        return;
+    // ── Join event room ──────────────────────────────────────────────────────
+    socket.on('join_event', async (eventId) => {
+      const isAdminAccess = socket.user.isAdminAccess === true;
+      try {
+        if (!(await canUseSocket(socket.user, socket.token, eventId))) {
+          return socket.emit('error', { message: 'Unauthorized access to event' });
+        }
+      } catch (err) {
+        console.error('join_event failed:', err.message);
+        return socket.emit('error', { message: 'Could not join the event. Please refresh.' });
       }
 
       socket.join(`event_${eventId}`);
@@ -117,6 +143,7 @@ module.exports = (io) => {
 
     // ── Leave event room ─────────────────────────────────────────────────────
     socket.on('leave_event', (eventId) => {
+      if (!socket.rooms.has(`event_${eventId}`)) return; // no fake "left" notices to other events
       socket.leave(`event_${eventId}`);
       console.log(`${socket.user.username} left event ${eventId}`);
 
@@ -130,11 +157,11 @@ module.exports = (io) => {
     socket.on('send_message', async (data) => {
       try {
         const { eventId, content } = data;
-        const isAdminAccess = socket.user.isAdminAccess === true;
+        if (!(await allowed(eventId))) return;
 
-        // Auth check
-        if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) {
-          socket.emit('error', { message: 'Unauthorized' });
+        const chatCfg = await Event.findById(eventId).select('settings').lean();
+        if (chatCfg?.settings?.allowChat === false) {
+          socket.emit('error', { message: 'The organizer has turned chat off.' });
           return;
         }
 
@@ -155,7 +182,7 @@ module.exports = (io) => {
         }
 
         // Warn the user when they are approaching the limit
-        if (limit.remaining <= MAX_MESSAGES - WARN_AT) {
+        if (limit.remaining <= WARN_LEFT) {
           socket.emit('rate_limit_warning', {
             message: `Slow down — you can send ${limit.remaining} more message${limit.remaining === 1 ? '' : 's'} in this minute.`,
             remaining: limit.remaining,
@@ -194,15 +221,13 @@ module.exports = (io) => {
     });
 
     // ── Typing indicators ────────────────────────────────────────────────────
-    socket.on('typing_start', (eventId) => {
-      const isAdminAccess = socket.user.isAdminAccess === true;
-      if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) return;
+    socket.on('typing_start', async (eventId) => {
+      if (!(await mayType(eventId))) return;
       socket.to(`event_${eventId}`).emit('user_typing', { username: socket.user.username });
     });
 
-    socket.on('typing_stop', (eventId) => {
-      const isAdminAccess = socket.user.isAdminAccess === true;
-      if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) return;
+    socket.on('typing_stop', async (eventId) => {
+      if (!(await mayType(eventId))) return;
       socket.to(`event_${eventId}`).emit('user_stopped_typing', { username: socket.user.username });
     });
 
@@ -210,12 +235,7 @@ module.exports = (io) => {
     socket.on('edit_message', async (data) => {
       try {
         const { eventId, messageId, content } = data;
-        const isAdminAccess = socket.user.isAdminAccess === true;
-
-        if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) {
-          socket.emit('error', { message: 'Unauthorized' });
-          return;
-        }
+        if (!(await allowed(eventId))) return;
 
         const message = await Message.findOne({
           _id:      messageId,
@@ -245,12 +265,7 @@ module.exports = (io) => {
     socket.on('delete_message', async (data) => {
       try {
         const { eventId, messageId } = data;
-        const isAdminAccess = socket.user.isAdminAccess === true;
-
-        if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) {
-          socket.emit('error', { message: 'Unauthorized' });
-          return;
-        }
+        if (!(await allowed(eventId))) return;
 
         const message = await Message.findOne({ _id: messageId, eventId });
 
@@ -277,12 +292,7 @@ module.exports = (io) => {
     socket.on('add_reaction', async (data) => {
       try {
         const { eventId, messageId, emoji } = data;
-        const isAdminAccess = socket.user.isAdminAccess === true;
-
-        if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) {
-          socket.emit('error', { message: 'Unauthorized' });
-          return;
-        }
+        if (!(await allowed(eventId))) return;
 
         const message = await Message.findOne({ _id: messageId, eventId });
         if (!message) { socket.emit('error', { message: 'Message not found' }); return; }
@@ -304,12 +314,7 @@ module.exports = (io) => {
     socket.on('remove_reaction', async (data) => {
       try {
         const { eventId, messageId, emoji } = data;
-        const isAdminAccess = socket.user.isAdminAccess === true;
-
-        if (!isAdminAccess && socket.user.eventId.toString() !== eventId.toString()) {
-          socket.emit('error', { message: 'Unauthorized' });
-          return;
-        }
+        if (!(await allowed(eventId))) return;
 
         const message = await Message.findOne({ _id: messageId, eventId });
         if (!message) { socket.emit('error', { message: 'Message not found' }); return; }

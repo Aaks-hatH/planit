@@ -151,6 +151,18 @@ function collectTokens(req, eventId) {
   return [...new Set(list)];
 }
 
+// The account must exist, be active and still hold edit rights, whatever role the token claims.
+// Root admin (env login) tokens are not employee tokens.
+async function employeeMayEdit(decoded) {
+  if (!decoded.isEmployee) return true;
+  if (!decoded.employeeId) return false;
+  try {
+    const acc = await loadEmployeeAccess(decoded.employeeId);
+    return !acc.missing && acc.status === 'active' && !acc.isDemo
+      && (acc.role === 'super_admin' || acc.permissions?.canEditEvents === true);
+  } catch (_) { return decoded.role === 'super_admin' || decoded.permissions?.canEditEvents === true; }
+}
+
 async function resolveAdminEventAccess(req, event) {
   const eventId = event._id.toString();
   for (const token of collectTokens(req, eventId)) {
@@ -160,18 +172,11 @@ async function resolveAdminEventAccess(req, event) {
     const isEventScopedAdmin = decoded.isAdminAccess === true;
     const isAdminSession = decoded.isAdmin === true && !decoded.restricted && !decoded.isDemo;
     if (!isEventScopedAdmin && !isAdminSession) continue;
-    if (isAdminSession && await isEmployeeRevoked(decoded)) continue;
+    if (isEventScopedAdmin && String(decoded.eventId) !== eventId) continue;
+    if (await isEmployeeRevoked(decoded)) continue;
 
-    // An admin session acts as organizer of ANY event, which is edit-level power. Root and super admins
-    // always may; an employee needs canEditEvents (read from the database, not the token snapshot) and
-    // an active account. Event-scoped tokens are only minted for people who passed that same check.
-    if (isAdminSession && decoded.isEmployee && decoded.employeeId && decoded.role !== 'super_admin') {
-      try {
-        const acc = await loadEmployeeAccess(decoded.employeeId);
-        if (acc.missing || acc.status !== 'active' || acc.isDemo) continue;
-        if (acc.role !== 'super_admin' && acc.permissions?.canEditEvents !== true) continue;
-      } catch (_) { if (decoded.permissions?.canEditEvents !== true) continue; }
-    }
+    // Both kinds of admin token are edit-level power, so an employee is re-checked on every use.
+    if (!(await employeeMayEdit(decoded))) continue;
 
     const organizer = (event.participants || []).find(p => p.role === 'organizer');
     return {
@@ -184,6 +189,49 @@ async function resolveAdminEventAccess(req, event) {
     };
   }
   return null;
+}
+
+// Only real event sessions count. Typed tokens (approval_poll, override, table) are never sessions,
+// and a session is valid for the one event it was issued for. (Findings 1, 4)
+function isEventToken(decoded, eventId) {
+  // Admin-minted tokens only count through resolveAdminEventAccess, so a rejected one cannot fall through.
+  return !!decoded && !decoded.type && !decoded.isAdminAccess
+    && ['organizer', 'participant', 'staff'].includes(decoded.role)
+    && String(decoded.eventId) === String(eventId);
+}
+
+// A deleted staff member's token stops working at once. (Finding 15)
+async function isActiveStaff(decoded) {
+  return !!(await require('../models/EventParticipant').exists({ eventId: decoded.eventId, username: decoded.username, role: 'staff' }));
+}
+
+const isDemoted = (event, decoded) => decoded.role === 'organizer' && !decoded.isAdminAccess
+  && (event.participants || []).some(p => p.username === decoded.username && p.role !== 'organizer');
+
+// Why an event session has ended (password reset, demotion, removed staff), or null if it is still good.
+const SESSION_ENDED = {
+  reset: 'Your organizer session was ended because the account password was reset. Please log in again.',
+  demoted: 'Your organizer access was removed. Please join the event again.',
+  removed: 'This staff account was removed. Ask the organizer for access.',
+};
+async function sessionProblem(event, decoded) {
+  if (isStaleOrganizerToken(event, decoded)) return 'reset';
+  if (isDemoted(event, decoded)) return 'demoted';
+  if (decoded.role === 'staff' && !(await isActiveStaff(decoded))) return 'removed';
+  return null;
+}
+
+// Used by join_event and by every later socket action: access can end while the socket stays open.
+async function canUseSocket(user, token, eventId) {
+  if (!/^[a-f0-9]{24}$/i.test(String(eventId))) return false;
+  const event = await Event.findById(eventId).select('participants organizerName credentialsResetAt settings.requireApproval').lean();
+  if (!event) return false;
+  if (user.isAdminAccess === true) {
+    return !!(await resolveAdminEventAccess({ headers: { authorization: `Bearer ${token}` }, cookies: {} }, event));
+  }
+  if (!isEventToken(user, eventId) || await sessionProblem(event, user)) return false;
+  return !(event.settings?.requireApproval && user.role === 'participant'
+    && !(event.participants || []).some(p => p.username === user.username));
 }
 
 // Verify JWT token
@@ -234,7 +282,7 @@ const verifyEventAccess = async (req, res, next) => {
       try {
         const decoded = jwt.verify(anyToken, secrets.jwt);
         // A stale organizer token (credentials reset since it was issued) is treated as no token at all.
-        if (!isStaleOrganizerToken(event, decoded)) req.eventAccess = decoded;
+        if (isEventToken(decoded, event._id) && !(await sessionProblem(event, decoded))) req.eventAccess = decoded;
       } catch (_) { /* invalid or expired — still allow open events */ }
     }
 
@@ -266,17 +314,16 @@ const verifyEventAccess = async (req, res, next) => {
 
     try {
       const decoded = jwt.verify(token, secrets.jwt);
-      const isAdminAccess = decoded.isAdminAccess === true;
-
-      if (isStaleOrganizerToken(event, decoded)) {
+      const problem = await sessionProblem(event, decoded);
+      if (problem) {
         return res.status(403).json({
-          error: 'Your organizer session was ended because the account password was reset. Please log in again.',
+          error: SESSION_ENDED[problem],
           requiresPassword: true,
-          sessionReset: true,
+          sessionReset: problem === 'reset' || undefined,
         });
       }
 
-      if (!isAdminAccess && decoded.eventId !== eventId && decoded.eventId !== eventId.toString()) {
+      if (!isEventToken(decoded, eventId)) {
         if (event.settings?.requireApproval && !event.isPasswordProtected) {
           return res.status(403).json({
             error: 'Access to this event requires organizer approval.',
@@ -345,6 +392,10 @@ const verifyOrganizer = async (req, res, next) => {
       const decoded = jwt.verify(token, secrets.jwt);
       const username = decoded.username;
 
+      if (!isEventToken(decoded, eventId)) {
+        return res.status(403).json({ error: 'Only the event organizer can do that.' });
+      }
+
       if (isStaleOrganizerToken(event, decoded)) {
         return res.status(401).json({
           error: 'Your organizer session was ended because the account password was reset. Please log in again.',
@@ -373,7 +424,9 @@ const verifyOrganizer = async (req, res, next) => {
         return res.status(403).json({ error: 'Only the event organizer can do that.' });
       }
 
-      if (!isOrganizerByJWT && !isOrganizerByEvent) {
+      // The database decides. The token claim only counts for an organizer with no participant row. (Finding 17)
+      const allowed = participant ? isOrganizerByEvent : isOrganizerByJWT && username === event.organizerName;
+      if (!allowed) {
         return res.status(403).json({ error: 'Only the event organizer can do that.' });
       }
 
@@ -487,6 +540,8 @@ const verifyAdmin = async (req, res, next) => {
   }
 
   req.admin = decoded;
+  // Runs here because router.use(demoGuard) executes before req.admin exists.
+  if (decoded.isDemo) return demoGuard(req, res, next);
   next();
 };
 
@@ -525,7 +580,7 @@ const verifyCheckinAccess = async (req, res, next) => {
       const decoded = jwt.verify(token, secrets.jwt);
       const role = decoded.role;
 
-      if (role !== 'organizer' && role !== 'staff') {
+      if (decoded.type || decoded.isAdminAccess || (role !== 'organizer' && role !== 'staff')) {
         return res.status(403).json({ error: 'You need check-in staff or organizer access to do that.' });
       }
 
@@ -533,6 +588,12 @@ const verifyCheckinAccess = async (req, res, next) => {
       // (or organizer token) from event A could scan and check in guests at event B.
       if (String(decoded.eventId) !== String(eventId)) {
         return res.status(403).json({ error: 'Your check-in session is for a different event. Please log in again for this event.' });
+      }
+
+      if (isDemoted(event, decoded)) return res.status(403).json({ error: 'Your organizer access was removed.' });
+
+      if (role === 'staff' && !(await isActiveStaff(decoded))) {
+        return res.status(401).json({ error: 'This staff account was removed. Ask the organizer for access.' });
       }
 
       req.event = event;
@@ -657,6 +718,12 @@ const demoGuard = (req, res, next) => {
 };
 
 module.exports = {
+  isDemoted,
+  isActiveStaff,
+  canUseSocket,
+  isEventToken,
+  isStaleOrganizerToken,
+  resolveAdminEventAccess,
   verifyToken,
   verifyEventAccess,
   verifyOrganizer,

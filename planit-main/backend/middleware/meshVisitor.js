@@ -21,6 +21,7 @@
  * Env (optional): EMBED_VISITOR_LIMIT (default 60) per EMBED_VISITOR_WINDOW_S (default 60).
  */
 
+const { setting } = require('../services/settings');
 const crypto = require('crypto');
 const redis  = require('../services/redisClient');
 const { isPrivate } = require('./realIp');
@@ -28,9 +29,7 @@ const { isBanned, addWarn } = require('./security');
 
 const MESH_SECRET = process.env.MESH_SECRET || '';
 const SIG_TTL_MS  = 30_000;
-const LIMIT       = parseInt(process.env.EMBED_VISITOR_LIMIT    || '60', 10);
 const WINDOW_S    = parseInt(process.env.EMBED_VISITOR_WINDOW_S || '60', 10);
-const UNATTRIBUTED_LIMIT = LIMIT * 20;   // shared bucket for everyone we cannot attribute
 const ALLOWED_CALLERS = new Set(
   (process.env.EMBED_MESH_CALLERS || 'frontend-embed').split(',').map(s => s.trim()).filter(Boolean)
 );
@@ -61,8 +60,8 @@ async function embedVisitorGuard(req, res, next) {
 
     if (!ip) {
       const n = await redis.incrWithExpiry('embed:rl:unattributed', WINDOW_S);
-      if (n > UNATTRIBUTED_LIMIT) {
-        if (n === UNATTRIBUTED_LIMIT + 1) console.warn('[embed-mesh] RATE-LIMIT unattributed bucket exceeded (visitor IP header missing/invalid — check MESH_SECRET matches on frontend + backend)');
+      if (n > (setting('rate.embedVisitor') * 20)) {
+        if (n === (setting('rate.embedVisitor') * 20) + 1) console.warn('[embed-mesh] RATE-LIMIT unattributed bucket exceeded (visitor IP header missing/invalid — check MESH_SECRET matches on frontend + backend)');
         res.set('Retry-After', String(WINDOW_S));
         return res.status(429).json({ error: 'Too many requests' });
       }
@@ -75,9 +74,9 @@ async function embedVisitorGuard(req, res, next) {
     }
 
     const n = await redis.incrWithExpiry(`embed:rl:${ip}`, WINDOW_S);
-    if (n > LIMIT) {
+    if (n > setting('rate.embedVisitor')) {
       // One warn per window per visitor (warn → tarpit; BAN_THRESHOLD warns → ban + AbuseIPDB report).
-      if (n === LIMIT + 1) await addWarn(ip, `embed status flood (${LIMIT}/${WINDOW_S}s via mesh)`);
+      if (n === setting('rate.embedVisitor') + 1) await addWarn(ip, `embed status flood (${setting('rate.embedVisitor')}/${WINDOW_S}s via mesh)`);
       res.set('Retry-After', String(WINDOW_S));
       return res.status(429).json({ error: 'Too many requests' });
     }

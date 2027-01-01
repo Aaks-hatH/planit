@@ -6,7 +6,7 @@ const Poll = require('../models/Poll');
 const File = require('../models/File');
 const EventParticipant = require('../models/EventParticipant');
 const Invite = require('../models/Invite');
-const { verifyEventAccess } = require('../middleware/auth');
+const { verifyEventAccess, verifyOrganizer } = require('../middleware/auth');
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -71,7 +71,7 @@ router.get('/:eventId/deletion-warning',
  * Returns all event data
  */
 router.get('/:eventId/export-all-data',
-  verifyEventAccess,
+  verifyOrganizer,
   async (req, res, next) => {
     try {
       const event = await Event.findById(req.params.eventId);

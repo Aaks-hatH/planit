@@ -23,11 +23,14 @@ const IS_EDGE_SERVICE = process.env.IS_EDGE_SERVICE === 'true';
 function verifyClientIpSig(ip, sigHeader) {
   if (!MESH_SECRET || !sigHeader) return false;
   try {
-    const parts = sigHeader.split(':');
-    if (parts.length < 3) return false;
-    const sig     = parts[parts.length - 1];
-    const payload = parts.slice(0, -1).join(':'); // everything before the last ':'
-    const ts      = parseInt(parts[0], 10);
+    // Format is <timestamp>:<ip>:<hmac>. IPv6 addresses contain ':' themselves,
+    // so cut at the first and last colon only.
+    const first = sigHeader.indexOf(':'), last = sigHeader.lastIndexOf(':');
+    if (first < 1 || last <= first) return false;
+    const sig     = sigHeader.slice(last + 1);
+    const payload = sigHeader.slice(0, last);
+    const sigIp   = sigHeader.slice(first + 1, last);
+    const ts      = parseInt(sigHeader.slice(0, first), 10);
     const age     = Date.now() - ts;
     if (isNaN(age) || age < -2000 || age > MESH_IP_TTL_MS) return false;
     const expected = crypto.createHmac('sha256', MESH_SECRET).update(payload).digest('hex');
@@ -36,7 +39,6 @@ function verifyClientIpSig(ip, sigHeader) {
     if (b1.length !== b2.length) return false;
     if (!crypto.timingSafeEqual(b1, b2)) return false;
     // Ensure the IP in the signature matches the header value
-    const sigIp = parts[1];
     return sigIp === ip.trim();
   } catch {
     return false;
@@ -151,86 +153,21 @@ function firstPublicFromXff(xff) {
  * @param {import('express').Request} req
  * @returns {string}
  */
+// Never trust a header a client can type. Only two sources are believed:
+//   1. the router's HMAC-signed X-Planit-Client-IP (needs MESH_SECRET everywhere)
+//   2. CF-Connecting-IP, which the edge in front of Render overwrites
+// then the address Express saw. X-Forwarded-For and unsigned IP headers are ignored.
 function realIp(req) {
   if (!req) return 'unknown';
 
-  // 0a. HMAC-signed X-Planit-Client-IP — trusted regardless of socket source.
-  //
-  // The router stamps every proxied request with:
-  //   X-Planit-Client-IP:     <real client IP>
-  //   X-Planit-Client-IP-Sig: <timestamp>:<ip>:<sha256-hmac(MESH_SECRET)>
-  //
-  // Because the signature requires MESH_SECRET (only known to our services),
-  // an external attacker cannot forge it — even if they connect directly to the
-  // backend over a public IP. The timestamp makes replays expire after 30 s.
-  // This path works whether the router connects via private or public networking.
-  if (MESH_SECRET) {
-    const sigHeader = req.headers?.['x-planit-client-ip-sig'];
-    const claimedIp = req.headers?.['x-planit-client-ip'];
-    if (sigHeader && claimedIp) {
-      const cleaned = claimedIp.trim();
-      if (cleaned && !isPrivate(cleaned) && verifyClientIpSig(cleaned, sigHeader)) {
-        return cleaned;
-      }
-    }
-  }
+  const sig = req.headers?.['x-planit-client-ip-sig'];
+  const claimed = req.headers?.['x-planit-client-ip']?.trim();
+  if (sig && claimed && !isPrivate(claimed) && verifyClientIpSig(claimed, sig)) return claimed;
 
-  // 0b. Unsigned X-Planit-Client-IP — fallback when MESH_SECRET is not set.
-  //
-  // Only trusted when the TCP socket itself is from a private/internal address,
-  // which means the request physically came from our router (Render private
-  // networking). An external attacker hitting the backend directly would have a
-  // public socket address so this branch is skipped and their header ignored.
-  const rawSocket  = req.socket?.remoteAddress || req.connection?.remoteAddress || '';
-  const socketAddr = rawSocket.replace(/^::ffff:/, '');
-  if (isPrivate(socketAddr) || socketAddr === '') {
-    const routerIp = req.headers?.['x-planit-client-ip'];
-    if (routerIp && typeof routerIp === 'string') {
-      const cleaned = routerIp.trim();
-      if (cleaned && !isPrivate(cleaned)) return cleaned;
-    }
-    // Socket is private (internal Render hop from our router) but
-    // X-Planit-Client-IP is absent. This almost always means MESH_SECRET
-    // is not set on the router — the signed header never gets stamped.
-    // Without it every ban will target the router IP, not the real client.
-    if (!MESH_SECRET) {
-      console.warn(
-        '[realIp] CRITICAL: private socket but X-Planit-Client-IP missing. ' +
-        'Ensure MESH_SECRET is set on ALL services in Render env vars. ' +
-        'Bans will target the router IP until this is fixed.'
-      );
-    }
-  }
+  const cf = req.headers?.['cf-connecting-ip']?.trim();
+  if (cf && !isPrivate(cf)) return cf;
 
-  // 1. Cloudflare-guaranteed header.
-  //
-  // ONLY trusted on the edge service (the router, IS_EDGE_SERVICE=true).
-  // On backends, Cloudflare sees the *router* as the connecting client and
-  // sets CF-Connecting-IP to the router's IP — NOT the real user's IP.
-  // Trusting it on a backend would cause every ban to hit the router,
-  // taking down the service for all users. Skip it entirely on backends.
-  if (IS_EDGE_SERVICE) {
-    const cf = req.headers?.['cf-connecting-ip'];
-    if (cf && typeof cf === 'string' && cf.trim() && !isPrivate(cf.trim())) {
-      return cf.trim();
-    }
-  }
-
-  // 2. X-Forwarded-For leftmost public entry.
-  const xffPublic = firstPublicFromXff(req.headers?.['x-forwarded-for']);
-  if (xffPublic) return xffPublic;
-
-  // 3. Express trust-proxy resolved req.ip — skip if private.
-  if (req.ip && !isPrivate(req.ip)) return req.ip;
-
-  // 4. Raw socket address — last resort.
-  const sock = req.socket?.remoteAddress || req.connection?.remoteAddress;
-  if (sock && !isPrivate(sock)) return sock;
-
-  // All candidates were private/internal — this typically means a direct
-  // local connection (dev environment). Return whatever we have rather than
-  // an empty string so callers always get a non-empty key.
-  return req.ip || sock || 'unknown';
+  return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
 module.exports = { realIp, isPrivate };

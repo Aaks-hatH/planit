@@ -1,4 +1,7 @@
 'use strict';
+const { setting } = require('../services/settings');
+const failLimiter = require('../middleware/failLimiter');
+const { realIp } = require('../middleware/realIp');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RSVP Routes  —  /api/rsvp
@@ -45,6 +48,25 @@ const { generateCover, TEMPLATES: COVER_TEMPLATES } = require('../services/cover
 // RSVPPageRenderer's RichTextBlock trusts that this has already happened.
 const RICH_TEXT_ALLOWED_TAGS = ['p', 'b', 'strong', 'i', 'em', 'u', 'a', 'ul', 'ol', 'li', 'br', 'h1', 'h2', 'h3', 'blockquote'];
 const RICH_TEXT_ALLOWED_ATTRS = { a: ['href', 'target', 'rel'] };
+function toEmbedUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  let u;
+  try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(url.trim()) ? url.trim() : `https://${url.trim()}`); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.replace(/^(www|m)\./, '');
+  const path = u.pathname.split('/').filter(Boolean);
+  let id;
+  if (host === 'youtu.be') id = path[0];
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') id = u.searchParams.get('v') || (['embed', 'shorts', 'live'].includes(path[0]) && path[1]);
+  if (id && /^[\w-]+$/.test(id)) return `https://www.youtube.com/embed/${id}`;
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const i = path.findIndex(p => /^\d+$/.test(p));
+    const h = u.searchParams.get('h') || path[i + 1];
+    if (i >= 0) return `https://player.vimeo.com/video/${path[i]}${/^[a-f0-9]+$/i.test(h || '') ? `?h=${h}` : ''}`;
+  }
+  return null;
+}
+
 function sanitizeSectionsRichText(sections) {
   return sections.map((s) => {
     if (s.type !== 'richText' || !s.content?.html) return s;
@@ -140,12 +162,7 @@ async function resolveSeatingChart(event) {
 
 // Safe IP extraction
 function getClientIp(req) {
-  return (
-    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-    req.headers['x-real-ip'] ||
-    req.connection?.remoteAddress ||
-    ''
-  );
+  return realIp(req);
 }
 
 // Salted, one-way, per-day hash used to deduplicate RSVP page "opens" (see
@@ -219,12 +236,12 @@ async function getOrMigratePageConfig(event) {
 }
 
 /** Scans hero sections for a coverImageId and resolves it to a Cloudinary URL via the File model. */
-async function resolveCoverUrls(sections) {
+async function resolveCoverUrls(sections, eventIds) {
   const ids = (sections || [])
     .filter((s) => s.type === 'hero' && s.content?.coverImageId)
     .map((s) => s.content.coverImageId);
   if (!ids.length) return {};
-  const files = await File.find({ _id: { $in: ids }, isDeleted: false }).select('_id cloudinaryUrl');
+  const files = await File.find({ _id: { $in: ids }, eventId: { $in: eventIds.filter(Boolean) }, isDeleted: false }).select('_id cloudinaryUrl');
   return Object.fromEntries(files.map((f) => [String(f._id), f.cloudinaryUrl]));
 }
 
@@ -316,9 +333,15 @@ router.get('/:eventIdOrSlug/page', async (req, res, next) => {
     // else's business, and a denylist here is exactly what let gmailAuth
     // leak in the first place once, so keep this list deliberately explicit.
     const { rsvpPassword: _pw, gmailAuth: _gmailAuth, organizerNotifyEmail: _orgNotifyEmail, ...safePage } = rsvpPage;
+    // Password pages ship no content until the visitor has unlocked them. (Finding 38)
+    if (rsvpPage.accessMode === 'password') {
+      const pw = (await Event.findById(event._id).select('+rsvpPage.rsvpPassword').lean())?.rsvpPage?.rsvpPassword;
+      if (pw && req.query.unlock !== unlockToken(event._id, pw)) { safePage.sections = []; res.locals.locked = true; }
+    }
 
-    const rsvpPageConfig = await getOrMigratePageConfig(event);
-    const coverUrlsById = await resolveCoverUrls(rsvpPageConfig.sections);
+    let rsvpPageConfig = await getOrMigratePageConfig(event);
+    if (res.locals.locked) rsvpPageConfig = { ...(rsvpPageConfig.toObject?.() || rsvpPageConfig), sections: [] };
+    const coverUrlsById = await resolveCoverUrls(rsvpPageConfig.sections, [event._id, event.clonedFrom]);
 
     res.json({
       eventId:       event._id,
@@ -378,7 +401,10 @@ router.post('/:eventIdOrSlug/track-view', async (req, res) => {
 });
 
 
-router.post('/:eventIdOrSlug/submit', async (req, res, next) => {
+router.post('/:eventIdOrSlug/submit',
+  failLimiter(req => `rsvp:${req.params.eventIdOrSlug}:${realIp(req)}`, () => setting('lock.rsvpPasswordIp'), res => res.locals.badPassword),
+  failLimiter(req => `rsvp:${req.params.eventIdOrSlug}`, () => setting('lock.rsvpPasswordAll'), res => res.locals.badPassword),
+  async (req, res, next) => {
   try {
     const event = await resolveEvent(
       req.params.eventIdOrSlug,
@@ -399,6 +425,7 @@ router.post('/:eventIdOrSlug/submit', async (req, res, next) => {
     if (rsvpPage.accessMode === 'password') {
       const { pagePassword } = req.body;
       if (!pagePassword || pagePassword !== rsvpPage.rsvpPassword) {
+        res.locals.badPassword = true;
         return res.status(403).json({ error: 'Incorrect password.', requiresPassword: true });
       }
     }
@@ -461,6 +488,56 @@ router.post('/:eventIdOrSlug/submit', async (req, res, next) => {
     if (rsvpPage.requirePhone && !phone?.trim()) {
       return res.status(400).json({ error: 'Phone number is required.' });
     }
+
+    // ── Spam analysis ───────────────────────────────────────────────────────
+    // Run before saving so we can block outright (score >= 60) or force-pending
+    // (score 30–59) without creating a submission at all if it's a hard block.
+    // Every public write needs a human check, however clean it looks. Ask before
+    // scoring so the retry is not counted twice by the velocity counters.
+    const needsHuman = process.env.TURNSTILE_ENABLED !== 'false' && !req.isBotExempt;
+    if (needsHuman && !req.body.turnstileToken) {
+      return sendAntiAbuse(res, 'verificationRequired', { requiresVerification: true });
+    }
+
+    const submitterIp = getClientIp(req);
+    const spamResult = await analyzeRsvp({
+      eventId:   String(event._id),
+      firstName: firstName?.trim() || '',
+      lastName:  lastName?.trim()  || '',
+      email:     email?.trim()     || '',
+      phone:     phone?.trim()     || '',
+      guestNote: guestNote?.trim() || '',
+      plusOnes:  Number(plusOnes)  || 0,
+      ip:        submitterIp,
+      userAgent: req.headers['user-agent'] || '',
+      honeypot:  req.body._hp || '',
+      browserMeta: req.body.browserMeta || {},
+      behavior: req.body.behavior || {},
+    }).catch(() => ({ score: 0, flags: [], verdict: 'clean', shouldBlock: false }));
+
+    // Hard block: generic response only; do not disclose which internal control fired.
+    if (spamResult.shouldBlock && !req.isBotExempt) {
+      return sendAntiAbuse(res, 'tryAgainLater');
+    }
+
+    // Moderate risk requires CAPTCHA verification.
+    // IMPORTANT: if a token is present, verify it BEFORE checking verdict again.
+    // Do NOT re-evaluate the spam score after a valid CAPTCHA solve — the velocity
+    // counters increment on every request, so a resubmission would score higher
+    // than the first attempt and could block a user who just passed the challenge.
+    let captchaCleared = false;
+    if (!req.isBotExempt && (needsHuman || spamResult.verdict === 'review')) {
+      if (!req.body.turnstileToken) {
+        return sendAntiAbuse(res, 'verificationRequired', { requiresVerification: true });
+      }
+      const tsResult = await verifyTurnstile(req.body.turnstileToken, submitterIp, { failOpen: false, context: 'rsvp-submit' });
+      if (!tsResult.ok) {
+        return sendAntiAbuse(res, 'invalidVerification', { requiresVerification: true });
+      }
+      // Token verified — CAPTCHA passed, treat submission as cleared
+      captchaCleared = true;
+    }
+
 
     // Capacity check (only for 'yes' responses)
     if (response === 'yes') {
@@ -577,7 +654,6 @@ router.post('/:eventIdOrSlug/submit', async (req, res, next) => {
         if (rsvpPage.duplicateEmailPolicy === 'block') {
           return res.status(409).json({
             error: 'An RSVP from this email address already exists.',
-            existingToken: existing.editToken,
           });
         }
         // warn_organizer — continue but flag the submission as a duplicate
@@ -588,48 +664,6 @@ router.post('/:eventIdOrSlug/submit', async (req, res, next) => {
     // Determine initial status
     // Accept both legacy 'approval' and current UI value 'manual_approval'
     const requiresApproval = rsvpPage.confirmationMode === 'approval' || rsvpPage.confirmationMode === 'manual_approval';
-
-    // ── Spam analysis ───────────────────────────────────────────────────────
-    // Run before saving so we can block outright (score >= 60) or force-pending
-    // (score 30–59) without creating a submission at all if it's a hard block.
-    const submitterIp = getClientIp(req);
-    const spamResult = await analyzeRsvp({
-      eventId:   String(event._id),
-      firstName: firstName?.trim() || '',
-      lastName:  lastName?.trim()  || '',
-      email:     email?.trim()     || '',
-      phone:     phone?.trim()     || '',
-      guestNote: guestNote?.trim() || '',
-      plusOnes:  Number(plusOnes)  || 0,
-      ip:        submitterIp,
-      userAgent: req.headers['user-agent'] || '',
-      honeypot:  req.body._hp || '',
-      browserMeta: req.body.browserMeta || {},
-      behavior: req.body.behavior || {},
-    }).catch(() => ({ score: 0, flags: [], verdict: 'clean', shouldBlock: false }));
-
-    // Hard block: generic response only; do not disclose which internal control fired.
-    if (spamResult.shouldBlock) {
-      return sendAntiAbuse(res, 'tryAgainLater');
-    }
-
-    // Moderate risk requires CAPTCHA verification.
-    // IMPORTANT: if a token is present, verify it BEFORE checking verdict again.
-    // Do NOT re-evaluate the spam score after a valid CAPTCHA solve — the velocity
-    // counters increment on every request, so a resubmission would score higher
-    // than the first attempt and could block a user who just passed the challenge.
-    let captchaCleared = false;
-    if (spamResult.verdict === 'review') {
-      if (!req.body.turnstileToken) {
-        return sendAntiAbuse(res, 'verificationRequired', { requiresVerification: true });
-      }
-      const tsResult = await verifyTurnstile(req.body.turnstileToken, submitterIp, { failOpen: false, context: 'rsvp-submit' });
-      if (!tsResult.ok) {
-        return sendAntiAbuse(res, 'invalidVerification', { requiresVerification: true });
-      }
-      // Token verified — CAPTCHA passed, treat submission as cleared
-      captchaCleared = true;
-    }
 
     // Soft flag: force to pending review — but not if CAPTCHA was passed
     const isSpamSuspect = spamResult.verdict === 'review' && !captchaCleared;
@@ -767,6 +801,9 @@ router.post('/:eventIdOrSlug/submit', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// What a guest may see of their own RSVP: never the organizer's notes or request metadata.
+const guestView = ({ organizerNotes, ipAddress, ip, userAgent, ...mine }) => mine;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/rsvp/submission/:editToken
 // Public — guest views their own RSVP
@@ -783,7 +820,8 @@ router.get('/submission/:editToken', async (req, res, next) => {
       .select('title date timezone location rsvpPage')
       .lean();
 
-    res.json({ submission, event });
+    const { rsvpPassword, gmailAuth, organizerNotifyEmail, ...page } = event?.rsvpPage || {};
+    res.json({ submission: guestView(submission), event: event && { ...event, rsvpPage: page } });
   } catch (err) { next(err); }
 });
 
@@ -828,6 +866,16 @@ router.patch('/submission/:editToken', async (req, res, next) => {
     if (response && !allowed.includes(response)) {
       return res.status(400).json({ error: 'Invalid RSVP response.' });
     }
+    // The same limits as a new RSVP, not counting this guest's own entry. (Finding 19)
+    if (response === 'yes' && submission.response !== 'yes' && rsvpPage.capacityLimit > 0) {
+      const others = await RSVPSubmission.countDocuments({ _id: { $ne: submission._id }, eventId: submission.eventId,
+        response: 'yes', status: { $in: ['confirmed', 'pending'] }, deletedAt: null });
+      if (others >= rsvpPage.capacityLimit) return res.status(409).json({ error: 'This event is full, so your answer could not be changed to yes.' });
+    }
+    const maxExtra = rsvpPage.allowPlusOnes === false ? 0 : (rsvpPage.maxPlusOnes ?? 5);
+    if (Number(plusOnes) > maxExtra && Number(plusOnes) > (submission.plusOnes || 0)) {
+      return res.status(400).json({ error: `You can bring up to ${maxExtra} extra guests.` });
+    }
     if (response) submission.response = response;
     if (firstName !== undefined) submission.firstName = firstName.trim();
     if (lastName  !== undefined) submission.lastName  = lastName.trim();
@@ -843,7 +891,7 @@ router.patch('/submission/:editToken', async (req, res, next) => {
 
     await submission.save();
     const ticketCode = await syncTicket(event, submission);
-    res.json({ success: true, submission, ticket: ticketCode ? { inviteCode: ticketCode, path: `/invite/${ticketCode}` } : null });
+    res.json({ success: true, submission: guestView(submission.toObject()), ticket: ticketCode ? { inviteCode: ticketCode, path: `/invite/${ticketCode}` } : null });
   } catch (err) { next(err); }
 });
 
@@ -853,7 +901,17 @@ router.patch('/submission/:editToken', async (req, res, next) => {
 // FIX: Added authLimiter — this route was unprotected, allowing unlimited brute-force
 // attempts against RSVP page passwords.
 // ─────────────────────────────────────────────────────────────────────────────
-router.post('/:eventId/verify-password', authLimiter, async (req, res, next) => {
+const unlockToken = (eventId, pw) => require('crypto').createHmac('sha256', require('../keys').secrets.jwt).update(`rsvp:${eventId}:${pw}`).digest('base64url');
+
+router.get('/:eventId/gmail-ticket', verifyOrganizer, (req, res) => {
+  if (!process.env.MESH_SECRET) return res.status(503).json({ error: 'Gmail connect is not configured.' });
+  const body = `${req.params.eventId}.${Date.now() + 10 * 60 * 1000}.${require('crypto').randomBytes(12).toString('hex')}`;
+  res.json({ ticket: `${body}.${require('crypto').createHmac('sha256', process.env.MESH_SECRET).update(`gmail:${body}`).digest('hex')}` });
+});
+
+router.post('/:eventId/verify-password', authLimiter,
+  failLimiter(req => `rsvppw:${req.params.eventId}`, () => setting('lock.rsvpEdit'), res => res.statusCode === 403),
+  async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId)
       .select('+rsvpPage.rsvpPassword rsvpPage.accessMode')
@@ -864,7 +922,7 @@ router.post('/:eventId/verify-password', authLimiter, async (req, res, next) => 
     const stored = event.rsvpPage?.rsvpPassword;
 
     if (!stored || password === stored) {
-      return res.json({ success: true });
+      return res.json({ success: true, unlock: unlockToken(event._id, stored || '') });
     }
     res.status(403).json({ error: 'Incorrect password.' });
   } catch (err) { next(err); }
@@ -1031,6 +1089,9 @@ router.patch('/:eventId/page-config', verifyOrganizer, async (req, res, next) =>
 
     let validated;
     try {
+      if (Array.isArray(sections) && sections.some(x => /video/i.test(x?.type) && x.content?.url && !toEmbedUrl(x.content.url))) {
+        return res.status(400).json({ error: 'Video blocks support YouTube and Vimeo links only.' });
+      }
       validated = validateSections(sections);
     } catch (validationErr) {
       return res.status(validationErr.statusCode || 400).json({ error: validationErr.message });
@@ -1072,6 +1133,11 @@ router.post('/:eventId/cover', verifyOrganizer, async (req, res, next) => {
     const { template, accentColor, hostPhotoUrl, logoUrl } = req.body;
     if (!COVER_TEMPLATES.includes(template)) {
       return res.status(400).json({ error: `template must be one of: ${COVER_TEMPLATES.join(', ')}` });
+    }
+
+    const own = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/`;
+    if ([hostPhotoUrl, logoUrl].some(u => u && !(typeof u === 'string' && u.startsWith(own)))) {
+      return res.status(400).json({ error: 'Upload the image instead of linking to it.' });
     }
 
     const cover = await generateCover(event, { template, accentColor, hostPhotoUrl, logoUrl });
@@ -1288,36 +1354,13 @@ router.post('/:eventId/submissions/bulk-decline', verifyOrganizer, async (req, r
 // Organizer — export all submissions as CSV
 // Auth: accepts token via Authorization header OR ?token= query param
 // ─────────────────────────────────────────────────────────────────────────────
-router.get('/:eventId/export.csv', async (req, res, next) => {
+// The download link can only carry its token in the query string.
+const tokenFromQuery = (req, _res, next) => {
+  if (!req.headers.authorization && typeof req.query.token === 'string') req.headers.authorization = `Bearer ${req.query.token}`;
+  next();
+};
+router.get('/:eventId/export.csv', tokenFromQuery, verifyOrganizer, async (req, res, next) => {
   try {
-    // Allow token in query string for download links
-    const jwt   = require('jsonwebtoken');
-    const { secrets } = require('../keys');
-    const token = req.headers.authorization?.split(' ')[1] ||
-                  req.headers['x-event-token'] ||
-                  req.query.token;
-    if (!token) return res.status(401).json({ error: 'Unauthorized.' });
-
-    let decoded;
-    try { decoded = jwt.verify(token, secrets.jwt); }
-    catch { return res.status(401).json({ error: 'Invalid or expired token.' }); }
-
-    const eventId = req.params.eventId;
-    // Full admin sessions (adminToken) are treated like event-scoped admin access.
-    if (decoded.isAdmin === true && !decoded.restricted && !decoded.isDemo) decoded.isAdminAccess = true;
-    if (!decoded.isAdminAccess && decoded.eventId !== eventId && decoded.eventId !== eventId?.toString()) {
-      return res.status(403).json({ error: 'Token does not match this event.' });
-    }
-    if (decoded.role !== 'organizer' && !decoded.isAdminAccess) {
-      // Check participant role in event
-      const Event = require('../models/Event');
-      const ev = await Event.findById(eventId).select('participants').lean();
-      if (!ev) return res.status(404).json({ error: 'Event not found.' });
-      const part = ev.participants.find(p => p.username === decoded.username);
-      if (!part || part.role !== 'organizer') {
-        return res.status(403).json({ error: 'Only organizers can export RSVPs.' });
-      }
-    }
     const event = await Event.findById(req.params.eventId).select('title rsvpPage').lean();
     if (!event) return res.status(404).json({ error: 'Event not found.' });
 
@@ -1330,7 +1373,7 @@ router.get('/:eventId/export.csv', async (req, res, next) => {
 
     const escape = (v) => {
       if (v === null || v === undefined) return '';
-      const s = String(v);
+      const s = /^[=+\-@\t\r]/.test(String(v)) ? `'${v}` : String(v);
       if (s.includes(',') || s.includes('"') || s.includes('\n')) {
         return `"${s.replace(/"/g, '""')}"`;
       }

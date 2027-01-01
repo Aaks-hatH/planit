@@ -44,27 +44,23 @@ const Event = require('../models/Event');
 const RSVPSubmission = require('../models/RSVPSubmission');
 const redis = require('./redisClient');
 const crypto = require('crypto');
+const { setting } = require('./settings');
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
+// Score and velocity limits come from services/settings.js (edited in /admin/secure).
 const THRESHOLDS = {
-  review: 30,
-  block:  60,
+  get review() { return setting('spam.review'); },
+  get block()  { return setting('spam.block'); },
 };
 
 // How many events one IP can create in a 24-hour window before score penalty
 const IP_EVENT_WINDOW_S    = 24 * 60 * 60; // 24 hours
-const IP_EVENT_SOFT_LIMIT  = 3;   // >3 → penalty
-const IP_EVENT_HARD_LIMIT  = 8;   // >8 → near-instant block
 // Fingerprint window is longer since fingerprints are more stable than IPs
 const FP_EVENT_WINDOW_S    = 72 * 60 * 60; // 72 hours
-const FP_EVENT_SOFT_LIMIT  = 5;
-const FP_EVENT_HARD_LIMIT  = 12;
 
 // RSVP velocity per IP per event
 const IP_RSVP_WINDOW_S    = 60 * 60; // 1 hour
-const IP_RSVP_SOFT_LIMIT  = 3;
-const IP_RSVP_HARD_LIMIT  = 8;
 
 // Short-lived behavioral windows. These counters intentionally expire quickly so
 // they prevent abuse bursts without building permanent user profiles.
@@ -443,10 +439,10 @@ async function analyzeEvent(data) {
   if (ip) {
     const ipKey = `spam:evt:ip:${ip}`;
     const ipCount = await incrWithExpiry(ipKey, IP_EVENT_WINDOW_S);
-    if (ipCount > IP_EVENT_HARD_LIMIT) {
-      add(45, 'ip_velocity_high', `IP created ${ipCount} events in 24 hours (hard limit: ${IP_EVENT_HARD_LIMIT})`);
-    } else if (ipCount > IP_EVENT_SOFT_LIMIT) {
-      add(20, 'ip_velocity_medium', `IP created ${ipCount} events in 24 hours (soft limit: ${IP_EVENT_SOFT_LIMIT})`);
+    if (ipCount > setting('spam.ipEventHard')) {
+      add(45, 'ip_velocity_high', `IP created ${ipCount} events in 24 hours (hard limit: ${setting('spam.ipEventHard')})`);
+    } else if (ipCount > setting('spam.ipEventSoft')) {
+      add(20, 'ip_velocity_medium', `IP created ${ipCount} events in 24 hours (soft limit: ${setting('spam.ipEventSoft')})`);
     }
   }
 
@@ -454,9 +450,9 @@ async function analyzeEvent(data) {
   if (fingerprint && fingerprint.trim().length >= 8) {
     const fpKey = `spam:evt:fp:${fingerprint}`;
     const fpCount = await incrWithExpiry(fpKey, FP_EVENT_WINDOW_S);
-    if (fpCount > FP_EVENT_HARD_LIMIT) {
+    if (fpCount > setting('spam.fpEventHard')) {
       add(40, 'fingerprint_velocity_high', `Fingerprint created ${fpCount} events in 72 hours`);
-    } else if (fpCount > FP_EVENT_SOFT_LIMIT) {
+    } else if (fpCount > setting('spam.fpEventSoft')) {
       add(18, 'fingerprint_velocity_medium', `Fingerprint created ${fpCount} events in 72 hours`);
     }
   }
@@ -541,9 +537,9 @@ async function analyzeEvent(data) {
     try {
       const since = new Date(Date.now() - IP_EVENT_WINDOW_S * 1000);
       const dbCount = await Event.countDocuments({ creatorIp: ip, createdAt: { $gte: since } });
-      if (dbCount > IP_EVENT_HARD_LIMIT) {
+      if (dbCount > setting('spam.ipEventHard')) {
         add(45, 'ip_velocity_high_db', `IP has ${dbCount} events in DB in last 24h (DB fallback check)`);
-      } else if (dbCount > IP_EVENT_SOFT_LIMIT) {
+      } else if (dbCount > setting('spam.ipEventSoft')) {
         add(20, 'ip_velocity_medium_db', `IP has ${dbCount} events in DB in last 24h (DB fallback check)`);
       }
     } catch { /* DB check best-effort */ }
@@ -619,9 +615,9 @@ async function analyzeRsvp(data) {
   if (ip && eventId) {
     const key = `spam:rsvp:ip:${ip}:${eventId}`;
     const count = await incrWithExpiry(key, IP_RSVP_WINDOW_S);
-    if (count > IP_RSVP_HARD_LIMIT) {
+    if (count > setting('spam.rsvpHard')) {
       add(50, 'rsvp_ip_velocity_high', `IP submitted ${count} RSVPs to this event in 1 hour`);
-    } else if (count > IP_RSVP_SOFT_LIMIT) {
+    } else if (count > setting('spam.rsvpSoft')) {
       add(20, 'rsvp_ip_velocity_medium', `IP submitted ${count} RSVPs to this event in 1 hour`);
     }
   }
@@ -629,8 +625,8 @@ async function analyzeRsvp(data) {
   // ── RSVP abuse bursts across events from the same network ─────────────────
   if (ip) {
     const globalBurst = await incrWithExpiry(`spam:rsvp:ip:${ip}:global`, IP_RSVP_WINDOW_S);
-    if (globalBurst > IP_RSVP_HARD_LIMIT * 2) add(34, 'rsvp_global_burst_high', 'Excessive RSVP activity across events');
-    else if (globalBurst > IP_RSVP_SOFT_LIMIT * 2) add(14, 'rsvp_global_burst_medium', 'Elevated RSVP activity across events');
+    if (globalBurst > setting('spam.rsvpHard') * 2) add(34, 'rsvp_global_burst_high', 'Excessive RSVP activity across events');
+    else if (globalBurst > setting('spam.rsvpSoft') * 2) add(14, 'rsvp_global_burst_medium', 'Elevated RSVP activity across events');
   }
   const noteHash = stableHash(guestNote || `${firstName} ${lastName} ${email}`);
   if (noteHash) {
