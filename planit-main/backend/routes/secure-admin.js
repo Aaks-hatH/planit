@@ -28,7 +28,7 @@ async function credentialsOk(req) {
   }
   const expected = process.env.ADMIN_PASSWORD || '';
   if (!expected || !same(password, expected)) return false;
-  const secret = await redis.get('totp:root:secret');
+  const secret = await redis.getStrict('totp:root:secret');
   return !secret || verifyTotpCode(secret, code);
 }
 
