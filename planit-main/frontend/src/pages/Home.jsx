@@ -2378,11 +2378,12 @@ export default function Home() {
         if (msgs.length === 1) toast.error(msgs[0]); else if (msgs.length) toast.error(`${msgs.length} fields need attention:\n${msgs.map((x) => `• ${x}`).join('\n')}`, { duration: 6000 });
       } else {
         const msg = data?.error || 'Failed to create', nameStep = TS ? 2 : mode === 'rsvp' ? 3 : 4;
-        if (msg.includes('already taken')) { setFieldErrors({ subdomain: 'This URL is already taken. Please choose a different one.' }); stepRef.current?.goTo(1); }
+        if (msg.includes('automated security measures')) setAbuseStatus({ title: 'Not created.', message: msg });
+        else if (msg.includes('already taken')) { setFieldErrors({ subdomain: 'This URL is already taken. Please choose a different one.' }); stepRef.current?.goTo(1); }
         else if (msg.includes('not available')) { setFieldErrors({ subdomain: 'This URL is not available. Please choose a different one.' }); stepRef.current?.goTo(1); }
         else if (msg.includes('not allowed') || msg.toLowerCase().includes('display name')) { setFieldErrors({ organizerName: 'This display name is not allowed. Please choose a different one.' }); stepRef.current?.goTo(nameStep); }
         else if (msg.includes('email')) { setFieldErrors({ organizerEmail: 'Please enter a valid email address.' }); stepRef.current?.goTo(nameStep); }
-        else if (msg.includes('password')) setFieldErrors({ accountPassword: 'Password must be at least 6 characters.' });
+        else if (msg.includes('password')) setFieldErrors({ accountPassword: msg });
         else toast.error(msg || 'Something went wrong. Please check your details and try again.');
       }
       return false;
