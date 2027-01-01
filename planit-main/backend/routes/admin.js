@@ -380,7 +380,7 @@ router.post(
       // Root admin TOTP is stored in Redis under key `totp:root:secret` (encrypted,
       // same AES-128 scheme used for employee secrets). If that key exists, TOTP
       // is considered enabled and a valid code must accompany the login.
-      const rootTotpEncrypted = await redis.get('totp:root:secret').catch(() => null);
+      const rootTotpEncrypted = await redis.getStrict('totp:root:secret');
       const rootTotpEnabled   = !!rootTotpEncrypted;
 
       if (rootTotpEnabled) {
@@ -1088,6 +1088,18 @@ router.patch(
 );
 
 // Delete event + all related data
+// Read-only report. It contains personal data, so it needs the same permission as PII lookup.
+router.get('/events/:eventId/deep-scan', verifyAdmin, requirePermission('canExportData'), async (req, res, next) => {
+  try {
+    const report = await require('../services/eventScan').scanEvent(req.params.eventId);
+    if (!report) return res.status(404).json({ error: 'Event not found' });
+    console.log(`[pii] deep scan of event ${req.params.eventId} by ${req.admin?.email || req.admin?.username || 'admin'}`);
+    res.json(report);
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.delete('/events/:eventId', verifyAdmin, requirePermission('canDeleteEvents'), async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId);
