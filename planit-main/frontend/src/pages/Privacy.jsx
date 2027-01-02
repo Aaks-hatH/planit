@@ -2,8 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import PublicLayout from '../components/ui/PublicLayout';
 
-const LAST_UPDATED = 'December 23, 2026';
-const EFFECTIVE_DATE = 'December 23, 2026';
+const LAST_UPDATED = 'January 1, 2027';
+const EFFECTIVE_DATE = 'January 1, 2027';
 
 function Section({ number, title, children }) {
   return (
@@ -148,8 +148,8 @@ export default function Privacy() {
                   signals including a spam risk score and whether your activity has been flagged as suspected
                   inauthentic. Where you have submitted your name, email, or phone number as part of the RSVP
                   or check-in flow, that personal information is stored encrypted using AES-256-GCM encryption
-                  within the analytics record and is used solely for event administration purposes by the event
-                  organizer.
+                  within the analytics record and is used for event administration by the event
+                  organizer, and may be decrypted by PlanIt administrators to investigate spam or abuse.
                 </li>
               </ul>
               <p className="mt-3">
@@ -168,7 +168,7 @@ export default function Privacy() {
             <Sub title="2.4 Information We Do Not Collect">
               <p>PlanIt does not collect:</p>
               <ul className="list-disc list-inside space-y-1.5 ml-3 mt-2">
-                <li>Payment or financial information of any kind. PlanIt is a free service and does not process payments.</li>
+                <li>Card numbers or bank account details. Optional payments are made in Bitcoin (see Section 7.5).</li>
                 <li>Government-issued identification numbers or biometric data.</li>
                 <li>Precise geolocation data from your device.</li>
                 <li>Contact lists or address books from your device.</li>
@@ -185,7 +185,7 @@ export default function Privacy() {
               <li><strong>Real-time communication:</strong> To transmit chat messages, poll updates, task changes, and other collaborative content between participants within an event in real time via WebSocket connections.</li>
               <li><strong>Security and anti-abuse:</strong> To detect and prevent fraudulent activity, automated abuse, spam, and misuse of the platform through rate limiting, IP monitoring, and anti-fraud middleware.</li>
               <li><strong>File storage and delivery:</strong> Uploaded files are stored via Cloudinary and served to participants within the same event. Files are not shared across events or accessible to external parties.</li>
-              <li><strong>Platform analytics:</strong> To understand how the Service is used in aggregate, identify and fix errors, measure feature adoption, detect potentially fraudulent guest activity, and improve the reliability, security, and performance of the platform. Analytics data is not used for advertising, cross-site tracking, or profiling of individual users for commercial purposes.</li>
+              <li><strong>Platform analytics:</strong> To understand how the Service is used in aggregate, identify and fix errors, measure feature adoption, detect potentially fraudulent guest activity, and improve the reliability, security, and performance of the platform. Visitor and session identifiers may be linked to names and email addresses to investigate spam or abuse. Analytics data is not used for advertising, cross-site tracking, or profiling of individual users for commercial purposes.</li>
               <li><strong>Automated data cleanup:</strong> To delete all event data automatically seven days after the event date, and all platform analytics data automatically after 90 days, as described in Section 6.</li>
               <li><strong>Support:</strong> To respond to enquiries submitted through our support contact form.</li>
               <li><strong>Service improvement:</strong> To understand how the platform is used in aggregate and improve its features and reliability.</li>
@@ -237,6 +237,12 @@ export default function Privacy() {
                 <li><strong>Cloudflare:</strong> Cloudflare infrastructure is used for network routing and provides IP-derived country and city signals used by our analytics system. No raw IP addresses are stored by PlanIt; only an anonymised daily-rotating hash is retained.</li>
                 <li><strong>Google Fonts:</strong> Font files are loaded from Google's CDN for display purposes. This involves your browser making a request to Google's servers. No personally identifiable information beyond standard HTTP headers (including IP address) is sent as part of this request.</li>
                 <li><strong>Open-Meteo, CelesTrak and wheretheiss.at:</strong> The homepage shows live weather and space station passes. Your browser contacts these services directly, which sends them your IP address. The city is taken from your device&rsquo;s time zone. Only if you choose &ldquo;Use my location&rdquo; are coordinates, rounded to roughly 10&nbsp;km, saved in your browser and sent to Open-Meteo. PlanIt&rsquo;s servers do not receive them.</li>
+                <li><strong>Cloudflare Turnstile:</strong> Runs the human verification check on some forms and receives browser and connection data to do so.</li>
+                <li><strong>AbuseIPDB:</strong> We send IP addresses to check their reputation, and report addresses involved in attacks.</li>
+                <li><strong>Brevo and Mailjet:</strong> Deliver our emails and receive the recipient address and message content.</li>
+                <li><strong>Discord and ntfy:</strong> Receive administrator alerts, which can include IP addresses and, for payments, the name, email address and message you entered.</li>
+                <li><strong>QR code service (api.qrserver.com):</strong> Generates some QR codes and receives the link or ticket code they contain.</li>
+                <li><strong>mempool.space and Blockstream:</strong> Used to check Bitcoin payments and exchange rates.</li>
                 <li><strong>Google Analytics 4 (GA4):</strong> PlanIt uses Google Analytics 4 (measurement ID G-4H00MP64BG), a web analytics service operated by Google LLC, to collect page-view, session, and navigation data. GA4 uses cookies and similar technologies to measure platform usage in aggregate. Data collected by GA4 is transmitted to and processed by Google on servers which may be located outside your country. GA4 data collection is subject to your consent choice via the cookie consent banner — if you decline, the GA4 consent state is set to 'denied' and no data is sent to Google. Google's handling of data collected through GA4 is governed by Google's Privacy Policy (policies.google.com/privacy). You can also opt out of GA4 tracking globally at tools.google.com/dlpage/gaoptout.</li>
               </ul>
               <p className="mt-2">
@@ -280,7 +286,7 @@ export default function Privacy() {
                 PlanIt operates a strict seven-day data retention policy for event data. All data associated with an event —
                 including messages, files, polls, tasks, expenses, notes, participant records, RSVP submissions, and invite data —
                 is automatically and permanently deleted seven days after the event date. This deletion process
-                runs automatically on a daily schedule.
+                runs automatically on a daily schedule. The records described in Section 7.5 are exceptions and are kept on their own schedules.
               </p>
               <p>
                 Files stored on Cloudinary are also deleted as part of this process. There is no recovery of data
@@ -321,6 +327,14 @@ export default function Privacy() {
                 of your visit and the event context, if applicable). We will respond within 30 days.
               </p>
             </Sub>
+          <Sub title="7.5 Abuse-Prevention and Payment Records">
+              <ul className="list-disc list-inside space-y-1.5 ml-3 mt-2">
+                <li><strong>Form checks:</strong> Event creation and RSVP submissions are scored automatically for spam. We record the IP address, browser identifiers, and score for up to 30 days. For flagged submissions we also keep the name, email address, title, and text entered.</li>
+                <li><strong>Reviewed records:</strong> If an administrator marks a record as a real person, that record is kept with no automatic expiry so it is not flagged again. If marked as spam or abuse, the name, email address, and text are kept with no automatic expiry to train our spam filter.</li>
+                <li><strong>Payments:</strong> For a payment we store the amount, Bitcoin address and transaction IDs, the name, email address and message or request you enter (encrypted), and a hash of your IP address. Paid records are kept for two years, rejected ones for 90 days, and expired unpaid ones for 7 days.</li>
+              </ul>
+              <p>You can ask us to delete any of these records using the contact address below.</p>
+            </Sub>
           </Section>
 
           <Section number="8" title="Cookies and Local Storage">
@@ -330,7 +344,7 @@ export default function Privacy() {
             <ul className="list-disc list-inside space-y-2 ml-3 mt-2">
               <li><strong>localStorage (event token):</strong> When you join or create an event, an authentication token is stored in your browser's localStorage. This token allows you to re-access the event from the same browser without re-entering your credentials. It is scoped to the specific event and expires when the event is deleted.</li>
               <li><strong>localStorage (username):</strong> Your chosen username is stored in localStorage so it can be pre-filled on subsequent visits to the same event.</li>
-              <li><strong>localStorage (visitor ID — analytics):</strong> A randomly generated visitor identifier is stored in localStorage and used by PlanIt's backend analytics pipeline to distinguish repeat visits from the same browser across sessions. This identifier is an opaque random string with no inherent connection to your identity. It is used solely for aggregate analytics purposes and is not shared with third parties. It is created for every visitor, regardless of the cookie notice interaction described below. You can delete it at any time by clearing your browser's localStorage for this site.</li>
+              <li><strong>localStorage (visitor ID — analytics):</strong> A randomly generated visitor identifier is stored in localStorage and used by PlanIt's backend analytics pipeline to distinguish repeat visits from the same browser across sessions. This identifier is an opaque random string with no inherent connection to your identity. It is used for analytics and for spam and abuse prevention, including linking it to forms you submit, and is not shared with third parties. It is created for every visitor, regardless of the cookie notice interaction described below. You can delete it at any time by clearing your browser's localStorage for this site.</li>
               <li><strong>localStorage (cookie notice acknowledgment):</strong> Whether you have dismissed the cookie notice is stored in localStorage so that the notice is not shown on every visit. This is an acknowledgment, not an opt-out; see Section 9.</li>
               <li><strong>Google Analytics 4 cookies (_ga, _ga_*):</strong> Google Analytics 4 sets cookies on your browser to distinguish users and sessions for every visitor. The <code>_ga</code> cookie expires after 2 years; the <code>_ga_G-4H00MP64BG</code> session cookie expires after 24 hours. These cookies are first-party cookies set on the planitapp.onrender.com domain. You can remove them at any time by clearing your browser cookies, or opt out globally at tools.google.com/dlpage/gaoptout.</li>
             </ul>
