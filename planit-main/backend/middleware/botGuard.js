@@ -11,6 +11,7 @@ const { assess, record, judge } = require('../services/botRisk');
 const { readIds } = require('../services/identityService');
 const { block } = require('../services/blocked');
 const { setting } = require('../services/settings');
+const { draftFrom } = require('../services/allowLink');
 
 const ATTACK = /<script\b|<(svg|img|iframe)\b[^>]{0,200}\bon(load|error)\s*=|union\s+(all\s+)?select\b|'\s*or\s*'1'\s*=\s*'1|\.\.\/\.\.\/|\/etc\/passwd|\$where\b/i;
 const TOOL_UA = /headlesschrome|playwright|puppeteer|python-requests|python-httpx|aiohttp|scrapy|curl\/|wget\/|go-http-client|strix/i;
@@ -64,7 +65,9 @@ async function botGuard(req, res, next) {
       const json = res.json.bind(res);
       res.json = body => { eventId = body?.event?.id || body?.event?._id; return json(body); };
       res.on('finish', () => {
-        if (result.action === 'block' || res.statusCode < 300) record(ip, input, result, eventId && String(eventId), ids).catch(() => {});
+        // A blocked creation also keeps its other details, so an admin can allow it later.
+        const draft = result.action === 'block' && input.kind === 'event' ? draftFrom(req) : undefined;
+        if (result.action === 'block' || res.statusCode < 300) record(ip, input, result, eventId && String(eventId), ids, draft).catch(() => {});
       });
       if (result.action === 'block') {
         return res.status(400).json({ error: REJECTED + ' and quote ' + result.ref + '.' });

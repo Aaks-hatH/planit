@@ -48,6 +48,8 @@ const { analyzeEvent, applyEventSpamResult } = require('../services/spamDetector
 const { verifyTurnstile } = require('../services/captchaService');
 const { sendAntiAbuse } = require('../services/antiAbuseResponses');
 const { EventCreationError, precheck, createEventWithOrganizer } = require('../services/eventCreation');
+const allowLink = require('../services/allowLink');
+const { emailProblem } = require('../services/emailCheck');
 
 // ── Timezone helpers ────────────────────────────────────────────────────────
 function isValidTimezone(tz) {
@@ -68,6 +70,16 @@ const validate = (req, res, next) => {
   next();
 };
 
+// The domain if it belongs to a live white-label client, otherwise null.
+async function activeWlDomain(domain) {
+  if (!domain) return null;
+  try {
+    const WhiteLabelModel = require('../models/WhiteLabel');
+    const wl = await WhiteLabelModel.findOne({ domain, status: { $in: ['active', 'trial'] } }, { _id: 1 }).lean();
+    return wl ? domain : null;
+  } catch (_) { return null; }
+}
+
 // Returns true if the user can add/delete agenda items.
 // Organizers always can; participants can if the event setting is enabled.
 function canEditAgenda(event, username) {
@@ -78,10 +90,8 @@ function canEditAgenda(event, username) {
   return participantsAllowed && isParticipant;
 }
 
-// Create event
-router.post('/',
-  createEventLimiter,
-  [
+// Used by the public wizard and by "Allow" links, so the two validate the same way.
+const createRules = [
     body('subdomain').trim().isLength({ min: 3, max: 50 }).matches(/^[a-z0-9-]+$/).withMessage('Invalid subdomain format'),
     body('title').trim().isLength({ min: 1, max: 200 }).withMessage('Title is required'),
     body('date').if(body('isTableServiceMode').not().equals('true')).if(body('isTableServiceMode').not().equals(true)).isISO8601().withMessage('Valid date is required'),
@@ -91,7 +101,12 @@ router.post('/',
     body('accountPassword').isString().isLength({ min: 4 }).withMessage('Account password is required (at least 4 characters)'),
     body('agreedToTerms').custom(v => v === true || v === 'true').withMessage('You must agree to the Terms of Service and Privacy Policy'),
     validate
-  ],
+];
+
+// Create event
+router.post('/',
+  createEventLimiter,
+  createRules,
   async (req, res, next) => {
     try {
       const { subdomain, title, description, date, location, organizerName, organizerEmail, password, accountPassword, staffPassword, isEnterpriseMode, isTableServiceMode, eventType, settings, maxParticipants, timezone: rawTimezone } = req.body;
@@ -106,11 +121,7 @@ router.post('/',
         const origin = req.get('origin') || '';
         try {
           const originHost = origin ? new URL(origin).hostname : null;
-          if (originHost === rawWlDomain) {
-            const WhiteLabelModel = require('../models/WhiteLabel');
-            const wl = await WhiteLabelModel.findOne({ domain: rawWlDomain, status: { $in: ['active', 'trial'] } }, { _id: 1 }).lean();
-            if (wl) wlDomain = rawWlDomain;
-          }
+          if (originHost === rawWlDomain) wlDomain = await activeWlDomain(rawWlDomain);
         } catch (_) {}
       }
 
@@ -198,6 +209,106 @@ router.post('/',
     }
   }
 );
+
+// ── "Allow" links for creations that spam protection blocked ─────────────────
+// The token comes from the link's #fragment and is sent in the POST body.
+// Everything about the event comes from the saved record, never from the browser.
+const CONTACT = 'Email planit.userhelp@gmail.com and we’ll sort it out.';
+const needsHumanCheck = req => process.env.TURNSTILE_ENABLED !== 'false' && !req.isBotExempt;
+const allowFailed = (res, error, next) => error instanceof allowLink.AllowError
+  ? res.status(error.status).json({ error: error.message }) : next(error);
+
+router.post('/allow/inspect', authLimiter, async (req, res, next) => {
+  try {
+    const record = await allowLink.find(req.body?.token);
+    const { maxParticipants, ...details } = allowLink.detailsOf(record);
+    const problem = await allowLink.unavailable(details);
+    res.json({
+      details,
+      problem: problem && `${problem} ${CONTACT}`,
+      needsHuman: needsHumanCheck(req),
+      expiresAt: record.allowExpires,
+    });
+  } catch (error) { allowFailed(res, error, next); }
+});
+
+// Swaps the request body for one built from the record, keeping only what the person types here.
+async function useSavedDetails(req, res, next) {
+  try {
+    const sent = req.body || {};
+    const text = v => (typeof v === 'string' && v ? v : undefined);
+    const record = await allowLink.find(sent.token);
+    req.allowed = { record, token: sent.token };
+    const details = allowLink.detailsOf(record);
+    req.body = {
+      ...details,
+      accountPassword: text(sent.accountPassword),
+      password: text(sent.password),
+      staffPassword: details.isTableServiceMode ? text(sent.staffPassword) : undefined,
+      agreedToTerms: sent.agreedToTerms,
+      legalVersion: sent.legalVersion,
+      turnstileToken: text(sent.turnstileToken),
+    };
+    next();
+  } catch (error) { allowFailed(res, error, next); }
+}
+
+// Same limiter, validation, human check and creation code as POST /. Only the bot scoring is left out.
+router.post('/allow/redeem', createEventLimiter, useSavedDetails, createRules, async (req, res, next) => {
+  try {
+    const { record, token } = req.allowed;
+    const details = req.body;
+
+    if (needsHumanCheck(req)) {
+      if (!details.turnstileToken) return sendAntiAbuse(res, 'verificationRequired', { requiresVerification: true });
+      const check = await verifyTurnstile(details.turnstileToken, realIp(req), { failOpen: false, context: 'event-allow' });
+      if (!check.ok) return sendAntiAbuse(res, 'invalidVerification', { requiresVerification: true });
+    }
+
+    const claim = await allowLink.claim(token);
+    if (!claim) return res.status(409).json({ error: 'This link is already being used. Wait a moment, then try again.' });
+
+    let made;
+    try {
+      const problem = await allowLink.unavailable(details) || await emailProblem(details.organizerEmail);
+      if (problem) throw new EventCreationError(409, problem);
+      const ip = realIp(req);
+      const userAgent = (req.headers['user-agent'] || '').slice(0, 500);
+      made = await createEventWithOrganizer({
+        ...details,
+        wlDomain: await activeWlDomain(record.draft.wlDomain),
+        creator: { ip, userAgent, fingerprint: crypto.createHash('sha256').update(`${ip}::${userAgent}`).digest('hex').slice(0, 32) },
+        legalAcceptance: { acceptedAt: new Date(), version: String(details.legalVersion || '').slice(0, 32) },
+      }, { spamCleared: true });
+    } catch (error) {
+      // Nothing was created, so the link stays usable.
+      await allowLink.release(record._id, claim).catch(() => {});
+      if (error instanceof EventCreationError) {
+        // A password problem is theirs to fix. Anything else is in the saved details, which they cannot edit.
+        const fixable = /password|PIN/i.test(error.message);
+        return res.status(error.status).json({ error: fixable ? error.message : `${error.message} ${CONTACT}` });
+      }
+      if (error.name === 'ValidationError') return res.status(400).json({ error: `Some saved details are not valid. ${CONTACT}` });
+      throw error;
+    }
+
+    const { event, token: eventToken, recoveryCode } = made;
+    // If this write fails the link stays claimed, and a later try finds the address taken.
+    await allowLink.finish(record._id, String(event._id)).catch(e => console.warn('[allow]', e.message));
+    recordIdentity(req, { source: 'event_created', name: details.organizerName, email: details.organizerEmail, event });
+
+    res.status(201).json({
+      message: 'Event created successfully',
+      event: {
+        id: event._id, subdomain: event.subdomain, title: event.title,
+        eventType: event.eventType, isEnterpriseMode: event.isEnterpriseMode, isTableServiceMode: event.isTableServiceMode,
+      },
+      username: event.organizerName,
+      token: eventToken,
+      recoveryCode,
+    });
+  } catch (error) { next(error); }
+});
 
 // Public (no-auth) participant list — only username + hasPassword, no roles
 router.get('/detect-timezone', (req, res) => {

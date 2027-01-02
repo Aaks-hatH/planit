@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Search } from 'lucide-react';
 import api from '../services/api';
+import { eventKind } from '../utils/eventKind';
+import { formatDateInTimezone } from '../utils/timezoneUtils';
 import '../styles/adminDark.css';
 
 const BTN = 'px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50';
@@ -31,12 +33,42 @@ function Stat({ label, value, note }) {
   );
 }
 
+// Lets the person create exactly the event that was blocked. The link is shown once.
+function AllowLink({ record, link, busy, onAllow }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [link?.url]);
+  const { why } = record.allow;
+  const active = !record.allowUsedAt && record.allowExpires && new Date(record.allowExpires) > new Date();
+  const copy = () => navigator.clipboard?.writeText(link.url).then(() => setCopied(true)).catch(() => {});
+  return (
+    <div className="mt-3 border-t border-neutral-200 pt-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <button className={SOLID} disabled={!!why || busy} onClick={onAllow}>{busy ? 'Making link…' : active ? 'Replace link' : 'Allow'}</button>
+        <span className="text-neutral-500 min-w-0 flex-1">
+          {why || (active && !link?.url ? `A link is active until ${when(record.allowExpires)}. Replacing it turns the old one off.` : 'Makes a one-time link for creating this exact event.')}
+        </span>
+      </div>
+      {link?.url && !why && (
+        <>
+          <div className="mt-2 flex gap-2">
+            <input className="input flex-1 min-w-0" readOnly value={link.url} aria-label="Allow link" onFocus={e => e.target.select()} />
+            <button className={PLAIN} onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+          </div>
+          <p className="mt-1 text-neutral-500">Email it to {record.email}. It works once, until {when(link.expiresAt)}, and can’t be shown again.</p>
+        </>
+      )}
+      {link?.error && <p role="alert" className="mt-2 text-red-700">{link.error}</p>}
+    </div>
+  );
+}
+
 export default function BotDefense() {
   const [d, setD] = useState(null), [error, setError] = useState('');
   const [view, setView] = useState('flagged'), [q, setQ] = useState('');
   const [dark] = useState(savedDark);
   const [picked, setPicked] = useState([]), [gone, setGone] = useState([]);
   const [busy, setBusy] = useState(false), [notice, setNotice] = useState('');
+  const [links, setLinks] = useState({}), [linking, setLinking] = useState(''); // kept here so the 5s refresh leaves them alone
   const fail = (e) => setError(e.response?.data?.error || e.message);
   const load = () => api.get('/admin/security-bots', { params: { view, q } }).then(r => { setD(r.data); setError(''); }).catch(fail);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [view, q]);
@@ -45,6 +77,18 @@ export default function BotDefense() {
     return () => document.documentElement.classList.remove('admin-dark-html');
   }, [dark]);
   const post = (path, body) => api.post(`/admin/security-bots/${path}`, body).then(load).catch(fail);
+
+  const allow = async (id) => {
+    setLinking(id);
+    try {
+      const { data } = await api.post('/admin/security-bots/allow', { id });
+      const url = new URL(data.url, window.location.origin).href;
+      setLinks(l => ({ ...l, [id]: { url, expiresAt: data.expiresAt } }));
+      await load();
+    } catch (e) {
+      setLinks(l => ({ ...l, [id]: { error: e.response?.data?.error || e.message } }));
+    } finally { setLinking(''); }
+  };
 
   // Only event submissions: deleting from an RSVP row would take the whole event with it.
   const deletable = (s) => s.kind === 'event' && s.eventId && !gone.includes(s.eventId);
@@ -171,8 +215,15 @@ export default function BotDefense() {
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone(s.risk)}`}>Risk {s.risk} · {s.label}</span>
               </div>
               {s.text && <p className="mt-3 text-sm leading-relaxed text-neutral-700 whitespace-pre-wrap max-h-40 overflow-y-auto">{s.text}</p>}
+              {s.draft && (
+                <p className="mt-3 text-sm text-neutral-700">
+                  {[eventKind(s.draft).label, `/e/${s.draft.subdomain}`,
+                    s.draft.date && `${formatDateInTimezone(s.draft.date, s.draft.timezone || 'UTC')} (${s.draft.timezone || 'UTC'})`,
+                    s.draft.location].filter(Boolean).join(' · ')}
+                </p>
+              )}
               <p className="mt-3 text-xs text-neutral-500">
-                {[s.ref, s.source === 'scan' ? 'found by scan' : s.ip, s.eventId, s.at && when(s.at), `action: ${s.action}`].filter(Boolean).join(' · ')}
+                {[s.ref, s.source === 'scan' ? 'found by scan' : s.ip, s.eventId, s.at && when(s.blockedAt || s.at), `action: ${s.action}`].filter(Boolean).join(' · ')}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-3">
                 <span className="text-xs font-semibold text-neutral-500 mr-1">{s.verdict ? `Marked ${s.verdict}` : 'Mark as'}</span>
@@ -184,6 +235,7 @@ export default function BotDefense() {
                 )}
                 {gone.includes(s.eventId) && s.kind === 'event' && <span className="ml-auto text-xs text-red-700">Event deleted</span>}
               </div>
+              {s.allow && <AllowLink record={s} link={links[s._id]} busy={linking === s._id} onAllow={() => allow(s._id)} />}
             </article>
           ))}
         </div>

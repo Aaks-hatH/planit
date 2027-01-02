@@ -12,7 +12,10 @@ const { predict } = require('../botmodel/score');
 const S = mongoose.Schema, month = 30 * 86400;
 const Signal = mongoose.model('BotSignal', new S({ ip: { type: String, index: true }, kind: String, name: String, email: String, title: String, text: String, eventId: String,
   vid: { type: String, index: true }, sid: { type: String, index: true },
-  risk: Number, label: String, action: String, flagged: Boolean, verdict: String, ref: { type: String, index: true }, source: String, at: { type: Date, default: Date.now, expires: month } }));
+  risk: Number, label: String, action: String, flagged: Boolean, verdict: String, ref: { type: String, index: true }, source: String, at: { type: Date, default: Date.now, expires: month },
+  // Blocked event creations only, for the "Allow" link (services/allowLink.js). Never holds passwords.
+  draft: Object, blockedAt: Date, allowHash: { type: String, index: true, select: false }, allowExpires: Date,
+  allowClaim: { type: String, select: false }, allowClaimAt: Date, allowUsedAt: Date, allowedEventId: String }));
 // Admin decisions are kept separately and do not expire. Only junk is stored: real people's details are not training data.
 const Lesson = mongoose.model('BotLesson', new S({ kind: String, name: String, email: String, title: String, text: String, label: String }, { timestamps: true }));
 const { Model } = store;
@@ -66,7 +69,7 @@ async function untagIp(ip) {
   await Signal.updateMany({ ip, action: 'allow' }, { $set: { flagged: false } });
 }
 
-async function record(ip, input, result, eventId, ids) {
+async function record(ip, input, result, eventId, ids, draft) {
   if (result.action !== 'block') {
     await redis.incrWithExpiry(`risk:recent:${ip}:${input.kind}`, 3600);
     await redis.incrWithExpiry(sameKey(input), 3600);
@@ -75,7 +78,7 @@ async function record(ip, input, result, eventId, ids) {
   const flagged = result.action !== 'allow' || !!(await redis.get(`risk:tag:${ip}`));
   // Names, emails and text are kept only for flagged submissions.
   const { kind, name, email, title, text } = input;
-  await Signal.create({ ip, ...(flagged ? { kind, name, email, title, text } : { kind, title }), ...result, flagged, eventId, ...(ids || {}) });
+  await Signal.create({ ip, ...(flagged ? { kind, name, email, title, text } : { kind, title }), ...result, flagged, eventId, ...(ids || {}), ...(draft ? { draft } : {}) });
 }
 
 // What the model alone thinks of some input. junk = sure enough to block with no other signal.
@@ -136,7 +139,8 @@ async function scanStep() {
   for (const e of events) {
     const input = eventInput(e), r = judge(input), bad = r.bad;
     scan.checked++;
-    if (bad < 0.5) continue;
+    // An admin already said a cleared event is real, so do not list it as spam again.
+    if (bad < 0.5 || e.spamCleared) continue;
     const eventId = String(e._id);
     // Enforce first: events flagged by earlier rounds must still get blocked.
     const blocked = await enforceEvent(e);

@@ -127,6 +127,9 @@ async function createEventWithOrganizer(input, opts = {}) {
     ...(creator.userAgent ? { creatorUserAgent: creator.userAgent } : {}),
     ...(creator.fingerprint ? { creatorFingerprint: creator.fingerprint } : {}),
     ...(legalAcceptance ? { legalAcceptance } : {}),
+    // Set in the same write as the event, so the background scan never sees it uncleared.
+    // An option, not input: nothing from a request body can turn it on.
+    ...(opts.spamCleared ? { spamCleared: true, spamVerdict: 'clean' } : {}),
   });
 
   try {
