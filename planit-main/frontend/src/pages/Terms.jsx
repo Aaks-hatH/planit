@@ -2,8 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import PublicLayout from '../components/ui/PublicLayout';
 
-const LAST_UPDATED = 'July 20, 2026';
-const EFFECTIVE_DATE = 'July 20, 2026';
+const LAST_UPDATED = 'January 1, 2027';
+const EFFECTIVE_DATE = 'January 1, 2027';
 
 function Section({ number, title, children }) {
   return (
@@ -95,7 +95,7 @@ export default function Terms() {
               PlanIt is a web-based collaborative event planning and management platform providing tools for Event workspace creation, real-time team communication, task management, polling and voting, note-taking, announcement broadcasting, expense tracking, file storage and sharing, countdown functionality, analytics, and — in Enterprise Mode — guest invitation management, QR-code-based entry validation, anti-fraud detection, and real-time check-in administration.
             </p>
             <p>
-              The Service is provided free of charge as of the Effective Date. PlanIt expressly reserves the right, in its sole and absolute discretion, to introduce tiered pricing, premium features, paid subscription plans, or other monetisation mechanisms at any future time. PlanIt shall endeavour to provide reasonable advance notice of any material introduction of charges for features currently provided without charge; however, the provision of such notice shall not constitute a binding obligation, and failure to provide advance notice shall not give rise to any claim against PlanIt.
+              Core features of the Service are provided free of charge as of the Effective Date. Optional items, including voluntary support payments, paid feature requests, and white-label setup fees and subscriptions, are paid in Bitcoin. PlanIt expressly reserves the right, in its sole and absolute discretion, to introduce tiered pricing, premium features, paid subscription plans, or other monetisation mechanisms at any future time. PlanIt shall endeavour to provide reasonable advance notice of any material introduction of charges for features currently provided without charge; however, the provision of such notice shall not constitute a binding obligation, and failure to provide advance notice shall not give rise to any claim against PlanIt.
             </p>
             <p>
               PlanIt makes no representation that the Service, or any feature thereof, shall remain available, shall be maintained in its current form, or shall continue to be offered at any particular price point or at all. The Service is provided on a best-efforts basis without any guarantee of continuity, longevity, or feature preservation.
@@ -274,7 +274,7 @@ export default function Terms() {
           <Section number="9" title="Data Retention, Automated Deletion, and Recovery">
             <Sub number="9.1" title="Automatic Seven-Day Event Deletion Policy">
               <p>
-                All Event data — including the Event record, all messages, tasks, polls, notes, announcements, expenses, uploaded files, Participant records, Guest invitation records, RSVP submissions, check-in logs, and event-level analytics — is subject to permanent, irreversible automated deletion seven (7) calendar days following the Event's scheduled date. This policy applies universally to all Events and cannot be waived, extended, or suspended except as otherwise expressly stated by PlanIt in writing.
+                All Event data — including the Event record, all messages, tasks, polls, notes, announcements, expenses, uploaded files, Participant records, Guest invitation records, RSVP submissions, check-in logs, and event-level analytics — is subject to permanent, irreversible automated deletion seven (7) calendar days following the Event's scheduled date. This policy applies universally to all Events and cannot be waived, extended, or suspended except as otherwise expressly stated by PlanIt in writing. Abuse-prevention and payment records described in Section 7.5 of the Privacy Policy are kept on their own schedules.
               </p>
             </Sub>
             <Sub number="9.2" title="Platform Analytics Retention and Deletion">
