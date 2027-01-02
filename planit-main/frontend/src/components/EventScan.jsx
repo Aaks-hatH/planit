@@ -5,19 +5,30 @@ import api from '../services/api';
 const TONE = { high: 'bg-red-50 text-red-700', medium: 'bg-amber-50 text-amber-700' };
 
 export default function EventScan({ eventId }) {
-  const [report, setReport] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [report, setReport] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [copied, setCopied] = useState(false);
   const run = async () => {
-    setBusy(true); setError(''); setReport(null);
+    setBusy(true); setError(''); setReport(null); setCopied(false);
     try { setReport((await api.get(`/admin/events/${eventId}/deep-scan`, { timeout: 120000 })).data); }
     catch (e) { setError(e.response?.data?.error || e.message); }
     setBusy(false);
   };
+  const json = () => JSON.stringify(report, null, 2);
   const download = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
-    a.download = `scan-${eventId}.json`;
-    a.click();
+    setError('');
+    try {
+      const url = URL.createObjectURL(new Blob([json()], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scan-${eventId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { setError(`Download failed: ${e.message}`); }
   };
+  const copy = () => navigator.clipboard.writeText(json())
+    .then(() => setCopied(true))
+    .catch(e => setError(`Copy failed: ${e.message}`));
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -31,6 +42,10 @@ export default function EventScan({ eventId }) {
       {report && (
         <div className="mt-4 space-y-3 text-sm break-words">
           <p className="font-semibold text-neutral-900">{report.total ? `${report.total} finding(s)` : 'Nothing suspicious found by these checks.'}</p>
+          <div className="flex flex-wrap gap-4">
+            <button type="button" onClick={download} className="underline text-neutral-700">Download full report (includes vid and sid list)</button>
+            <button type="button" onClick={copy} className="underline text-neutral-700">{copied ? 'Copied' : 'Copy report'}</button>
+          </div>
           <p className="text-neutral-500">Scanned: {Object.entries(report.counts).map(([k, v]) => `${v} ${k}`).join(' · ')}</p>
           {report.notes.map(n => <p key={n} className="text-amber-700">{n}</p>)}
           {report.findings.map((f, i) => (
@@ -53,7 +68,6 @@ export default function EventScan({ eventId }) {
               ))}
             </div>
           )}
-          <button onClick={download} className="underline text-neutral-700">Download full report (includes vid and sid list)</button>
         </div>
       )}
     </div>
